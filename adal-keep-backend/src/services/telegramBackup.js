@@ -99,14 +99,23 @@ function writeState(s) {
 
 // Adal's own bot and storage channel (.env) serve every agency; an agency's
 // own bot / channel, when one was set before, still wins.
-const botToken = () => getSecret('telegram_bot_token') || process.env.TELEGRAM_BOT_TOKEN || ''
-const chatOf = (s) => s.chat_id || process.env.TELEGRAM_STORAGE_CHAT || ''
+// Only the agency's own Telegram (2026-11-30, the owner: "upload ONLY into their own Telegram"): its own bot (Settings →
+// Backup) and its own channel, never Adal's shared bot (TELEGRAM_BOT_TOKEN) or storage channel (TELEGRAM_STORAGE_CHAT).
+// Without its own, the backup goes to the online storage (locked with the backup key) until it is set. On: ADAL_OWN_TELEGRAM_ONLY=1.
+export const ownTelegramOnly = () => process.env.ADAL_OWN_TELEGRAM_ONLY === '1'
+const botToken = () => getSecret('telegram_bot_token') || (ownTelegramOnly() ? '' : process.env.TELEGRAM_BOT_TOKEN || '')
+const chatOf = (s) => {
+  const shared = process.env.TELEGRAM_STORAGE_CHAT || ''
+  if (!ownTelegramOnly()) return s.chat_id || shared
+  return getSecret('telegram_bot_token') && s.chat_id && s.chat_id !== shared ? s.chat_id : ''
+}
 
 export function getConfig() {
   const s = peekState()
   return {
     chat_id: chatOf(s),
-    shared: !getSecret('telegram_bot_token') && !!process.env.TELEGRAM_BOT_TOKEN,
+    shared: !getSecret('telegram_bot_token') && !!process.env.TELEGRAM_BOT_TOKEN && !ownTelegramOnly(),
+    own_only: ownTelegramOnly(),
     shared_ready: !!(process.env.TELEGRAM_BOT_TOKEN && (s.chat_id || process.env.TELEGRAM_STORAGE_CHAT)),
     // This agency's own channel (not the one Adal's storage shares between agencies).
     own_channel: !!s.chat_id && s.chat_id !== (process.env.TELEGRAM_STORAGE_CHAT || ''),

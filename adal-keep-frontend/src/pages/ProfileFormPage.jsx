@@ -52,6 +52,8 @@ const EXPERIENCE_OPTIONS = ['No experience', 'Have experience']
 const EXPERIENCE_COUNTRIES = [
   'Bahrain', 'Beirut', 'Jordan', 'Kuwait', 'Lebanon', 'Oman', 'Qatar', 'Saudi Arabia', 'United Arab Emirates',
 ]
+// The PC hands out the newest list (services/pagesInfo.js): pages built into a phone app learn a new country without a new app.
+let handedOut = null
 
 
 // Visa & Contract fields (Musaned employment request).
@@ -232,6 +234,12 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
   const [showAll, setShowAll] = useState(isEdit)
   const [contract, setContract] = useState({ chosen_at: null, checked_at: null, extra: [] })
   // The half-typed new profile is kept on the server as a draft (ADAL_BG_INGEST) until she is saved or it is discarded.
+  const [liveCountries, setLiveCountries] = useState(handedOut)
+  useEffect(() => {
+    if (handedOut) return
+    api.get('/experience-countries', { adalNoCache: true, timeout: 8000 }).then(r => { if (r.data?.enabled && r.data.countries?.length) { handedOut = r.data.countries; setLiveCountries(handedOut) } }).catch(() => {})
+  }, [])
+  const countryList = [...new Set([...EXPERIENCE_COUNTRIES, ...(liveCountries || [])])].sort((a, b) => a.localeCompare(b))
   const [draftInfo, setDraftInfo] = useState(null)
   const [draftReady, setDraftReady] = useState(isEdit)
   useEffect(() => {
@@ -723,7 +731,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
               <label className={labelClass} htmlFor="experience_country">Experience country *</label>
               <GlassSelect id="experience_country" required className={inputClass} value={form.experience_country} onChange={setField('experience_country')}>
                 <option value="">— Select —</option>
-                {EXPERIENCE_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+                {countryList.map(c => <option key={c} value={c}>{c}</option>)}
               </GlassSelect>
             </div>
           )}

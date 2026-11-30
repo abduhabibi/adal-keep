@@ -218,6 +218,16 @@ router.post('/new-profile/attach', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// Lists and the pages' build, handed out by the PC (services/pagesInfo.js; off: ADAL_LIVE_LISTS=0).
+router.get('/experience-countries', async (req, res) => {
+  const m = await import('../services/pagesInfo.js')
+  res.json(m.liveListsOn() ? { enabled: true, countries: m.EXPERIENCE_COUNTRIES } : { enabled: false, countries: [] })
+})
+router.get('/pages-version', async (req, res) => {
+  const m = await import('../services/pagesInfo.js')
+  res.json(m.liveListsOn() && req.app.locals.frontendDir ? { enabled: true, ...m.pagesVersion(req.app.locals.frontendDir) } : { enabled: false })
+})
+
 export default router
 
 /**

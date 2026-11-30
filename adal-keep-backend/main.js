@@ -1204,6 +1204,7 @@ function resolveFrontendDir() {
 }
 
 const frontendDir = process.env.FRONTEND_DIR || resolveFrontendDir()
+app.locals.frontendDir = frontendDir
 
 if (frontendDir) {
   // Fast pages: the built files (their names change with every build) are

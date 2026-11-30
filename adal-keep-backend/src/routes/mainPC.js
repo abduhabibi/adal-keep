@@ -47,7 +47,7 @@ router.post('/main-pc', thisPCOnly, async (req, res) => {
     if (url && (number || (username && password))) {
       setMainURL(url)
       try { await mainKey(number ? { number } : { username, password }) } catch (e) { setMainURL(had); return res.status(400).json({ error: e.message }) }
-    } else if (url && !same) return res.status(400).json({ error: "Type the main PC's number (5 digits, in its Settings)" })
+    } else if (url && !same) return res.status(400).json({ error: "Type the other PC's number (5 digits, in its Settings)" })
     else setMainURL(url)
     res.json({ ok: true, restart: true, signed_in: !!(url && (number || (username && password))), ...(await describe()) })
     // Restart so automations, the inbox watcher and network discovery follow

@@ -115,13 +115,13 @@ export function lockNow({ pc, follow }) {
     const f = follow?.() || null
     cut = f?.cutOff || null
     if (f?.licence?.adal) keepAgencyLicense(f.licence.adal)
-  } catch (e) { say('the main PC\'s word', e) }
+  } catch (e) { say('the other office PC\'s word', e) }
   try { const own = licenseNow(pc())?.suspended; if (own) lock = word(own) } catch (e) { failed = true; say('this PC\'s licence', e) }
   if (!lock) try { const [n] = lockedAgencyNumbers(); if (n) lock = word(agencyFiles[n].license.suspended) } catch (e) { failed = true; say('the agency\'s licence', e) }
   if (lock) return (held = lock)
   if (failed && held) return held
   held = null
-  return cut ? { at: null, note: `This PC was ${cut} by the main PC.` } : null
+  return cut ? { at: null, note: `This PC was ${cut} in this office.` } : null
 }
 
 /** Tests only: the licence in use, without a signature / everything forgotten, as after a restart. */

@@ -131,7 +131,7 @@ export async function manifestFor({ have = '', docsAt = '', db = null, ...o } = 
 }
 
 export async function manifest({ snapshot = rawSnapshot, db = null } = {}) {
-  if (!getSecret('backup_password')) throw new Error('No backup key on the main PC yet')
+  if (!getSecret('backup_password')) throw new Error('No backup key on the PC that keeps the office data yet')
   dropOldSnaps()
   const mark = dbMark()
   if (snapshot === rawSnapshot && lastManifest && snaps.has(lastManifest.m.snap) && Date.now() - lastManifest.at < SNAP_TTL / 2 &&
@@ -236,7 +236,7 @@ export function docPiece(name, part) {
 /** What a Companion needs to back up from its copy, and what a restore from it needs. */
 export function replicaKeys() {
   const password = getSecret('backup_password')
-  if (!password) throw new Error('No backup key on the main PC yet')
+  if (!password) throw new Error('No backup key on the PC that keeps the office data yet')
   const cfg = getConfig()
   let chat = null
   try { chat = fs.readFileSync(path.join(BACKEND, '.adal_chat.json'), 'utf8') } catch {}
@@ -260,7 +260,7 @@ export function recordReport(pc, ip, body = {}) {
   const l = readList()
   const id = String(pc?.id || ip || 'unknown')
   const r = l[id] || {}
-  r.name = String(body.name || pc?.name || r.name || 'Companion').slice(0, 60)
+  r.name = String(body.name || pc?.name || r.name || 'Office PC').slice(0, 60)
   r.ip = ip || r.ip || null
   if (Number(body.port) > 0 && Number(body.port) < 65536) r.port = Number(body.port)
   if (body.made) r.made = String(body.made).slice(0, 40)

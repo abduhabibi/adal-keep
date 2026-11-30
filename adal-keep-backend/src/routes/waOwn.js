@@ -18,7 +18,7 @@ router.get('/whatsapp/own', async (req, res) => {
   } catch (e) { bad(res, e) }
 })
 router.post('/whatsapp/own/switch', async (req, res) => {
-  if (!mayChange(req)) return res.status(403).json({ error: 'Only on the main PC itself' })
+  if (!mayChange(req)) return res.status(403).json({ error: 'Only on the PC that keeps the office data' })
   try {
     if (req.body?.on) (await import('../services/plans.js')).needFeature('whatsapp')
     res.json({ on: await setOwn(req.app.locals.db, !!req.body?.on) })

@@ -39,7 +39,7 @@ const unpack = (buf, z) => (z === 'zstd' ? zlib.zstdDecompressSync(buf) : zlib.g
 
 export function normalizeMain(input) {
   let u = String(input || '').trim().replace(/\/+$/, '')
-  if (!u) throw new Error('Type the main PC address')
+  if (!u) throw new Error('Type the other office PC address')
   if (!/^https?:\/\//i.test(u)) u = 'http://' + u
   const p = new URL(u)
   if (p.protocol === 'http:' && !p.port) p.port = '4000'
@@ -48,7 +48,7 @@ export function normalizeMain(input) {
 
 export async function joinAgency({ mainUrl, number, key = '', name, pcId, lan = [], port = 4000, dbFile, f = fetch, progress = () => {}, onlineCopy = true }) {
   const main = normalizeMain(mainUrl)
-  const json = async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || `The main PC answered ${r.status}`), { status: r.status, suspended: j.suspended }); return j }
+  const json = async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || `The other office PC answered ${r.status}`), { status: r.status, suspended: j.suspended }); return j }
   progress({ step: 'key' })
   // A Companion program already let in by the main PC (adal-companion, its own key):
   // the same key, no number typed again (the automatic join, standby.go full copy).
@@ -57,7 +57,7 @@ export async function joinAgency({ mainUrl, number, key = '', name, pcId, lan = 
     // (cid: the same PC joining again keeps its one place on the main PC's list)
     body: JSON.stringify({ number: String(number || '').replace(/\D/g, ''), name: `${name} (Adal Keep Companion)`, cid: `adal-sync-pc-${pcId}` }),
   }))
-  if (!k.key) throw new Error('The main PC gave no key')
+  if (!k.key) throw new Error('The other office PC gave no key')
   const H = { 'x-adal-pc': k.key }
   progress({ step: 'join' })
   const j = await json(await f(`${main}/api/sync/join`, {

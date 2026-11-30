@@ -25,8 +25,8 @@ const router = express.Router()
 // A Companion let in with the main PC's number, straight on the network (never the online link).
 const companionOnly = (req, res, next) => (req.pcAccess?.id && !req.headers['x-adal-cloud']
   ? next()
-  : res.status(403).json({ error: 'Only a Companion PC let in with the main PC\'s number' }))
-const here = (req, res, next) => (onThisPC(req) ? next() : res.status(403).json({ error: 'Only on the main PC itself' }))
+  : res.status(403).json({ error: 'Only an office PC let in with the office number' }))
+const here = (req, res, next) => (onThisPC(req) ? next() : res.status(403).json({ error: 'Only on the PC that keeps the office data' }))
 const fail = (res, e) => { if (e.retryAfter) res.set('Retry-After', String(e.retryAfter)); res.status(e.status || 400).json({ error: e.message }) }
 const bin = (res, buf) => { res.set('Content-Type', 'application/octet-stream'); res.set('Cache-Control', 'no-store'); res.end(buf) }
 

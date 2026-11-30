@@ -511,7 +511,7 @@ async function signIn$raw(page, ctx) {
     if (paused) throw paused
     log(ctx, '✓ signed in to Tasheer')
     // The agency's one Tasheer sign-in is now this one (every PC sees it).
-    if (ctx.db) await import('./tasheerSession.js').then(s => s.robotSignedIn(ctx.db, ctx.by || '', 'the main PC')).catch(() => {})
+    if (ctx.db) await import('./tasheerSession.js').then(s => s.robotSignedIn(ctx.db, ctx.by || '', 'the other office PC')).catch(() => {})
   } finally { release() }
 }
 

@@ -762,7 +762,7 @@ async function runJob(db, job) {
     // instead, at once — not 5 minutes on a blank page and "detached Frame" at the end (2026-11-23).
     if (onDevice(job) && !(await tabAnswers(page, 5000))) {
       const rb = await import('./remoteBrowsers.js')
-      await appendLog(db, job.id, `${rb.deviceOf(browser)?.name || 'The Companion'}'s Adal Browser tab does not answer — working on the main PC instead`, 'warn')
+      await appendLog(db, job.id, `${rb.deviceOf(browser)?.name || 'Another office PC'}'s Adal Browser tab does not answer — working on the other office PC instead`, 'warn')
       forgetRunTab(job.id)
       page.close().catch(() => {})
       let ctx = {}

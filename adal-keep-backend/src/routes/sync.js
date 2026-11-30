@@ -79,7 +79,7 @@ export function createSyncRouter({ getNode, here, admitted = (req) => req.pcAcce
       if (node.cutOff) return res.status(403).json({ error: `This PC was ${node.cutOff}` })
       return sealed(req, res, node) ? next() : undefined
     }
-    if (node.cutOff) return res.status(403).json({ error: `This PC was ${node.cutOff} by the main PC` })
+    if (node.cutOff) return res.status(403).json({ error: `This PC was ${node.cutOff} by the other office PC` })
     if (strict()) return res.status(401).json({ error: 'Come in with the agency certificate', trust: true, session: 'unknown' })
     const key = keyOf(req)
     const p = node.peerByKey(key)
@@ -90,7 +90,7 @@ export function createSyncRouter({ getNode, here, admitted = (req) => req.pcAcce
       return next()
     }
     const st = node.peerKeyState(key)
-    if (st === 'suspended') return res.status(403).json({ error: 'This computer was suspended by the main PC', suspended: true })
+    if (st === 'suspended') return res.status(403).json({ error: 'This computer was suspended in this office', suspended: true })
     if (st === 'removed') return res.status(403).json({ error: 'This computer was removed from the agency' })
     return res.status(401).json({ error: 'Not a PC of this agency', pc_access: true })
   }
@@ -161,7 +161,7 @@ export function createSyncRouter({ getNode, here, admitted = (req) => req.pcAcce
     const node = need(res)
     if (!node) return
     const pc = admitted(req)
-    if (!pc || req.headers['x-adal-cloud']) return res.status(401).json({ error: "Come in with the main PC's number first", pc_access: true })
+    if (!pc || req.headers['x-adal-cloud']) return res.status(401).json({ error: "Come in with the other PC's number first", pc_access: true })
     try {
       const b = req.body || {}
       const r = await node.admit({ pc_id: String(b.pc_id || ''), name: b.name || pc.name, key: keyOf(req), access_id: pc.id || null, lan: b.lan, port: b.port })

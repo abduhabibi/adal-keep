@@ -387,7 +387,7 @@ function extend(s, pc, now, by) {
 
 /** Returns { ok: true } or { ok: false, error }. */
 export function applyCode(code) {
-  if (follow) return { ok: false, error: 'This PC follows the main PC\'s licence: type the code on the main PC.' }
+  if (follow) return { ok: false, error: 'This PC follows the other office PC\'s licence: type the code on the PC that keeps the office data.' }
   const s = state()
   const now = trustedNow()
   const tries = (s.tries || []).filter(t => now - t < TRY_WINDOW)

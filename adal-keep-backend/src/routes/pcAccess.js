@@ -19,12 +19,12 @@ import { isLocal, admitSignedIn, statusOf, pending, answer, list, remove, setKey
 
 const router = express.Router()
 // The main PC itself — not a call that came through the online link (a phone, a Companion: X-Adal-Cloud).
-const here = (req, res, next) => isLocal(req) && !req.headers['x-adal-cloud'] ? next() : res.status(403).json({ error: 'Only on the main PC itself' })
+const here = (req, res, next) => isLocal(req) && !req.headers['x-adal-cloud'] ? next() : res.status(403).json({ error: 'Only on the PC that keeps the office data' })
 
 // Asking for a "Yes" is gone: nobody at the main PC approves computers any more.
 // The other computer types the main PC's number instead (/pc-access/number).
 router.post('/pc-access/request', (req, res) =>
-  res.status(410).json({ error: "Type the main PC's number (5 digits, in its Settings) — no approval is needed" }))
+  res.status(410).json({ error: "Type the other PC's number (5 digits, in its Settings) — no approval is needed" }))
 // The same account as this PC (owner or employee): in at once, no "Yes" needed.
 // At most 5 tries in 10 minutes per address (no guessing passwords).
 const tries = new Map()
@@ -40,7 +40,7 @@ router.post('/pc-access/signin', async (req, res) => {
     const user = await db('users').whereRaw('LOWER(username) = ?', [username.toLowerCase()]).orWhere('phone_work', username).first()
     if (!user?.password || !(await bcrypt.compare(password, user.password))) {
       tries.set(ip, [...recent, now])
-      return res.status(401).json({ error: 'That username or password is not right for the main PC' })
+      return res.status(401).json({ error: 'That username or password is not right for this office' })
     }
     const r = admitSignedIn(req, req.body?.name, user.username)
     setKeyCookie(res, r.key)
@@ -86,25 +86,25 @@ router.post('/pc-access/number', async (req, res) => {
   const recent = (numberMisses.get(ip) || []).filter(t => now - t < 10 * 60000)
   if (recent.length >= 10) return res.status(429).json({ error: 'Too many wrong numbers — wait 10 minutes' })
   // A suspended computer cannot come back in by typing the number again.
-  if (isSuspended(req)) return res.status(403).json({ error: 'This computer was suspended by the main PC', suspended: true })
+  if (isSuspended(req)) return res.status(403).json({ error: 'This computer was suspended in this office', suspended: true })
   const number = String(req.body?.number || '').replace(/\D/g, '')
-  if (!number) return res.status(400).json({ error: 'Type the main PC\'s number' })
+  if (!number) return res.status(400).json({ error: 'Type the office PC\'s number' })
   try {
     const { pcNumber, notMainPC: isFollower } = await import('../services/mainPC.js')
-    if (isFollower()) return res.status(409).json({ error: 'This PC follows another main PC. Use the main PC\'s address.' })
+    if (isFollower()) return res.status(409).json({ error: 'This PC follows another office PC. Use that PC\'s address.' })
     // The PC number (6 digits, the licence one shown on the main PC) — or the older 5-digit one.
     let licence = ''
     try { licence = (await import('../services/subscription.js')).pcNumber() } catch {}
     if (number !== licence && number !== pcNumber()) {
       numberMisses.set(ip, [...recent, now])
-      return res.status(403).json({ error: 'That is not the main PC\'s number' })
+      return res.status(403).json({ error: 'That is not this office\'s number' })
     }
     numberMisses.delete(ip)
     // The same Companion again (its own id from AdalKeep.exe, or its online account): its place on the list.
     const who = { cid: String(req.body?.cid || '').slice(0, 128), device: String(req.body?.device || '') }
-    if (companionSuspended(who)) return res.status(403).json({ error: 'This computer was suspended by the main PC', suspended: true })
+    if (companionSuspended(who)) return res.status(403).json({ error: 'This computer was suspended in this office', suspended: true })
     const r = admitSignedIn(req, req.body?.name || 'Adal Companion PC', 'PC number', who)
-    if (r.suspended) return res.status(403).json({ error: 'This computer was suspended by the main PC', suspended: true })
+    if (r.suspended) return res.status(403).json({ error: 'This computer was suspended in this office', suspended: true })
     if (req.body?.device) await linkCompanionDevice(req.app.locals.db, r.id, req.body.device).catch(() => {})
     setKeyCookie(res, r.key)
     console.log(`[pc-access] ${String(req.body?.name || 'A Companion PC').slice(0, 60)} came in with the PC number`)
@@ -120,7 +120,7 @@ router.post('/pc-access/online-copy', async (req, res) => {
   if (!req.pcAccess && !isLocal(req)) return res.status(403).json({ error: 'Only a computer that is let in' })
   try {
     const { makeDevice, cloudOn } = await import('../services/cloudSync.js')
-    if (!(await cloudOn(req.app.locals.db))) return res.status(409).json({ error: 'The online copy is off on the main PC' })
+    if (!(await cloudOn(req.app.locals.db))) return res.status(409).json({ error: 'The online copy is off on the PC that keeps the office data' })
     const { pcNumber } = await import('../services/mainPC.js')
     const name = `Companion · ${String(req.pcAccess?.name || req.body?.name || 'PC').slice(0, 40)}`
     const cloud = await makeDevice(req.app.locals.db, name)

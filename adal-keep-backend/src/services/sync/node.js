@@ -403,12 +403,12 @@ export class SyncNode {
    */
   async admit({ pc_id, name, key, access_id = null, lan = [], port = 4000 }) {
     await this.roles.refresh()
-    if (!this.roles.isMain()) throw Object.assign(new Error('Only the main PC lets a PC join'), { status: 409 })
+    if (!this.roles.isMain()) throw Object.assign(new Error('Only the PC that keeps the office data lets a PC join'), { status: 409 })
     if (!/^[0-9a-f]{12}$/.test(String(pc_id || ''))) throw Object.assign(new Error('Bad PC id'), { status: 400 })
     if (pc_id === this.pcId) throw Object.assign(new Error('That is this PC'), { status: 400 })
     const db = this.engine.db
     const had = (await db.raw(`SELECT * FROM sync_pcs WHERE pc_id = ?`, [pc_id]))[0]
-    if (had?.suspended_at) throw Object.assign(new Error('This computer was suspended by the main PC'), { status: 403, suspended: true })
+    if (had?.suspended_at) throw Object.assign(new Error('This computer was suspended in this office'), { status: 403, suspended: true })
     let slot = had?.slot
     // (A PC that made itself slot 1 and wrote its own row came in again with that slot, another PC's: two PCs
     // then make the same row ids, and one girl's row goes over another's. 2026-11-25)
@@ -419,7 +419,7 @@ export class SyncNode {
       if (slot >= 1000) throw new Error('The agency has 999 PCs already')
     }
     const at = new Date(this.now()).toISOString()
-    const row = { name: String(name || 'Companion').slice(0, 60), slot: Number(slot), key_hash: keyHash(key), access_id, joined_at: had?.joined_at || at, seen_at: at,
+    const row = { name: String(name || 'Office PC').slice(0, 60), slot: Number(slot), key_hash: keyHash(key), access_id, joined_at: had?.joined_at || at, seen_at: at,
       lan: JSON.stringify(Array.isArray(lan) ? lan.slice(0, 8).map(String) : []), port: Number(port) || 4000, revoked_at: null }
     if (had) {
       const cols = Object.keys(row)

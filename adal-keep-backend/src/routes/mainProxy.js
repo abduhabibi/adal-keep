@@ -59,7 +59,7 @@ router.use(async (req, res, next) => {
   } catch (e) {
     up = { url: main, ok: false, at: Date.now() }
     if (!res.headersSent && !/\/(stream|live)$/.test(req.path)) return next()   // (gone meanwhile: answered here)
-    if (!res.headersSent) res.status(503).json({ error: `The robots run on the main PC (${main}), which did not answer: ${e.message}`, on_main: true })
+    if (!res.headersSent) res.status(503).json({ error: `The robots run on the other office PC (${main}), which did not answer: ${e.message}`, on_main: true })
   }
 })
 

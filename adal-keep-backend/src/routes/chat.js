@@ -30,12 +30,12 @@ router.use('/chat', async (req, res, next) => {
     }
     const r = await fetch(`${main}/api${req.originalUrl.replace(/^\/api/, '')}`, { method: req.method, headers, body, signal: AbortSignal.timeout(60000) })
     // Not approved yet: say so here (this PC's own page is not the one to ask).
-    if (r.status === 401) return res.status(503).json({ error: 'The main PC has not let this PC in yet — at the main PC, say "Yes" to this computer (it asks once).' })
+    if (r.status === 401) return res.status(503).json({ error: 'The other office PC has not let this PC in yet — at the other office PC, say "Yes" to this computer (it asks once).' })
     res.status(r.status)
     for (const h of ['content-type', 'content-disposition', 'cache-control']) { const v = r.headers.get(h); if (v) res.setHeader(h, v) }
     res.end(Buffer.from(await r.arrayBuffer()))
   } catch (e) {
-    res.status(502).json({ error: `The chat is on the main PC (${main}), and it did not answer: ${e.message}` })
+    res.status(502).json({ error: `The chat is on the other office PC (${main}), and it did not answer: ${e.message}` })
   }
 })
 const upload = multer({

@@ -154,5 +154,5 @@ function watch(db, page, who) {
 
 /** A Tasheer robot signed in (a person typed its captcha): the sign-in is theirs. */
 export async function robotSignedIn(db, by = '', pc = '') {
-  await setHolder(db, { by: by || 'the Tasheer robot', pc: pc || 'main PC', state: 'signed-in', at: new Date().toISOString() })
+  await setHolder(db, { by: by || 'the Tasheer robot', pc: pc || 'office PC', state: 'signed-in', at: new Date().toISOString() })
 }

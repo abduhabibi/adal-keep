@@ -343,7 +343,7 @@ export async function leaveAgency({ device = '' } = {}) {
   const id = readIdentity()
   const mp = await import('../mainPC.js')
   if (!n && !id.joined_main) throw Object.assign(new Error('This PC is not in an agency'), { status: 409 })
-  if (n?.roles.isMain()) throw Object.assign(new Error('This PC is the main PC: hand the role to another PC first'), { status: 409 })
+  if (n?.roles.isMain()) throw Object.assign(new Error('This PC keeps the office data: hand the role to another PC first'), { status: 409 })
   const out = { told_peers: 0, main: false }
   const mains = []
   if (n) {

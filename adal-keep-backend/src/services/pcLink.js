@@ -85,7 +85,7 @@ export function startPcLink({ wanted, handle, every = 60_000, fetchIt = fetch })
     if (!main || !(await wanted())) return false
     ac = new AbortController()
     const r = await fetchIt(`${main}/api/pc-link/stream`, { headers: await headers(), signal: ac.signal })
-    if (!r.ok || !r.body) throw new Error(`main PC answered ${r.status}`)
+    if (!r.ok || !r.body) throw new Error(`office PC answered ${r.status}`)
     fails = 0
     let link = '', rest = ''
     // Switched off meanwhile: closed at the next look. Nothing heard for 70 s: the line is dead.

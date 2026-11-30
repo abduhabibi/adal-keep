@@ -22,7 +22,7 @@ export async function withSlot(fn, { load = ownLoad, restMs = 40, busyRestMs = 4
   if (active) {
     await new Promise((resolve, reject) => {
       const w = { resolve }
-      w.timer = setTimeout(() => { const i = queue.indexOf(w); if (i >= 0) queue.splice(i, 1); reject(Object.assign(new Error('The main PC is busy copying: try again in a moment'), { status: 503, retryAfter: 5 })) }, queueMs)
+      w.timer = setTimeout(() => { const i = queue.indexOf(w); if (i >= 0) queue.splice(i, 1); reject(Object.assign(new Error('The other office PC is busy copying: try again in a moment'), { status: 503, retryAfter: 5 })) }, queueMs)
       w.timer.unref?.()
       queue.push(w)
     })

@@ -13,7 +13,7 @@ import { notMainPC as isFollower, mainURL, mainKey } from '../services/mainPC.js
 
 const router = express.Router()
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } })
-const here = (req, res, next) => (onThisPC(req) || fromCompanion(req) ? next() : res.status(403).json({ error: 'Backups are set up on the main PC itself.' }))
+const here = (req, res, next) => (onThisPC(req) || fromCompanion(req) ? next() : res.status(403).json({ error: 'Backups are set up on the PC that keeps the office data.' }))
 const fail = (res, e) => res.status(400).json({ error: e.message })
 
 // A Companion PC (it follows the main PC): the backup is the main PC's. "Back
@@ -22,7 +22,7 @@ const fail = (res, e) => res.status(400).json({ error: e.message })
 async function onMain(method, p) {
   const r = await fetch(`${mainURL()}/api${p}`, { method, headers: { 'content-type': 'application/json', 'x-adal-pc': await mainKey() }, body: method === 'GET' ? undefined : '{}', signal: AbortSignal.timeout(15000) })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.error || `the main PC answered ${r.status}`)
+  if (!r.ok) throw new Error(j.error || `the other office PC answered ${r.status}`)
   return j
 }
 let forMain = null
@@ -51,7 +51,7 @@ router.post('/backup/run', async (req, res) => {
     try { return res.json({ ...(await onMain('POST', '/backup/run')), on_main: true }) }
     catch (e) {
       askMainLater()
-      return res.json({ queued: true, on_main: true, message: `The main PC does not answer (${e.message}): the backup is asked again every minute until it does.` })
+      return res.json({ queued: true, on_main: true, message: `The other office PC does not answer (${e.message}): the backup is asked again every minute until it does.` })
     }
   }
   // A backup already going: this one follows it by itself (never a second click).

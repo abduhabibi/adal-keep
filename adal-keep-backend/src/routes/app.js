@@ -85,7 +85,7 @@ router.get('/app/clips/:id', async (req, res) => {
 
 // "Quit Adal Keep" (after a Yes in the page): stops everything on this PC.
 router.post('/app/quit', (req, res) => {
-  if (!isLocal(req) || req.headers['x-adal-cloud']) return res.status(403).json({ error: 'Only on the main PC itself' })
+  if (!isLocal(req) || req.headers['x-adal-cloud']) return res.status(403).json({ error: 'Only on the PC that keeps the office data' })
   res.json({ ok: true })
   endEverything('Quit was pressed')
 })

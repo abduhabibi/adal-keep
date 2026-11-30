@@ -29,8 +29,8 @@ router.get('/branch/export/photo/:id/:col', async (req, res) => {
 })
 
 function onMain(req, res) {
-  if (!onThisPC(req) && !fromCompanion(req)) { res.status(403).json({ error: 'Merge branches on the main PC itself.' }); return false }
-  if (isFollower()) { res.status(403).json({ error: 'This PC follows another main PC. Merge on the main PC.' }); return false }
+  if (!onThisPC(req) && !fromCompanion(req)) { res.status(403).json({ error: 'Merge branches on the PC that keeps the office data.' }); return false }
+  if (isFollower()) { res.status(403).json({ error: 'This PC follows another office PC. Merge on the PC that keeps the office data.' }); return false }
   return true
 }
 const sourceOf = (req) => {

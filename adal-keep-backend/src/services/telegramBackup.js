@@ -291,7 +291,7 @@ async function fetchPiece(token, fileId) {
   if (String(fileId).startsWith('rp:')) {
     if (!route.replica) throw new Error("This piece is in a Companion's copy: restore it from that Companion.")
     const r = await fetch(`${route.replica.url}/replica/piece/${encodeURIComponent(String(fileId).slice(3))}`, { headers: { 'x-adal-number': route.replica.number }, signal: AbortSignal.timeout(5 * 60 * 1000) })
-    if (!r.ok) throw new Error(`The Companion answered ${r.status}`)
+    if (!r.ok) throw new Error(`That PC answered ${r.status}`)
     return Buffer.from(await r.arrayBuffer())
   }
   if (String(fileId).startsWith('sb:')) {
@@ -943,9 +943,9 @@ export async function restoreFromCompanion(address, { number, password } = {}) {
   const url = String(address || '').trim().replace(/\/+$/, '')
   if (!/^https?:\/\/[\w.:-]+$/.test(url)) throw new Error("Type the Companion's address, like http://192.168.1.20:47810")
   const num = String(number || '').replace(/\D/g, '')
-  if (!num) throw new Error("The main PC's number is needed (the Companion checks it)")
+  if (!num) throw new Error("The other PC's number is needed (the other PC checks it)")
   const r = await fetch(`${url}/replica/index`, { headers: { 'x-adal-number': num }, signal: AbortSignal.timeout(60000) })
-  if (!r.ok) throw new Error(r.status === 403 ? 'That Companion holds the copy of another main PC (the number does not match)' : `The Companion answered ${r.status}`)
+  if (!r.ok) throw new Error(r.status === 403 ? 'That PC holds the copy of another office (the number does not match)' : `That PC answered ${r.status}`)
   const indexBuf = Buffer.from(await r.arrayBuffer())
   route.replica = { url, number: num }
   try { return await restoreFrom(indexBuf, { password: password || getSecret('backup_password'), fromReplica: true }) }

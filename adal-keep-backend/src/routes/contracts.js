@@ -37,7 +37,7 @@ router.post('/contracts/cancel', async (req, res) => res.json(await cancelNow())
 router.get('/contracts/check', async (req, res) => res.json({ ...contractCheck, ...checkInfo(), quiet: (await import('../services/chosenNotify.js')).chosenNotifyOn() }))
 
 // Only the main PC hands out the turn.
-router.use('/selection-check', (req, res, next) => isFollower() ? res.status(409).json({ error: 'This PC is not the main PC' }) : next())
+router.use('/selection-check', (req, res, next) => isFollower() ? res.status(409).json({ error: 'This PC does not keep the office data' }) : next())
 router.post('/selection-check/hello', (req, res) => res.json(hello(req.body || {})))
 router.post('/selection-check/remote/next', async (req, res) => res.json(await nextStep(String(req.body?.token || ''))))
 router.post('/selection-check/remote/answer', (req, res) => res.json(answerStep(String(req.body?.token || ''), req.body || {})))

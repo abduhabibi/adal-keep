@@ -32,8 +32,8 @@ export function fromCompanion(req) {
 }
 
 router.use('/trash', (req, res, next) => {
-  if (!onThisPC(req) && !fromCompanion(req)) return res.status(403).json({ error: 'The Trash opens only on the main PC itself.' })
-  if (isFollower()) return res.status(403).json({ error: 'This PC is not the main PC. The Trash is on the main PC.' })
+  if (!onThisPC(req) && !fromCompanion(req)) return res.status(403).json({ error: 'The Trash opens only on the PC that keeps the office data.' })
+  if (isFollower()) return res.status(403).json({ error: 'This PC does not keep the office data. The Trash is on the PC that does.' })
   next()
 })
 

@@ -158,7 +158,7 @@ test('three PCs: edits anywhere, a CV made with Main off, documents fetched once
     })
 
     await t.test('the main role: refused while Main is seen, taken when it is gone, Main steps down when it is back', async () => {
-      await assert.rejects(comp.node.roles.take(), /is the main PC/)
+      await assert.rejects(comp.node.roles.take(), /keeps the office data/)
       await main.stop()
       clock += LEASE + 60000
       let heard = null

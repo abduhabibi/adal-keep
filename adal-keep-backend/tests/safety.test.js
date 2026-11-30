@@ -120,7 +120,7 @@ test('a Companion\'s locked copy: chunks and documents restore into the very sam
     return body ? { ok: true, status: 200, arrayBuffer: async () => body } : { ok: false, status: 404 }
   }
   try {
-    await assert.rejects(B.restoreFromCompanion('http://192.168.1.20:47810', { number: '11111', password: PW }), /another main PC/)
+    await assert.rejects(B.restoreFromCompanion('http://192.168.1.20:47810', { number: '11111', password: PW }), /holds the copy of another office/)
     fs.rmSync(path.join(process.env.ADAL_BACKUP_SAFE, 'big.pdf'))
     const r = await B.restoreFromCompanion('http://192.168.1.20:47810', { number: '47040', password: PW })
     assert.equal(r.database, true)

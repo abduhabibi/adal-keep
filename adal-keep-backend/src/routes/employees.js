@@ -254,7 +254,7 @@ router.put('/:id', async (req, res) => {
 router.put('/:id/sign-in', async (req, res) => {
   try {
     const { onThisPC, fromCompanion } = await import('./trash.js')
-    if (!onThisPC(req) && !fromCompanion(req)) return res.status(403).json({ error: 'Set it on the main PC or one of its Companions' })
+    if (!onThisPC(req) && !fromCompanion(req)) return res.status(403).json({ error: 'Set it on one of the office PCs' })
     const db = req.app.locals.db
     const username = String(req.body?.username || '').trim().toLowerCase()
     const pin = String(req.body?.pin || '').trim()

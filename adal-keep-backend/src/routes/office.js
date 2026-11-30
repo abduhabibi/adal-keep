@@ -14,7 +14,7 @@ const router = express.Router()
 async function onMain(method, p, body) {
   const r = await fetch(`${mainURL()}/api${p}`, { method, headers: { 'content-type': 'application/json', 'x-adal-pc': await mainKey() }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.error || `the main PC answered ${r.status}`)
+  if (!r.ok) throw new Error(j.error || `the other office PC answered ${r.status}`)
   return j
 }
 const route = (method, p, mine) => router[method](p, async (req, res) => {

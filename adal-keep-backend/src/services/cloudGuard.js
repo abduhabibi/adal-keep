@@ -15,8 +15,8 @@ export function refusal({ identity, account, role }) {
   if (process.env.ADAL_CLOUD_GUARD === '0') return ''
   if (!identity?.joined_main) return ''                       // an agency's own main PC
   const agencys = identity.online?.agency || null
-  if (agencys) return account === agencys ? '' : 'this PC\'s online account is not this agency\'s: nothing goes online from here (the main PC sends it when it is back)'
-  return /^(taken|handed over)/.test(role?.how || '') ? '' : 'this PC only stands in for the main PC and has no online account of this agency: nothing goes online from here'
+  if (agencys) return account === agencys ? '' : 'this PC\'s online account is not this agency\'s: nothing goes online from here (the other office PC sends it when it is back)'
+  return /^(taken|handed over)/.test(role?.how || '') ? '' : 'this PC only stands in for the other office PC and has no online account of this agency: nothing goes online from here'
 }
 
 let said = ''

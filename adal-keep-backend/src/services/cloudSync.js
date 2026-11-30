@@ -269,7 +269,7 @@ async function applyChangesNow(db, agency) {
         names = new Map(rows.map(d => [d.user_id, d.name]))
         names.off = new Set(rows.filter(d => d.revoked).map(d => d.user_id))
       }
-      if (names.off.has(c.device_id)) throw new Error('this device was suspended by the main PC')
+      if (names.off.has(c.device_id)) throw new Error('this device was suspended in this office')
       const who = whoHeaders(names, c.device_id)
       const p = c.payload || {}
       // (Chat messages written while the PC was off are sent now.)
@@ -1026,8 +1026,8 @@ export async function runCall(db, agency, c) {
       namesAt = Date.now()
     }
     // Suspended on this PC (Settings → Connected devices): a call it sent before is not answered either.
-    if (suspendedDevices.has(c.device_id)) throw Object.assign(new Error('This device was suspended by the main PC'), { code: 403 })
-    if (!allowedFrom(deviceNames.get(c.device_id), method, p)) throw Object.assign(new Error('Not from a phone: do this on the main PC.'), { code: 403 })
+    if (suspendedDevices.has(c.device_id)) throw Object.assign(new Error('This device was suspended in this office'), { code: 403 })
+    if (!allowedFrom(deviceNames.get(c.device_id), method, p)) throw Object.assign(new Error('Not from a phone: do this on the other office PC.'), { code: 403 })
     const who = whoHeaders(deviceNames, c.device_id)
     // An upload from a phone while the PC is on: done now, with the PC's real answer.
     const up = method === 'POST' && c.body?.__upload

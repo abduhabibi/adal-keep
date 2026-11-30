@@ -93,7 +93,7 @@ export function registerDevice(pc, ip, body = {}) {
     peers_ok: peersTotal == null ? null : num(body.peers_ok, 0, peersTotal),
     peers_down: Array.isArray(body.peers_down) ? body.peers_down.slice(0, 20).map(x => String(x).slice(0, 60)) : [],
   }
-  devices.set(pc.id, { id: pc.id, name: String(body.name || pc.name || 'Companion').slice(0, 60), ip: at, port, token, cores, ...power, net, ...health, lan, at: Date.now() })
+  devices.set(pc.id, { id: pc.id, name: String(body.name || pc.name || 'Office PC').slice(0, 60), ip: at, port, token, cores, ...power, net, ...health, lan, at: Date.now() })
   keepAnnounced(() => [...devices.values()])
   return { ok: true }
 }

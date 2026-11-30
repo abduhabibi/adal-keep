@@ -622,7 +622,7 @@ function whoAndPc(req) {
   try { by = decodeURIComponent(req.get('x-adal-who') || '') } catch {}
   const ip = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '')
   const local = ['127.0.0.1', '::1'].includes(ip)
-  return { by, pc: local ? 'the main PC' : (req.pcAccess?.name || req.pcAccess?.label || ip) }
+  return { by, pc: local ? 'the other office PC' : (req.pcAccess?.name || req.pcAccess?.label || ip) }
 }
 
 router.post('/browser/open', async (req, res) => {

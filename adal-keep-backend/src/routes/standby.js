@@ -70,7 +70,7 @@ router.get('/companion/server-bundle', companionOnly, (req, res) => {
   if (process.env.ADAL_SERVER_BUNDLE !== '1') return res.status(404).json({ error: 'Signed releases only (/companion/lan)' })
   const node = path.join(INSTALL, 'runtime', 'node.exe')
   if (!fs.existsSync(node) || !fs.existsSync(path.join(BACKEND, 'node_modules'))) {
-    return res.status(404).json({ error: 'This PC is not an installed main PC (no runtime here)' })
+    return res.status(404).json({ error: 'This PC is not an installed office PC (no runtime here)' })
   }
   const sha = versionOf() || 'dev'
   res.set('ETag', `"${sha}"`)

@@ -173,7 +173,7 @@ export function networkGate(req, res, next) {
   const pc = approvedPC(req)
   if (pc) { req.pcAccess = pc; return next() }
   // Suspended on the main PC (Settings → Connected devices): cut off at once.
-  if (isSuspended(req)) return res.status(403).json({ error: 'This computer was suspended by the main PC', suspended: true })
+  if (isSuspended(req)) return res.status(403).json({ error: 'This computer was suspended in this office', suspended: true })
   return res.status(401).json({ error: 'This computer is not allowed to open Adal Keep yet', pc_access: true })
 }
 

@@ -117,7 +117,7 @@ test('a follower: the main PC\'s signed lock locks it, stays with the main PC of
 test('the main PC cutting a PC off still locks that PC, and only while it is cut off', () => {
   follow({ mode: 'active', paidUntil: Date.now() + DAY }, 'suspended')
   assert.equal(S.computeMode({ installation_date: Date.now() }), 'locked')
-  assert.match(S.statusPayload({}).suspendNote, /suspended by the main PC/)
+  assert.match(S.statusPayload({}).suspendNote, /suspended in this office/)
   follow({ mode: 'active', paidUntil: Date.now() + DAY })
   assert.equal(S.computeMode({ installation_date: Date.now() }), 'active')
 })

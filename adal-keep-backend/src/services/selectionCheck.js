@@ -42,7 +42,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 export function powerNow() {
   return { cores: os.cpus()?.length || 1, free_mb: Math.round(os.freemem() / 1048576) }
 }
-const myName = () => `${os.hostname()}${isFollower() ? '' : ' (main PC)'}`
+const myName = () => `${os.hostname()}${isFollower() ? '' : ' (office PC)'}`
 
 /** Is this PC's Musaned tab signed in (Morning sign-in keeps it so)? */
 async function musanedHere() {

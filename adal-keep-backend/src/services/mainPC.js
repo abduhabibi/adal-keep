@@ -106,13 +106,13 @@ export async function mainKey({ number, username, password } = {}) {
   const os = await import('os')
   const way = number ? ['number', { number: String(number).replace(/\D/g, '') }]
     : username && password ? ['signin', { username, password }] : null
-  if (!way) throw new Error("Type the main PC's number (5 digits, in its Settings) on this PC: Settings → Main PC")
+  if (!way) throw new Error("Type the other PC's number (5 digits, in its Settings) on this PC: Settings → Office PC")
   const r = await fetch(`${main}/api/pc-access/${way[0]}`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ...way[1], name: `${os.hostname()} (Adal Keep Companion)` }), signal: AbortSignal.timeout(8000),
   })
   const j = await r.json().catch(() => ({}))
-  if (!j.key) throw new Error(j.error || `The main PC did not answer (${r.status})`)
+  if (!j.key) throw new Error(j.error || `The other office PC did not answer (${r.status})`)
   writeFile({ ...readFile(), pc_key: j.key, pc_key_for: main })
   return j.key
 }
@@ -133,7 +133,7 @@ export function normalizeURL(input) {
  */
 export async function checkMainPC(input) {
   const url = normalizeURL(input)
-  if (!url) throw new Error('Type the main PC address.')
+  if (!url) throw new Error('Type the other office PC address.')
   let info
   try {
     const r = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(6000) })
@@ -143,7 +143,7 @@ export async function checkMainPC(input) {
   }
   if (info?.status !== 'ok') throw new Error(`${url} is not Adal Keep.`)
   if (info.instance && info.instance === instanceId()) throw new Error('That address is this PC itself.')
-  if (info.role === 'follower' || info.role === 'companion') throw new Error(`${url} itself follows another main PC (${info.main_url}). Use that address instead.`)
+  if (info.role === 'follower' || info.role === 'companion') throw new Error(`${url} itself follows another office PC (${info.main_url}). Use that address instead.`)
   return url
 }
 
@@ -161,7 +161,7 @@ function pointCompanion(url) {
   const exe = path.join(INSTALL, process.platform === 'win32' ? 'adal-companion.exe' : 'adal-companion')
   if (!fs.existsSync(exe)) return // developer checkout: no Companion here
   fs.writeFileSync(path.join(INSTALL, 'companion.conf'),
-    '# Written by Adal Keep (Settings → Main PC).\n' + `ADAL_HOST_URL=${url}\n`)
+    '# Written by Adal Keep (Settings → Office PC).\n' + `ADAL_HOST_URL=${url}\n`)
   if (process.platform === 'win32') {
     // Restart it so it reads the new address now.
     execFile('taskkill', ['/F', '/IM', 'adal-companion.exe'], { windowsHide: true }, () => {

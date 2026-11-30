@@ -85,7 +85,7 @@ export function checkList(f, role = 'main') {
     else if (d.free_gb >= R.free_gb) add('free', 'ok', `Free disk: ${d.free_gb} GB`)
     else add('free', 'weak', `Free disk: ${d.free_gb} GB (needs ${R.free_gb} GB)`, 'Free some space: empty the Recycle Bin, delete old downloads')
     if (f.cores >= R.cores) add('cores', 'ok', `Processor: ${f.cores} cores`)
-    else add('cores', 'weak', `Processor: ${f.cores} cores (needs ${R.cores})`, `Use a PC with ${R.cores} cores or more as the Main PC`)
+    else add('cores', 'weak', `Processor: ${f.cores} cores (needs ${R.cores})`, `Use a PC with ${R.cores} cores or more as the PC that keeps the office data`)
   }
   const n = f.net || {}
   const speed = n.mbps != null ? ` ${n.mbps} Mbit/s` : ''

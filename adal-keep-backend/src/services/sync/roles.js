@@ -81,7 +81,7 @@ export class Roles {
     const st = this.node.peerState?.get(l.holder)
     if (this.node.now() - Math.max(this.watch.get(l.holder)?.at || 0, st?.seen || 0) < AUTO_AFTER) return false
     const ok = await this.node.netProof?.(l.holder)
-    if (ok === false && !this.saidCut) { this.saidCut = true; this.node.log?.warn?.('[sync] the main PC is not seen, but this PC reaches nobody else either: the main role is not taken') }
+    if (ok === false && !this.saidCut) { this.saidCut = true; this.node.log?.warn?.('[sync] the other office PC is not seen, but this PC reaches nobody else either: the main role is not taken') }
     if (ok) this.saidCut = false
     return ok !== false
   }
@@ -155,7 +155,7 @@ export class Roles {
   async take({ force = false, by = '' } = {}) {
     const l = await this.leaseOf()
     if (l.holder === this.me) return { ok: true, already: true }
-    if (l.alive && !force) throw Object.assign(new Error(`${l.name} is the main PC and was seen ${ago(this.node.now(), l.seen_at)} — hand the role over there, or wait until it has been gone ${Math.round(LEASE / 60000)} minutes`), { status: 409 })
+    if (l.alive && !force) throw Object.assign(new Error(`${l.name} keeps the office data and was seen ${ago(this.node.now(), l.seen_at)} — hand the role over there, or wait until it has been gone ${Math.round(LEASE / 60000)} minutes`), { status: 409 })
     const me = (await this.pcs()).find(p => p.pc_id === this.me)
     if (me?.suspended_at || me?.revoked_at) throw Object.assign(new Error('This PC was suspended or removed'), { status: 403 })
     await this.write('main', this.me, { since: new Date(this.node.now()).toISOString(), by: by || this.me, how: force ? 'taken (forced)' : 'taken', from: l.holder })
@@ -271,7 +271,7 @@ export class Roles {
   /** The holder gives the role to another PC of the agency. */
   async handTo(pcId, { by = '' } = {}) {
     await this.refresh()
-    if (!this.isMain()) throw Object.assign(new Error('Only the main PC can hand its role over'), { status: 409 })
+    if (!this.isMain()) throw Object.assign(new Error('Only the PC that keeps the office data can hand that over'), { status: 409 })
     const pc = (await this.pcs()).find(p => p.pc_id === pcId)
     if (!pc || pc.revoked_at || pc.suspended_at) throw Object.assign(new Error('No such PC in the agency'), { status: 404 })
     await this.write('main', pcId, { since: new Date(this.node.now()).toISOString(), by: by || this.me, how: 'handed over', from: this.me })

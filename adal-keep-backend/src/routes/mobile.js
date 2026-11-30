@@ -41,7 +41,7 @@ router.post('/mobile/pair', async (req, res) => {
   const now = Date.now()
   const recent = (misses.get(ip) || []).filter(t => now - t < 10 * 60 * 1000)
   if (recent.length >= 10) return res.status(429).json({ error: 'Too many wrong numbers. Wait 10 minutes.' })
-  if (isFollower()) return res.status(409).json({ error: 'This PC follows another main PC. Pair with the main PC.' })
+  if (isFollower()) return res.status(409).json({ error: 'This PC follows another office PC. Pair with the PC that keeps the office data.' })
   const number = String(req.body?.number || '').replace(/\D/g, '')
   if (number !== pcNumber()) {
     misses.set(ip, [...recent, now])
@@ -79,8 +79,8 @@ router.get('/mobile/cloud', async (req, res) => {
 })
 // The agency's phone password (pairing from anywhere). Set on the main PC itself.
 router.post('/mobile/phone-password', async (req, res) => {
-  if (!onThisPC(req) && !fromCompanion(req)) return res.status(403).json({ error: 'Set the phone password on the main PC itself.' })
-  if (isFollower()) return res.status(403).json({ error: 'This PC follows the main PC — set it there.' })
+  if (!onThisPC(req) && !fromCompanion(req)) return res.status(403).json({ error: 'Set the phone password on the PC that keeps the office data.' })
+  if (isFollower()) return res.status(403).json({ error: 'This PC follows the other office PC — set it there.' })
   try { await setPhonePassword(req.app.locals.db, pcNumber(), req.body?.password); res.json({ ok: true }) }
   catch (e) { res.status(400).json({ error: /keep_set_phone_password|schema cache|PGRST/i.test(e.message) ? 'Run adal-admin/supabase/keep-sync.sql in Supabase once more first.' : e.message }) }
 })
@@ -100,7 +100,7 @@ router.post('/mobile/join-requests/:id', async (req, res) => {
 })
 // A phone's Firebase push token: the main PC wakes it at once for a "needs you" (services/fcmPush.js).
 router.post('/mobile/push-token', async (req, res) => {
-  if (isFollower()) return res.status(409).json({ error: 'The main PC keeps the phones\' push tokens.' })
+  if (isFollower()) return res.status(409).json({ error: 'The PC that keeps the office data keeps the phones\' push tokens.' })
   try {
     const { savePushToken, pushReady } = await import('../services/fcmPush.js')
     await savePushToken(req.app.locals.db, req.body?.token, req.body?.device)
@@ -112,7 +112,7 @@ router.post('/mobile/cloud/sync', async (req, res) => {
   res.json({ ok: true })
 })
 router.post('/mobile/devices/:id/revoke', async (req, res) => {
-  if (!onThisPC(req)) return res.status(403).json({ error: 'Remove phones on the main PC itself.' })
+  if (!onThisPC(req)) return res.status(403).json({ error: 'Remove phones on the PC that keeps the office data.' })
   try { await setDeviceRevoked(req.app.locals.db, req.params.id, req.body?.revoked !== false); res.json({ ok: true }) }
   catch (e) { res.status(500).json({ error: e.message }) }
 })

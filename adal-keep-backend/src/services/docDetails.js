@@ -13,7 +13,7 @@
  * Returns { column: value } for profile columns; the pipeline only writes the
  * ones the profile does not have yet.
  */
-import { normalLabour, labourRuleOn } from './labourId.js'
+import { normalLabour, labourRuleOn } from './labourIdRule.js'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -129,7 +129,7 @@ function clean(kind, raw) {
       const m = s.toUpperCase().replace(/(\d)\s+(?=\d)/g, '$1').match(/\b(E?)(\d{6,15})\b/)
       return m ? m[1] + m[2] : null
     }
-    // The Labour ID: two letters and 8 digits ("EF 1234 5678"), or its 8 digits alone (→ "EF…"): services/labourId.js.
+    // The Labour ID: two letters and 8 digits ("EF 1234 5678"), or its 8 digits alone (→ "EF…"): services/labourIdRule.js.
     case 'labour': {
       const L = /\b([A-Z]{2})\s*(\d{4})\s*(\d{4})(?!\d)/.exec(s.toUpperCase()) || /(?:^|[^\d])()(\d{4})\s*(\d{4})(?!\d)/.exec(s)
       if (L && labourRuleOn()) return normalLabour(`${L[1] || ''}${L[2]}${L[3]}`)

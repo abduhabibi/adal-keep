@@ -198,7 +198,7 @@ app.use('/api/system', (await import('./src/routes/pcCheck.js')).default)   // S
 app.get('/api/app/fast-agent-switch', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_AGENT_SWITCH !== '0' }))   // a broker's page from the list in memory (frontend BrokerDetailPage); off: ADAL_FAST_AGENT_SWITCH=0
 app.get('/api/app/status-board', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_STATUS_BOARD !== '0' }))   // the profiles by status, drag to change (frontend StatusBoardPage); off: ADAL_STATUS_BOARD=0
 app.get('/api/app/fast-edit', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_EDIT !== '0' }))   // Edit profile at once (frontend lib/fastEdit.js); off: ADAL_FAST_EDIT=0
-app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourId.js); off: ADAL_LABOUR_ID_RULE=0
+app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourIdRule.js); off: ADAL_LABOUR_ID_RULE=0
 app.use('/api/system', aiKeysRouter)   // Settings → Photo refining keys (this PC only)
 app.use("/api/quick-links", quickLinksRouter)
 app.use("/api/auth", authRouter)
@@ -530,10 +530,10 @@ app.get('/api/profiles/:id', async (req, res) => {
 // Labor IDs are capitals, however they were typed.
 function capitalIds(data) {
   for (const k of ['labor_id', 'emergency_labor_id']) if (typeof data[k] === 'string') data[k] = data[k].trim().toUpperCase()
-  // The Labour ID's own form, EF + 8 digits (src/services/labourId.js; a value not fitting is kept as typed).
+  // The Labour ID's own form, EF + 8 digits (src/services/labourIdRule.js; a value not fitting is kept as typed).
   if (typeof data.labor_id === 'string' && labourIdRule) data.labor_id = labourIdRule.normalLabour(data.labor_id)
 }
-const labourIdRule = await import('./src/services/labourId.js').catch(() => null)
+const labourIdRule = await import('./src/services/labourIdRule.js').catch(() => null)
 
 app.post('/api/profiles', async (req, res) => {
   try {

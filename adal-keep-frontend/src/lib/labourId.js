@@ -2,7 +2,7 @@
  * The Labour ID (the owner, 2026-11-30): 10 characters, two letters (almost always "EF") then 8 digits.
  * "ef12345678", "EF 1234 5678" and "12345678" all become "EF12345678". A value that does not fit is never
  * changed by itself: it is kept and flagged ("Labour ID needs EF + 8 digits").
- * The same rule on the PC: backend services/labourId.js. Off: ADAL_LABOUR_ID_RULE=0, or ?adal_off=labourid.
+ * The same rule on the PC: backend services/labourIdRule.js. Off: ADAL_LABOUR_ID_RULE=0, or ?adal_off=labourid.
  */
 import api from '../services/api'
 import { off } from './offSwitch'

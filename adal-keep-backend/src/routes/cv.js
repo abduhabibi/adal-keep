@@ -537,6 +537,9 @@ router.get('/templates/:id/footer-image', async (req, res) => {
 
 // POST /api/cv/preview — render merged HTML for any profile × template combo.
 // Does NOT save a PDF. Used by the CV form's live preview modal.
+// One full picture of a preview (cvFastOpen.js): kept by the browser.
+router.get('/img/:name', (req, res) => import('../services/cvFastOpen.js').then(m => m.sendImage(req, res)).catch(() => res.status(500).end()))
+
 router.post('/preview', async (req, res) => {
   previewing++
   res.on('close', () => { previewing-- })
@@ -550,7 +553,14 @@ router.post('/preview', async (req, res) => {
     if (!template) return res.status(404).json({ error: 'Template not found' })
 
     const data = await buildTemplateData(db, profile, template, overrides, { quick: true })
-    const html = withEdits(mergeTemplate(template.html_content, template.css_content, data), overrides.__edits)
+    let html = withEdits(mergeTemplate(template.html_content, template.css_content, data), overrides.__edits)
+    // The CV page opens fast (cvFastOpen.js; off: ADAL_CV_FAST_OPEN=0): its big pictures by address, a stand-in first.
+    // (Not through the online link: a phone away from the office gets the page whole.)
+    const FO = await import('../services/cvFastOpen.js').catch(() => null)
+    if (FO?.fastOpenOn() && !req.headers['x-adal-cloud']) {
+      html = await FO.lightPreview(html, `${req.protocol}://${req.get('host')}`).catch(e => { console.warn('[CV] light preview:', e.message); return html })
+      res.set('X-Adal-Cv-Fast-Open', '1')
+    }
     res.set('Content-Type', 'text/html; charset=utf-8').send(html)
   } catch (e) {
     console.error('[CV] preview error:', e.message)

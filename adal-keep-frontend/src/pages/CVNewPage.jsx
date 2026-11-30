@@ -288,11 +288,22 @@ export default function CVNewPage() {
   // ready behind the form, shows at once. The PDF of an open preview is made
   // behind it (/cv/prepare), so Download / Save as only copy it.
   const previews = useRef(new Map())
+  // The CV page opens fast (the PC says X-Adal-Cv-Fast-Open; off there: ADAL_CV_FAST_OPEN=0): the last
+  // preview of her with this template shows at once from this browser, the fresh one replaces it; its
+  // PDF is made as soon as the preview is drawn behind the form, so Download is ready.
+  const fastOpen = useRef(false)
+  const drewBehind = useRef(false)
+  const seenKey = (tid) => `cv-preview-${profileId}-${tid}`
+  const seen = (tid) => { try { return sessionStorage.getItem(seenKey(tid)) || localStorage.getItem(seenKey(tid)) } catch { return null } }
+  const keepSeen = (tid, html) => { try { if (html.length < 400_000) { sessionStorage.setItem(seenKey(tid), html); localStorage.setItem(seenKey(tid), html) } } catch {} }
   const previewOf = (body) => {
     const key = JSON.stringify(body)
     const hit = previews.current.get(key)
     if (hit) return hit
-    const p = api.post('/cv/preview', body, { responseType: 'text' }).then(r => r.data)
+    const p = api.post('/cv/preview', body, { responseType: 'text' }).then(r => {
+      if (r.headers?.['x-adal-cv-fast-open'] === '1') { fastOpen.current = true; keepSeen(body.template_id, r.data) }
+      return r.data
+    })
     p.catch(() => previews.current.delete(key))
     previews.current.set(key, p)
     if (previews.current.size > 12) previews.current.delete(previews.current.keys().next().value)
@@ -316,7 +327,10 @@ export default function CVNewPage() {
   // The preview is drawn behind the form, a moment after the last change.
   useEffect(() => {
     if (!formReady || step !== 2 || showPreview || validate()) return
-    const t = setTimeout(() => { previewOf(cvBody(templateId)).catch(() => {}) }, 700)
+    // The first one at once (the page just opened), then a moment after the last change.
+    const first = !drewBehind.current
+    drewBehind.current = true
+    const t = setTimeout(() => { const b = cvBody(templateId); previewOf(b).then(() => { if (fastOpen.current) preparePdf(b) }).catch(() => {}) }, first ? 0 : 700)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, templateId, readiness, formReady, step, showPreview, textEdits])
@@ -331,7 +345,11 @@ export default function CVNewPage() {
     setBusy(true)
     setDrawing(true)
     setPreviewTemplateId(String(tid))
-    if (!was.show) setPreviewHtml(null)
+    if (!was.show) {
+      // Seen before in this browser: shown at once, the fresh one comes over it.
+      const before = !previews.current.has(JSON.stringify(cvBody(tid))) && seen(Number(tid))
+      setPreviewHtml(before || null)
+    }
     setShowPreview(true)
     try {
       const body = cvBody(tid)

@@ -273,7 +273,7 @@ export default function ProfileDetailPage() {
       <CropReview profileId={id} onSaved={refreshAll} />
       {editOpen && (
         <GlassPopup onClose={() => setEditOpen(false)} wide>
-          <ProfileFormPage embeddedId={id} onDone={(saved) => { setEditOpen(false); if (saved) refreshAll() }} />
+          <ProfileFormPage embeddedId={id} onDone={(saved, changes) => { setEditOpen(false); if (changes) setProfile(p => (p ? { ...p, ...changes } : p)); if (saved) refreshAll() }} />
         </GlassPopup>
       )}
       {fill && !editOpen && (

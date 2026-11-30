@@ -1,6 +1,6 @@
 import { childrenOrZero } from '../lib/childrenCount'
 import GlassSelect from '../components/shared/GlassSelect'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -10,6 +10,9 @@ import { REGIONS, regionByName } from '../lib/regions'
 import { useAuth } from '../context/AuthContext'
 import PassportFirst from '../components/PassportFirst'
 import { onPhone } from '../lib/phoneMode'
+import { fastEdit, changedOf, mergeFresh } from '../lib/fastEdit'
+import { parts, keptNow, keep } from '../lib/profileCache'
+import { cachedGet } from '../lib/deviceCache'
 
 // Her father's name as the emergency contact: his name and his father's (her surname),
 // e.g. "ABAGOLE KEDIR". A saved name that was only his first name gets the surname too.
@@ -129,6 +132,73 @@ const emptyForm = {
   visa_application_number: '',
 }
 
+// Her row → the form's fields (the PC's answer, or what this window kept of her).
+const formFrom = (p) => ({
+  full_name: p.full_name || '',
+  destination_country: p.destination_country || '',
+  order_id: p.order_id || '',
+  phone_number: p.phone_number || '',
+  phone_number_2: p.phone_number_2 || '',
+  national_id: p.national_id || '',
+  passport_number: p.passport_number || '',
+  status: p.status || 'pending',
+  broker_id: p.broker_id ?? '',
+  notes: p.notes || '',
+  religion: religionOption(p.religion),
+  marital_status: p.marital_status || '',
+  gender: p.gender || '',
+  children_count: childrenOrZero(p.children_count),
+  weight: /^normal$/i.test(p.weight || '') ? '' : (p.weight || ''),
+  height: /^normal$/i.test(p.height || '') ? '' : (p.height || ''),
+  education_level: p.education_level || '',
+  mother_name: p.mother_name || '',
+  father_name: p.father_name || '',
+  region: p.region || '',
+  zone_subcity: p.zone_subcity || '',
+  labor_id: p.labor_id || '',
+  work_experience: p.work_experience || 'No experience',
+  experience_country: p.experience_country || '',
+  experience_years: p.experience_years ?? '',
+  personal_number: p.personal_number || '',
+  emergency_name: emergencyName(p),
+  tasheer_date: p.tasheer_date || '',
+  tasheer_time: p.tasheer_time || '',
+  tasheer_center: p.tasheer_center || '',
+  tasheer_ref: p.tasheer_ref || '',
+  wafid_appt_date: p.wafid_appt_date || '',
+  wafid_appt_time: p.wafid_appt_time || '',
+  wafid_center: p.wafid_center || '',
+  wafid_slip_number: p.wafid_slip_number || '',
+  emergency_phone: p.emergency_phone || '',
+  emergency_gender: p.emergency_gender || 'Male',
+  emergency_relationship: p.emergency_relationship || 'Father',
+  emergency_labor_id: p.emergency_labor_id || '',
+  cooking_skill: p.cooking_skill || 'None',
+  speaks_english: !!p.speaks_english,
+  speaks_arabic: !!p.speaks_arabic,
+  complexion: p.complexion || '',
+  spouse_name: p.spouse_name || '',
+  skills: p.skills || '',
+  previous_employment: p.previous_employment || '',
+  contract_number: p.contract_number || '',
+  visa_number: p.visa_number || '',
+  tawassut_number: p.tawassut_number || '',
+  musaned_stage: p.musaned_stage || '',
+  musaned_payment: p.musaned_payment || '',
+  contract_date: p.contract_date || '',
+  employer_name: p.employer_name || '',
+  employer_id: p.employer_id || '',
+  employer_phone: p.employer_phone || '',
+  employer_address: p.employer_address || '',
+  work_city: p.work_city || '',
+  salary: p.salary || '',
+  issuing_authority: p.issuing_authority || '',
+  job_title: p.job_title || '',
+  musaned_pro: p.musaned_pro || '',
+  visa_stage: p.visa_stage || '',
+  visa_application_number: p.visa_application_number || '',
+})
+
 // embeddedId / onDone: the form inside the profile page's Edit pop-up (asked on 2026-11-19);
 // onDone(saved) closes it instead of moving to another page.
 export default function ProfileFormPage({ embeddedId = null, onDone = null } = {}) {
@@ -205,7 +275,44 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
     setCheckingContract(false)
   }
 
+  // Fast edit (lib/fastEdit.js): the row the form was filled from, and how it was saved (for Undo).
+  const base = useRef(null)
+  const formNow = useRef(form)
+  formNow.current = form
   useEffect(() => {
+    if (!isEdit || !fastEdit()) return
+    let alive = true
+    // The brokers: what this device kept, at once; the fresh list behind it (never waited for).
+    cachedGet('/brokers', { onSaved: (d) => { if (alive && Array.isArray(d)) setBrokers(d) } }).then(d => { if (alive) setBrokers(d || []) }).catch(() => {})
+    const show = (p) => {
+      setConsent(!!p.data_consent); setConsentWas(!!p.data_consent)
+      setContract(contractView(p))
+    }
+    const had = keptNow(parts(id).profile)
+    if (had?.id) {
+      const f = formFrom(had)
+      base.current = f
+      setForm(f); show(had); setLoading(false); setHydrated(true)
+    }
+    api.get(`/profiles/${id}`).then(res => {
+      if (!alive) return
+      const p = res.data
+      keep(parts(id).profile, p)
+      const fresh = formFrom(p)
+      // What the person has typed meanwhile stays; the rest is the PC's.
+      setForm(base.current ? mergeFresh(formNow.current, base.current, fresh) : fresh)
+      base.current = fresh
+      show(p); setLoading(false); setHydrated(true)
+    }).catch(() => {
+      if (!alive || base.current) return
+      toast.error('ፕሮፋይሉን መጫን አልተቻለም')
+      if (onDone) onDone(false); else navigate('/profiles')
+    })
+    return () => { alive = false }
+  }, [id, isEdit])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (isEdit && fastEdit()) return   // (above)
     let alive = true
     async function boot() {
       try {
@@ -218,71 +325,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
           if (!alive) return
           const p = res.data
           setConsent(!!p.data_consent); setConsentWas(!!p.data_consent)
-          setForm({
-            full_name: p.full_name || '',
-            destination_country: p.destination_country || '',
-            order_id: p.order_id || '',
-            phone_number: p.phone_number || '',
-            phone_number_2: p.phone_number_2 || '',
-            national_id: p.national_id || '',
-            passport_number: p.passport_number || '',
-            status: p.status || 'pending',
-            broker_id: p.broker_id ?? '',
-            notes: p.notes || '',
-            religion: religionOption(p.religion),
-            marital_status: p.marital_status || '',
-            gender: p.gender || '',
-            children_count: childrenOrZero(p.children_count),
-            weight: /^normal$/i.test(p.weight || '') ? '' : (p.weight || ''),
-            height: /^normal$/i.test(p.height || '') ? '' : (p.height || ''),
-            education_level: p.education_level || '',
-            mother_name: p.mother_name || '',
-            father_name: p.father_name || '',
-            region: p.region || '',
-            zone_subcity: p.zone_subcity || '',
-            labor_id: p.labor_id || '',
-            work_experience: p.work_experience || 'No experience',
-            experience_country: p.experience_country || '',
-            experience_years: p.experience_years ?? '',
-            personal_number: p.personal_number || '',
-            emergency_name: emergencyName(p),
-            tasheer_date: p.tasheer_date || '',
-            tasheer_time: p.tasheer_time || '',
-            tasheer_center: p.tasheer_center || '',
-            tasheer_ref: p.tasheer_ref || '',
-            wafid_appt_date: p.wafid_appt_date || '',
-            wafid_appt_time: p.wafid_appt_time || '',
-            wafid_center: p.wafid_center || '',
-            wafid_slip_number: p.wafid_slip_number || '',
-            emergency_phone: p.emergency_phone || '',
-            emergency_gender: p.emergency_gender || 'Male',
-            emergency_relationship: p.emergency_relationship || 'Father',
-            emergency_labor_id: p.emergency_labor_id || '',
-            cooking_skill: p.cooking_skill || 'None',
-            speaks_english: !!p.speaks_english,
-            speaks_arabic: !!p.speaks_arabic,
-            complexion: p.complexion || '',
-            spouse_name: p.spouse_name || '',
-            skills: p.skills || '',
-            previous_employment: p.previous_employment || '',
-            contract_number: p.contract_number || '',
-            visa_number: p.visa_number || '',
-            tawassut_number: p.tawassut_number || '',
-            musaned_stage: p.musaned_stage || '',
-            musaned_payment: p.musaned_payment || '',
-            contract_date: p.contract_date || '',
-            employer_name: p.employer_name || '',
-            employer_id: p.employer_id || '',
-            employer_phone: p.employer_phone || '',
-            employer_address: p.employer_address || '',
-            work_city: p.work_city || '',
-            salary: p.salary || '',
-            issuing_authority: p.issuing_authority || '',
-            job_title: p.job_title || '',
-            musaned_pro: p.musaned_pro || '',
-            visa_stage: p.visa_stage || '',
-            visa_application_number: p.visa_application_number || '',
-          })
+          setForm(formFrom(p))
           setContract(contractView(p))
         }
       } catch {
@@ -381,6 +424,51 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
       }
       // The consent line is its own call (it is logged with who and when); a failure never loses the profile.
       const saveConsent = (pid) => api.post(`/profiles/${pid}/consent`, { consent }).catch(() => toast.error('The profile was saved, but the consent line was not — open her page and tick it again.'))
+      if (isEdit && fastEdit() && base.current) {
+        // Only what was changed goes; the form closes at once; Undo (3 s) puts back what was there.
+        const payloadOf = (f) => ({
+          ...f,
+          broker_id: f.broker_id === '' ? null : Number(f.broker_id),
+          children_count: childrenOrZero(f.children_count),
+          ...(String(f.living_town || '').trim() ? {} : (f.place_of_birth || f.region) ? { living_town: f.place_of_birth || f.region } : {}),
+          experience_country: f.work_experience === 'Have experience' ? f.experience_country : '',
+          experience_years: f.work_experience === 'Have experience' && f.experience_years !== '' ? Number(f.experience_years) : null,
+        })
+        const before = payloadOf(base.current)
+        const changes = changedOf(before, payload)
+        const undoOf = Object.fromEntries(Object.keys(changes).map(k => [k, before[k] ?? null]))
+        const consentChanged = consent !== consentWas
+        if (!Object.keys(changes).length && !consentChanged) { toast('Nothing was changed'); if (onDone) onDone(false); else navigate(`/profiles/${id}`); return }
+        const had = keptNow(parts(id).profile)
+        if (had?.id) keep(parts(id).profile, { ...had, ...changes })   // her page shows it at once
+        const send = (body) => api.put(`/profiles/${id}`, body)
+        const done = (saved) => { if (onDone) onDone(saved, saved ? changes : null); else navigate(`/profiles/${id}`) }
+        done(false)
+        const go = async (body, again) => {
+          try {
+            if (Object.keys(body).length) await send(body)
+            if (consentChanged && !again) await saveConsent(id)
+            if (onDone) onDone(true)
+            toast(t => (
+              <span className="flex items-center gap-3 text-sm">
+                <span>ፕሮፋይሉ በስኬት ተዘምኗል</span>
+                {Object.keys(undoOf).length > 0 && <button type="button" className="rounded-md bg-slate-800 px-2 py-1 text-xs font-semibold text-white"
+                  onClick={() => { toast.dismiss(t.id); send(undoOf).then(() => { if (had?.id) keep(parts(id).profile, { ...had, ...undoOf }); if (onDone) onDone(true); toast('Put back as it was') }).catch(() => toast.error('Could not put it back')) }}>Undo</button>}
+              </span>
+            ), { duration: 3000, id: `edit-${id}` })
+          } catch (err) {
+            if (onDone) onDone(true)   // her page shows what the PC has
+            toast(t => (
+              <span className="flex items-center gap-3 text-sm">
+                <span>{err.response?.data?.error || 'Not saved: the PC did not take it.'}</span>
+                <button type="button" className="rounded-md bg-teal-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => { toast.dismiss(t.id); go(body, true) }}>Try again</button>
+              </span>
+            ), { duration: 20000, id: `edit-${id}` })
+          }
+        }
+        go(changes)
+        return
+      }
       if (isEdit) {
         await api.put(`/profiles/${id}`, payload)
         if (consent !== consentWas) await saveConsent(id)

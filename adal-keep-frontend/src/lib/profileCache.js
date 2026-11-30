@@ -5,7 +5,7 @@
  * again shows what was kept at once; the fresh answers come in behind it
  * (stale-while-revalidate). A profile is fetched ahead when the pointer rests
  * on her card, and the last ones opened are fetched ahead when the list opens.
- * Her edit form never uses this (it always reads her from the PC).
+ * Her edit form opens with it too and then reads her from the PC; it saves only what was changed (lib/fastEdit.js).
  */
 import api from '../services/api'
 import { idbGet, idbPut, answerKey } from './idbStore'

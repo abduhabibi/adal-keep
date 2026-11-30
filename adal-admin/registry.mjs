@@ -16,7 +16,7 @@ import path from 'node:path'
 
 const isPc = (n) => /^\d{6}$/.test(String(n || ''))
 /** Asked for by Adal, and not sent by any PC today: said so, never made up. */
-export const NOT_COLLECTED = ['Windows user name (the beat carries the employee signed in, not the Windows account)', 'Who installed it and from which place', 'When each Companion and each PC was first registered (only the agency\'s account has a date)']
+export const NOT_COLLECTED = ['Windows user name (the beat carries the employee signed in, not the Windows account)', 'Who installed it and from which place', 'When each office PC was first registered (only the agency\'s account has a date)']
 
 export function registryApi({ dir, rest, readLicense, saveLicense, mainAgencies, branchRe, api, tell }) {
   const file = (n) => path.join(dir, n)

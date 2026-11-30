@@ -374,7 +374,7 @@ async function agencyMore(A, pc) {
     // The old action buttons move into the head, grouped.
     const acts = $('#aActs'), old = head.querySelector('.head .acts')
     if (old) for (const b of [...old.children]) acts.append(b)
-    acts.insertAdjacentHTML('beforeend', `<button class="ghost" id="aUpd" title="Every PC of this agency takes the newest release now">Update now</button><button class="ghost" id="aLogs" title="Its main PC sends its logs (passwords hidden)">Collect logs</button><button class="ghost" id="aNote" title="A note on its PCs, from Adal support">Note to its PCs</button>`)
+    acts.insertAdjacentHTML('beforeend', `<button class="ghost" id="aUpd" title="Every PC of this agency takes the newest release now">Update now</button><button class="ghost" id="aLogs" title="The PC that keeps its office data sends its logs (passwords hidden)">Collect logs</button><button class="ghost" id="aNote" title="A note on its PCs, from Adal support">Note to its PCs</button>`)
     const anchor = head.querySelector('.detail'); if (anchor) anchor.id = 'aWork'
   }
   const paint = (M) => {

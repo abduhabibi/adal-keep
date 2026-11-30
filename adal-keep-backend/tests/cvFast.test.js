@@ -73,3 +73,10 @@ test('the ready CV is used while its rows and file are there; gone → made agai
   assert.equal(await F.readyCv(db, 'k1', resolve), null, 'forgotten')
   assert.equal(await F.readyCv(db, 'nothing', resolve), null)
 })
+
+test('a CV is drawn here at once: no wait for another PC unless ADAL_PDF_HELPER=1 (or the fast CV is off)', async () => {
+  const src = fs.readFileSync(new URL('../src/services/cvRender.js', import.meta.url), 'utf8')
+  const fn = src.slice(src.indexOf('export async function htmlToPdf'), src.indexOf('export async function htmlToPdf') + 600)
+  assert.match(fn, /ADAL_PDF_HELPER === '1'/)
+  assert.match(fn, /helper && await pdfElsewhere/)
+})

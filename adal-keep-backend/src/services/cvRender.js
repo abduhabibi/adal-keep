@@ -725,7 +725,10 @@ async function pdfElsewhere(html, outPath) {
 }
 
 export async function htmlToPdf(html, outPath) {
-  if (await pdfElsewhere(html, outPath)) return
+  // Main, 2026-11-30: 43 CVs waited 6–20 s for another PC that could not draw them, then were drawn here.
+  // With the fast CV (cvFast.js) a CV is drawn here at once; another PC only with ADAL_PDF_HELPER=1.
+  const helper = process.env.ADAL_CV_FAST === '0' || process.env.ADAL_PDF_HELPER === '1'
+  if (helper && await pdfElsewhere(html, outPath)) return
   clearTimeout(_idle)
   const browser = await pdfBrowser()
   const page = await browser.newPage()

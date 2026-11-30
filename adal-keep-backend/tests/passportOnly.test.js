@@ -49,7 +49,8 @@ test('a dropped file: a passport makes a profile, anything else is left alone (n
   await d.destroy()
 })
 
-test('the contracts check updates a profile it finds but never creates one', async () => {
+test('the contracts check updates a profile it finds but never creates one (ADAL_CHOSEN_MAKE_PROFILE=0: the later owner rule makes one, tests/chosenMake.test.js)', async () => {
+  process.env.ADAL_CHOSEN_MAKE_PROFILE = '0'
   const C = await import('../src/services/musanedContracts.js')
   const d = await db()
   const row = (name, passport) => ({ id: 1, candidateId: 9, candidateName: name, passportNumber: passport, orderNumber: '555', status: 'ACCEPTED', paymentStatus: 'PAID' })
@@ -63,6 +64,7 @@ test('the contracts check updates a profile it finds but never creates one', asy
   // addFromMusaned (the page way): not found by passport -> skipped, nothing made
   const a = await C.addFromMusaned(d, null, null, { candidate: 'ALI', contract_number: '1' }, { pairs: [['Passport Number', 'EP1111111']] })
   assert.equal(a.skipped, true); assert.equal((await d('profiles').count({ c: '*' }).first()).c, 0)
+  delete process.env.ADAL_CHOSEN_MAKE_PROFILE
   await d.destroy()
 })
 

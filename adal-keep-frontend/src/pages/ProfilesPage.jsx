@@ -1,3 +1,4 @@
+import MusanedStageCounts from '../components/MusanedStageCounts'
 import GlassSelect from '../components/shared/GlassSelect'
 import { boardOn } from '../lib/statusBoard'
 import { createPortal } from 'react-dom'
@@ -231,6 +232,7 @@ export default function ProfilesPage() {
       <div className="mb-4 space-y-2">
         <StageSteps phases={PHASES} unfit={UNFIT} counts={phaseCounts} phase={phase} searching={searching}
           onPick={(k) => { setPhase(k); setStep(null) }} dragging={dragging} setDragging={setDragging} dropOn={dropOn} />
+        <MusanedStageCounts />
         <div className="flex flex-wrap items-center gap-2">
         {/* The same profiles by status, drag a card to change it (pages/StatusBoardPage.jsx; off: ADAL_STATUS_BOARD=0). */}
         {boardOn() && <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" data-board-link onClick={() => navigate('/profiles/board')} title="The profiles in one column per status: drag a card to change her status">Board</Button>}

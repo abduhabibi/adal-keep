@@ -1001,6 +1001,26 @@ router.get('/needs-action', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// How many girls are on each of Musaned's contract stages (EPRO approval … arrived) and in all: ONE grouped count, not the girls
+// (ADAL_STAGE_COUNTS=0: off). The tabs read it every few seconds; the chosen check moves a girl, the next read shows it.
+export const stageCountsOn = () => process.env.ADAL_STAGE_COUNTS !== '0'
+export async function stageCounts(db) {
+  const cols = await db('profiles').columnInfo().catch(() => ({}))
+  const rows = await db('profiles').modify(q => { if ('deleted_at' in cols) q.whereNull('deleted_at') }).whereNotNull('musaned_stage').groupBy('musaned_stage').select('musaned_stage').count({ n: '*' })
+  const counts = Object.fromEntries(MUSANED_ORDER.map(([, key]) => [key, 0]))
+  let total = 0
+  for (const r of rows) {
+    const at = musanedStep(r.musaned_stage)
+    if (at < 0) continue
+    counts[MUSANED_ORDER[at][1]] += Number(r.n); total += Number(r.n)
+  }
+  return { counts, total }
+}
+router.get('/automations/stage-counts', async (req, res) => {
+  if (!stageCountsOn()) return res.json({ enabled: false, counts: {}, total: 0 })
+  try { res.json({ enabled: true, ...(await stageCounts(req.app.locals.db)) }) } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 router.get('/automations/stages', async (req, res) => {
   try { res.json(await allStages(req.app.locals.db)) } catch (e) { res.status(500).json({ error: e.message }) }
 })

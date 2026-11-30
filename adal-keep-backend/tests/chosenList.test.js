@@ -24,6 +24,8 @@ const src = {
   pdf: async () => { throw new Error('no PDF in the mock') },
 }
 const notices = () => db('tasks').where('status', 'pending').select('title', 'description')
+process.env.ADAL_CHOSEN_NOTIFY = '0'   // the older "Chosen on Musaned" notices are counted here; chosenNotify has its own tests
+process.env.ADAL_CHOSEN_MAKE_PROFILE = '0'   // this file tests the old rule (a girl not here is not made); tests/chosenMake.test.js the new one
 const scan = () => C.scanRows(db, src, { log: () => {} })
 
 test('one notice per real change, nothing twice, no profile made', async () => {

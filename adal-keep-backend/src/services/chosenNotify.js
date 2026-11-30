@@ -15,12 +15,12 @@ export const noticeKey = (profileId, stage) => `chosen|${profileId}|${String(sta
 const worth = (stage) => stage && !/CANCEL|REJECT/i.test(stage)
 
 /** One notice for this change; null when it is not worth one or was told before. `phone` / `live` are the phone channels (tests give mocks). */
-export async function announceChosen(db, p, stage, { first = false, phone = null, live = null } = {}) {
+export async function announceChosen(db, p, stage, { first = false, made = false, phone = null, live = null } = {}) {
   if (!chosenNotifyOn() || !p?.id || !worth(stage)) return null
   const key = noticeKey(p.id, stage)
   if (await db('tasks').where({ profile_id: p.id, description: key }).first()) return null
   const name = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(' ') || `profile ${p.id}`
-  const title = `🎉 ${name}: ${first ? 'newly chosen' : 'now'} · ${stage}`
+  const title = made ? `🎉 New chosen girl: ${name} — profile made · ${stage}` : `🎉 ${name}: ${first ? 'newly chosen' : 'now'} · ${stage}`
   const [id] = await db('tasks').insert({ type: 'automation', title, description: key, status: 'pending', profile_id: p.id, assigned_to: 1, is_ai_created: true, created_at: new Date().toISOString() })
   const notice = { id: Number(id?.id ?? id), profile_id: p.id, name, stage, title }
   const tell = async () => {

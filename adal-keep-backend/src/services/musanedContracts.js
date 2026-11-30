@@ -1184,6 +1184,10 @@ async function savePictures(db, src, profileId, candidateId, passport) {
   return saved
 }
 
+// A chosen girl with no profile gets one made from Musaned's own data (the owner, 2026-11-30; passportOnly.js's old "never creates" is off while
+// this is on). ADAL_CHOSEN_MAKE_PROFILE=0 brings back "never creates". Nothing is invented, no photo goes into Photo / Full Body Photo.
+export const makeProfileOn = () => process.env.ADAL_CHOSEN_MAKE_PROFILE !== '0'
+
 /** A girl on the list who is not in Adal Keep: her profile from the contract's candidate (every detail). */
 async function profileFromRequest(db, src, card) {
   const { fieldsFromMusaned } = await import('./musanedImport.js')
@@ -1197,19 +1201,29 @@ async function profileFromRequest(db, src, card) {
   const name = [f.full_name, card.candidate, hr.name, c.name].map(x => String(x || '').trim().toUpperCase()).sort((a, b) => b.split(/s+/).length - a.split(/s+/).length || b.length - a.length)[0] || ''
   const words = name.split(/\s+/).filter(Boolean)
   const row = {
-    ...f, full_name: name, status: 'active', nationality: 'Ethiopian',
+    ...f, full_name: name, status: 'active', ...(makeProfileOn() ? {} : { nationality: 'Ethiopian' }),
     passport_number: card.passport || String(c.passportNumber || '').toUpperCase() || null,
     first_name: words[0] || null, last_name: words.slice(1).join(' ') || null,
     place_of_birth: c.passportIssuePlace || hr.passportIssuePlace || null,
     job_title: card.job || null,
-    notes: `Added from the Musaned list (contract ${card.contract_number}) — not in Adal Keep before. Her details, photo and passport came from Musaned.`,
+    notes: makeProfileOn()
+      ? `Made from Musaned — needs her documents (passport scan, photos, CV). Chosen on the Musaned list (${card.stage || 'request'}, request ${card.contract_number}); the details here are only what Musaned shows.`
+      : `Added from the Musaned list (contract ${card.contract_number}) — not in Adal Keep before. Her details, photo and passport came from Musaned.`,
     company_id: company?.id || 1, created_by: 'Musaned list', created_at: now, updated_at: now,
   }
   for (const k of Object.keys(row)) if (row[k] === null || row[k] === '') delete row[k]
   const cols = await db('profiles').columnInfo().catch(() => null)
   if (cols) for (const k of Object.keys(row)) if (!(k in cols)) delete row[k]
   if (!cols || 'living_town' in cols) withLivingTown(row)   // empty living town: her place of birth
+  // Never twice: a profile with her passport or her ID is hers, whoever made it.
+  if (makeProfileOn()) {
+    const pn = String(row.passport_number || '').toUpperCase().replace(/\s+/g, '')
+    const nid = String(row.national_id || '').trim()
+    const there = (pn && await db('profiles').whereRaw("UPPER(REPLACE(passport_number, ' ', '')) = ?", [pn]).first().catch(() => null)) || (nid && 'national_id' in (cols || {}) && await db('profiles').where('national_id', nid).first().catch(() => null))
+    if (there) return { ...there, existed: true }
+  }
   const [id] = await db('profiles').insert(row)
+  if (makeProfileOn()) return db('profiles').where('id', id).first()   // told by chosenNotify ("New chosen girl: … — profile made")
   await task(db, id, `On Musaned, added to Adal Keep: ${name}`, `She was on the Musaned list (${card.stage || 'request'}, contract ${card.contract_number}) but not in Adal Keep. Her profile was made from Musaned with her photo and passport — look it over.`)
   return db('profiles').where('id', id).first()
 }
@@ -1294,15 +1308,15 @@ export async function scanRows(db, src, { log = () => {}, maxPages = 10, onlyId 
       if (p && !cardIsNew(p, card)) { results.push({ id: p.id, name: p.full_name, state: 'chosen', stage: card.stage, unchanged: true }); continue }
       if (!p && /CANCEL|REJECT/i.test(card.stage)) continue        // someone else's request that ended: nothing to add
       // Only a passport makes a profile (services/passportOnly.js): a girl not here is not created from Musaned's list (and not "new": no more pages for her).
-      if (!p && !contractsMayCreate()) { results.push({ name: card.candidate, passport: card.passport, state: 'not-added', note: 'only a passport makes a profile' }); continue }
+      if (!p && !contractsMayCreate() && !makeProfileOn()) { results.push({ name: card.candidate, passport: card.passport, state: 'not-added', note: 'only a passport makes a profile' }); continue }
       anyNew = true
       try {
         let made = false
         if (!p) {
           if (added.length >= addLimit) { more = true; continue }
-          p = await profileFromRequest(db, src, card); made = true; profiles.push(p); added.push({ id: p.id, name: p.full_name, stage: card.stage })
+          p = await profileFromRequest(db, src, card); made = !p.existed; profiles.push(p); if (made) added.push({ id: p.id, name: p.full_name, stage: card.stage })
         }
-        const pics = await savePictures(db, src, p.id, card.candidateId, card.passport)
+        const pics = made && makeProfileOn() ? [] : await savePictures(db, src, p.id, card.candidateId, card.passport)   // a made profile gets no picture: Photo and Full Body Photo are a person's
         await cancelable(sleep(BETWEEN_MS / 2))
         const d = await src.contract(card)
         const prevStage = p.musaned_stage
@@ -1310,7 +1324,7 @@ export async function scanRows(db, src, { log = () => {}, maxPages = 10, onlyId 
         results.push({ id: p.id, name: p.full_name, passport: p.passport_number, ...res, added: made, pictures: pics })
         log(`${p.full_name}: ${made ? 'added from Musaned' : res.first ? 'newly chosen' : 'updated'} · ${card.stage}${pics.length ? ` · ${pics.join(' and ')} saved` : ''}`)
         // Told the moment it is read, not at the end of the check (services/chosenNotify.js; off: ADAL_CHOSEN_NOTIFY=0)
-        if (made || res.first || (card.stage && prevStage !== card.stage)) import('./chosenNotify.js').then(m => m.announceChosen(db, p, card.stage, { first: made || !!res.first })).catch(() => {})
+        if (made || res.first || (card.stage && prevStage !== card.stage)) import('./chosenNotify.js').then(m => m.announceChosen(db, p, card.stage, { first: made || !!res.first, made: made && makeProfileOn() })).catch(() => {})
         profiles = profiles.map(x => x.id === p.id ? { ...x, musaned_stage: card.stage, contract_number: x.contract_number || card.contract_number, chosen_at: x.chosen_at || new Date().toISOString() } : x)
       } catch (e) {
         if (e.cancelled) throw e

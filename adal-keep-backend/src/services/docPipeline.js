@@ -368,7 +368,7 @@ export async function runPipeline(filePath, db, analyzer, tag = '[pipeline]', op
           // The red Labour ID: its number goes into Labor ID when empty, and its picture into Labour ID.
           if (parts.labourId) {
             const row = await db('profiles').where({ id: profileId }).first()
-            if (row && !String(row.labor_id || '').trim()) { await db('profiles').where({ id: profileId }).update({ labor_id: parts.labourId }); log(`Labor ID ${parts.labourId} read from the passport (profile #${profileId})`) }
+            if (row && !String(row.labor_id || '').trim()) { parts.labourId = (await import('./labourId.js')).normalLabour(parts.labourId); await db('profiles').where({ id: profileId }).update({ labor_id: parts.labourId }); log(`Labor ID ${parts.labourId} read from the passport (profile #${profileId})`) }
           }
           if (parts.labourIdFile && await fileInto(db, profileId, 'Labour ID', parts.labourIdFile, `labour-id-${filename.replace(/\.[^.]+$/, '')}.jpg`)) log(`Labour ID picture filed (profile #${profileId})`)
         }

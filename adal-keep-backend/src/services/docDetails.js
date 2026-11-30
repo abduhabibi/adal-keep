@@ -13,6 +13,7 @@
  * Returns { column: value } for profile columns; the pipeline only writes the
  * ones the profile does not have yet.
  */
+import { normalLabour, labourRuleOn } from './labourId.js'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -54,7 +55,7 @@ const FIELDS = {
     mother_name: ['name', 'The mother\'s name', ['mother name', 'mother\'s name', 'mother']],
     father_name: ['name', 'The father\'s name', ['father name', 'father\'s name', 'father']],
     spouse_name: ['name', 'The husband\'s / spouse\'s name', ['spouse name', 'husband name', 'spouse']],
-    labor_id: ['digits', 'The labour ID number', ['labour id', 'labor id', 'lmis id']],
+    labor_id: ['labour', 'The labour ID number (EF + 8 digits)', ['labour id', 'labor id', 'lmis id']],
   },
   Visa: {
     ...COMMON,
@@ -127,6 +128,12 @@ function clean(kind, raw) {
       if (/\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}/.test(s)) return null
       const m = s.toUpperCase().replace(/(\d)\s+(?=\d)/g, '$1').match(/\b(E?)(\d{6,15})\b/)
       return m ? m[1] + m[2] : null
+    }
+    // The Labour ID: two letters and 8 digits ("EF 1234 5678"), or its 8 digits alone (→ "EF…"): services/labourId.js.
+    case 'labour': {
+      const L = /\b([A-Z]{2})\s*(\d{4})\s*(\d{4})(?!\d)/.exec(s.toUpperCase()) || /(?:^|[^\d])()(\d{4})\s*(\d{4})(?!\d)/.exec(s)
+      if (L && labourRuleOn()) return normalLabour(`${L[1] || ''}${L[2]}${L[3]}`)
+      return clean('digits', s)
     }
     case 'name': {
       const n = s.replace(/[^A-Za-zሀ-፿\s.'-]/g, ' ').replace(/\s+/g, ' ').trim()

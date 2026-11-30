@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import PassportFirst from '../components/PassportFirst'
 import { onPhone } from '../lib/phoneMode'
 import { fastEdit, changedOf, mergeFresh } from '../lib/fastEdit'
+import LabourIdInput from '../components/shared/LabourIdInput'
 import { parts, keptNow, keep } from '../lib/profileCache'
 import { cachedGet } from '../lib/deviceCache'
 
@@ -208,6 +209,8 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
   const navigate = useNavigate()
   const { activeEmployee, user } = useAuth()
   const [form, setForm] = useState(emptyForm)
+  // Her Labour ID as it was saved (a value not fitting the rule is kept as it is: components/shared/LabourIdInput).
+  const [labourSaved, setLabourSaved] = useState(undefined)
   const [brokers, setBrokers] = useState([])
   // Who created it (a new profile): the employees to pick from, the signed-in one first.
   const [staff, setStaff] = useState([])
@@ -222,6 +225,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
   const [consent, setConsent] = useState(false)           // the candidate agreed to share her data for recruitment
   const [consentWas, setConsentWas] = useState(false)
   const [hydrated, setHydrated] = useState(false)
+  useEffect(() => { if (hydrated && labourSaved === undefined) setLabourSaved(isEdit ? form.labor_id : '') }, [hydrated])  // eslint-disable-line react-hooks/exhaustive-deps
   // New profile: the passport comes first (PassportFirst), then a short form.
   const [step, setStep] = useState(isEdit ? 'form' : 'passport')
   const [passport, setPassport] = useState(null)   // what was read + the waiting upload
@@ -544,7 +548,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
         <div className="rounded-xl p-[2px] bg-gradient-to-r from-teal-500 via-sky-500 to-indigo-500">
           <div className="rounded-[10px] bg-white dark:bg-slate-900 p-3">
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-teal-600 via-sky-600 to-indigo-600 bg-clip-text text-transparent" htmlFor="labor_id">Labor ID *</label>
-            <input id="labor_id" required className={inputClass + ' font-mono text-base font-semibold'} value={form.labor_id} onChange={e => setForm(f => ({ ...f, labor_id: e.target.value.toUpperCase() }))} />
+            <LabourIdInput id="labor_id" required className={inputClass + ' font-mono text-base font-semibold'} value={form.labor_id} saved={labourSaved} onChange={v => setForm(f => ({ ...f, labor_id: v }))} />
           </div>
         </div>
 

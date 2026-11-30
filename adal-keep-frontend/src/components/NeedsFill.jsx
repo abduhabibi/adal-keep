@@ -5,6 +5,7 @@
  * card to upload into — and once nothing is missing the step goes on by
  * itself (onReady). For the CV: the CV page's own list (cv/profile-readiness).
  */
+import LabourIdInput from './shared/LabourIdInput'
 import { useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
@@ -184,6 +185,8 @@ export default function NeedsFill({ profileId, workflowId = null, cv = false, fi
                     <option value="">— Choose —</option>
                     {it.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
+                ) : it.col === 'labor_id' ? (
+                  <span className="mt-1 block"><LabourIdInput className={input} aria-label={it.label} value={valueOf(it.col)} onChange={x => setValues(v => ({ ...v, [it.col]: x }))} /></span>
                 ) : (
                   <input className={`${input} mt-1`} type={it.type} aria-label={it.label} placeholder={it.hint || ''} value={valueOf(it.col)}
                     onChange={e => setValues(v => ({ ...v, [it.col]: e.target.value }))} />

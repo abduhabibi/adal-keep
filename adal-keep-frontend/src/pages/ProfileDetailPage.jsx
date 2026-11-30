@@ -1,4 +1,6 @@
 import { Children, useEffect, useRef, useState } from 'react'
+import LabourIdInput from '../components/shared/LabourIdInput'
+import { labourRuleOn, normalLabour, labourOk, LABOUR_PREFIX, LABOUR_FLAG } from '../lib/labourId'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import ProfileFormPage from './ProfileFormPage'
@@ -674,8 +676,9 @@ function LaborIdEdit({ profile, onSaved }) {
   const [saving, setSaving] = useState(false)
   const big = 'font-mono text-xl font-extrabold bg-gradient-to-r from-teal-600 via-sky-600 to-indigo-600 bg-clip-text text-transparent'
   const save = async () => {
-    const v = value.trim()
-    if (v === (profile.labor_id || '')) return setEditing(false)
+    const v = labourRuleOn() ? normalLabour(value) : value.trim()
+    if (v === (profile.labor_id || '') || (v === LABOUR_PREFIX && !profile.labor_id)) return setEditing(false)
+    if (labourRuleOn() && v && !labourOk(v)) return toast.error(LABOUR_FLAG)
     setSaving(true)
     try {
       await api.put(`/profiles/${profile.id}`, { labor_id: v })
@@ -710,9 +713,9 @@ function LaborIdEdit({ profile, onSaved }) {
   }
   return (
     <div className="flex items-center gap-2">
-      <input autoFocus value={value} onChange={e => setValue(e.target.value.toUpperCase())}
+      <LabourIdInput autoFocus value={value} saved={profile.labor_id || ''} onChange={setValue} hint
         onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false) }}
-        placeholder="EF…" className="field font-mono text-lg w-56" />
+        className="field font-mono text-lg w-56" />
       <button type="button" disabled={saving} onClick={save} className="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-sm font-semibold disabled:opacity-50">{saving ? '…' : '✓ Save'}</button>
       <button type="button" onClick={() => setEditing(false)} className="px-2 py-1.5 rounded-lg border text-sm">✕</button>
     </div>

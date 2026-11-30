@@ -816,7 +816,8 @@ async function stepAddNew$raw(page, ctx) {
 }
 
 async function stepSearchAndFindWorker$raw(page, ctx) {
-  const laborId = String(ctx.labor_id || '').trim()
+  // Typed into LMIS in its own form: EF + 8 digits ("12345678" → "EF12345678"; anything else as it is: services/labourId.js).
+  const laborId = (await import('./labourId.js')).normalLabour(ctx.labor_id)
   if (!laborId) throw new Error('labor_id is empty')
 
   log(ctx, `searching for labor ID "${laborId}"`)

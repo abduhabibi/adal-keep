@@ -419,6 +419,13 @@ func (s *standbyRunner) stageServer(m *releaseManifest, mark serverMark) (*stage
 			}
 		} else if err := lanPatched(m, sha, here, f); err != nil {
 			if err := lanFile(sha, f); err != nil {
+				// npm's own notes in node_modules (".package-lock.json": npm writes it again at every install, so Main's
+				// is not the signed one and Main answers 404 — 2026-11-30, RPFQ8LN kept old code): nothing runs them,
+				// the update goes on without it. Off: ADAL_STRICT_PACKAGES=1.
+				if npmNote(p) && os.Getenv("ADAL_STRICT_PACKAGES") != "1" {
+					log.Printf("update from the main PC: %s not given by the main PC — npm's own note, not needed: left out", filepath.Base(p))
+					continue
+				}
 				return nil, fmt.Errorf("%s: %w", filepath.Base(p), err)
 			}
 		}
@@ -651,4 +658,11 @@ func (s *standbyRunner) firstSettings() {
 		os.WriteFile(filepath.Join(serverBackend(s.root), ".env.locked"), b, 0o600)
 		openSettings(serverDir(s.root))
 	}
+}
+
+// npmNote: a file npm keeps for itself inside node_modules (its name starts with a dot: .package-lock.json, .modules.yaml).
+func npmNote(p string) bool {
+	slash := strings.ReplaceAll(p, `\`, "/")
+	base := slash[strings.LastIndex(slash, "/")+1:]
+	return strings.Contains(slash, "/node_modules/") && strings.HasPrefix(base, ".") && !strings.Contains(slash, "/.bin/")
 }

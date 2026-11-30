@@ -103,13 +103,13 @@ try {
     foreach ($c in $clips) { $to = Join-Path $bin $c; if (-not (Test-Path $to)) { Copy-Item (Join-Path $Package $c) $to; Say "$c in $bin" } else { Say "$c already in $bin" } }
   }
   Start-Companion
-  if (Healthy) { Say 'the new Adal Companion is healthy'; exit 0 }
-  Say 'the new Adal Companion is not healthy - going back to the old one'
+  if (Healthy) { Say 'the new Adal Keep is healthy'; exit 0 }
+  Say 'the new Adal Keep is not healthy - going back to the old one'
 } catch { Say "failed: $($_.Exception.Message) - going back to the old one" }
 
 # 6. Back: the kept programs, started again.
 Stop-Companion
 foreach ($n in $names) { $b = Join-Path $keep $n; if (Test-Path $b) { Copy-Item $b (Join-Path $Root $n) -Force } }
 Start-Companion
-if (Healthy) { Say 'the old Adal Companion runs again' } else { Say 'the old Adal Companion did not answer either: look at companion.log' }
+if (Healthy) { Say 'the old Adal Keep runs again' } else { Say 'the old Adal Keep did not answer either: look at companion.log' }
 exit 2

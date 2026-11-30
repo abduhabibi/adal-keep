@@ -4,8 +4,8 @@ ADAL KEEP - USB INSTALL
 The files are numbered in the order you use them.
 
   1 - PREPARE (once, needs internet).bat
-  2 - Install Adal Main.exe          the main (server) PC
-  3 - Install Adal Companion.exe     every employee PC
+  2 - Install Adal Main.exe          the PC that keeps the office data
+  3 - Install Adal Companion.exe     every other office PC
   deps\                              filled by step 1 - do not touch
 
 
@@ -15,24 +15,24 @@ The files are numbered in the order you use them.
    A USB made by the build already has all of this, Adal Browser too. Running it again later is quick: what is already on
    the USB is kept.
 
-2. MAIN PC
+2. THE PC THAT KEEPS THE OFFICE DATA
    Double-click, click YES on the admin prompt. Nothing to answer.
    Installs to C:\AdalKeep, starts with Windows, and opens as an
    app from its icon. Adal Browser comes with it, nothing to download.
 
-3. EMPLOYEE PCs
+3. EVERY OTHER OFFICE PC
    Double-click, click YES. An "Adal Keep" icon appears on the
-   desktop and it starts with Windows. It finds the main PC on the
-   network by itself and opens the main PC's Adal Keep.
-   If it cannot find it, a page "Looking for the main Adal Keep PC"
-   opens: on the MAIN PC open Settings > Main PC, copy the address
-   under "Addresses of this main PC" (e.g. 192.168.1.20:4000) and
-   type it there.
+   desktop and it starts with Windows. It finds the office's Adal Keep on the
+   network by itself and opens it.
+   If it cannot find it, a page "Connect to the office's Adal Keep"
+   opens: on the PC that keeps the office data open Settings > Office PC,
+   copy the address under "Addresses of this PC" (e.g. 192.168.1.20:4000)
+   and type it there.
 
 
 4. PHONES (optional)
-   Install the Adal Keep app from "5 - Phone app" and type the main
-   PC's number (Settings > Main PC). It works on any internet.
+   Install the Adal Keep app from "5 - Phone app" and type the office
+   PC's number (Settings > Office PC). It works on any internet.
 
 
 
@@ -54,12 +54,12 @@ IF SOMETHING GOES WRONG
    PREPARE shows FAILED               read deps\prepare.log, run it again.
    Install failed                     read C:\AdalKeep\install.log.
    Server problems                    C:\AdalKeep\backend\data\server.log
-   Employee PC cannot find the main PC:
-      - main PC on, Adal Keep open on it?
-      - run "2 - Install Adal Main.exe" again on the MAIN PC once:
+   An office PC cannot find the office's Adal Keep:
+      - the PC that keeps the office data on, Adal Keep open on it?
+      - run "2 - Install Adal Main.exe" again on that PC once:
         it fixes the Windows firewall there (data is kept).
-      - type the main PC's address on the "Looking for the main
-        PC" page (see step 3).
+      - type that PC's address on the "Connect to the office's
+        Adal Keep" page (see step 3).
       - still nothing from the same Wi-Fi: the router keeps Wi-Fi
         PCs apart ("guest network" / "AP isolation"). Use a cable or
         the normal (not guest) Wi-Fi.

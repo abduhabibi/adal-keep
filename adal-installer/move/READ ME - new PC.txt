@@ -18,4 +18,4 @@ AFTER EITHER ONE
 - Phones: pair again with the new PC number.
 - WhatsApp: scan the QR again if it asks.
 - Musaned and the other sites: sign in once if they ask.
-- Keep only one main PC running for an agency: turn the old one off.
+- Keep only one PC that keeps the office data per agency: turn the old one off.

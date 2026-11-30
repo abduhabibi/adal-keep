@@ -169,7 +169,7 @@ Section "Install"
     MessageBox MB_ICONEXCLAMATION|MB_OK "This PC's equipment for ${PRODUCT}:$\r$\n$\r$\n$2$\r$\n$\r$\n${PRODUCT} installs anyway. Fix the WEAK lines when you can: they make it slow." /SD IDOK
   ${ElseIf} $1 != 0
   ${AndIf} $0 == 3
-    MessageBox MB_ICONEXCLAMATION|MB_OK "This PC is below 4 processor cores / 8 GB of memory.$\r$\n$\r$\nAdal Keep will work, but the robots (Musaned, LMIS ...) will not run on this PC: a stronger PC of the office does them. Use this PC for office work, or choose a stronger PC as the Main PC." /SD IDOK
+    MessageBox MB_ICONEXCLAMATION|MB_OK "This PC is below 4 processor cores / 8 GB of memory.$\r$\n$\r$\nAdal Keep will work, but the robots (Musaned, LMIS ...) will not run on this PC: a stronger PC of the office does them. Use this PC for office work, or choose a stronger PC to keep the office data." /SD IDOK
   ${EndIf}
   ${If} ${FileExists} "$INSTDIR\*.*"
     DetailPrint "Stopping the running ${PRODUCT}..."
@@ -185,7 +185,7 @@ Section "Install"
   ; The same full Adal Keep as the main PC (below), in its own folder. An
   ; older Companion here (the Companion program only) keeps its files; the
   ; full program goes beside them.
-  DetailPrint "Copying Adal Keep (Companion with its own copy)..."
+  DetailPrint "Copying Adal Keep (with its own copy of the office data)..."
 !else
   ; ============================= SERVER PC =============================
 !endif

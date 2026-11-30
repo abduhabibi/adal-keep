@@ -20,8 +20,8 @@ function Install-AdalKeep {
 
     Write-Host ''
     Write-Host '  ADAL KEEP - install from the internet' -ForegroundColor Cyan
-    Write-Host '    1 = Main PC (holds the data)'
-    Write-Host '    2 = Companion PC (an employee PC)'
+    Write-Host '    1 = the PC that keeps the office data'
+    Write-Host '    2 = another office PC'
     $role = (Read-Host '  Type 1 or 2, then press Enter').Trim()
     if ($role -ne '1' -and $role -ne '2') { Write-Host '  Nothing was installed: type 1 or 2.' -ForegroundColor Red; return }
 

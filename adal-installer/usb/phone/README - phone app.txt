@@ -9,15 +9,15 @@ Install - any one of these:
     "Install on a phone (USB cable).bat" (needs "USB debugging" on the phone;
     the window explains how).
 
-First time - on the office Wi-Fi (the same Wi-Fi as the main PC):
+First time - on the office Wi-Fi (the same Wi-Fi as the office PCs):
   1. Open Adal Keep on the phone.
-  2. Type the PC's 5-digit number. Adal Keep on the main PC shows it in
-     Settings > Main PC ("Phone app - this PC's number").
+  2. Type the PC's 5-digit number. Adal Keep on the PC that keeps the office data shows it in
+     Settings > Office PC ("Phone app - this PC's number").
   3. Choose your name on the Employees page, like on a PC.
 
 Away from the office:
   Install the Tailscale app on the phone once and sign in to the same
-  Tailscale account as the main PC. With Tailscale on, Adal Keep opens from
+  Tailscale account as the office PCs. With Tailscale on, Adal Keep opens from
   anywhere.
 
 When a run needs you (captcha, code, Submit), the phone rings while Adal Keep

@@ -24,7 +24,7 @@ if errorlevel 1 (
 ) else (
   echo.
   echo Done. Open "Adal Keep" on the phone and type the PC's number
-  echo ^(Adal Keep on the PC: Settings ^> Main PC^).
+  echo ^(Adal Keep on the PC: Settings ^> Office PC^).
 )
 "%ADB%" kill-server >nul 2>&1
 pause

@@ -42,7 +42,7 @@ export default function OfficePage() {
         {proof && <p className={`mt-1 text-[15px] ${proof.level === 'warn' ? 'text-red-600 dark:text-red-400' : ''}`}>{proof.text}{proof.behind?.length ? ` · ${proof.behind.join(' · ')}` : ''}</p>}
       </section>
       {!d && <div className="ak-skel h-24 w-full" aria-hidden="true" />}
-      {err && !d && <p className="ak-muted text-sm">The main PC does not answer.</p>}
+      {err && !d && <p className="ak-muted text-sm">The other office PC does not answer.</p>}
       {d?.rows?.map(r => {
         const lanBad = r.lan && r.lan.ok < r.lan.total
         const stale = r.behind_ms != null && r.behind_ms > 26 * 3600e3
@@ -52,7 +52,7 @@ export default function OfficePage() {
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${r.online ? 'bg-emerald-500' : 'bg-slate-400'}`} aria-hidden="true" />
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-semibold">{r.name}</p>
-                <p className="truncate text-[12px] ak-muted">{r.main ? 'Main PC' : r.employee && r.pc ? r.pc : 'Companion'}</p>
+                <p className="truncate text-[12px] ak-muted">{r.main ? 'Office PC' : r.employee && r.pc ? r.pc : 'Office PC'}</p>
               </div>
             </div>
             <Cell label="Version">{r.version || '—'}</Cell>

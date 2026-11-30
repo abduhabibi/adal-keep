@@ -32,7 +32,7 @@ function watchMainPC() {
     const go = () => location.replace(`${ONLINE}${location.pathname}`)
     if (misses < 2) return
     if (byItself()) { clearInterval(t); go() }
-    else if (misses === 2) windowNote('main-pc', 'The main PC is not answering.', 'Work on this PC’s copy', go)
+    else if (misses === 2) windowNote('main-pc', 'The other office PC is not answering.', 'Work on this PC’s copy', go)
   }, 8000)
 }
 
@@ -98,7 +98,7 @@ export async function shareOnlineCopy() {
   // Somebody is working in this window already: at its next opening (this goes to another page and back).
   if (windowUsed() && !byItself()) return
   try {
-    const { data } = await api.post('/pc-access/online-copy', { name: 'Companion PC' })
+    const { data } = await api.post('/pc-access/online-copy', { name: 'Office PC' })
     if (windowUsed() && !byItself()) return
     const back = location.href
     location.href = `${ONLINE}/companion-pair.html#${encodeURIComponent(JSON.stringify({ pc: data, back }))}`

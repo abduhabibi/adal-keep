@@ -8,12 +8,12 @@ const readTray = () => { try { return JSON.parse(localStorage.getItem(PROFILES_K
 // This device, as each tray card names it.
 const DEVICE = (() => {
   try {
-    if (import.meta.env.VITE_DEMO === '1') return 'Main PC'
+    if (import.meta.env.VITE_DEMO === '1') return 'Office PC'
     if (import.meta.env.VITE_PHONE === '1' || /AdalKeepPhone/.test(navigator.userAgent || '')) return 'Phone'
-    if (location.host === '127.0.0.1:47801') return 'Companion PC'
-    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return 'Companion PC'
+    if (location.host === '127.0.0.1:47801') return 'Office PC'
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return 'Office PC'
   } catch {}
-  return 'Main PC'
+  return 'Office PC'
 })()
 
 const FileCaptureContext = createContext()

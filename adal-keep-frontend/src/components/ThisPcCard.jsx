@@ -25,7 +25,7 @@ export default function ThisPcCard() {
   }
   useEffect(() => { load() }, [])
   if (r && r.on === false) return null
-  const role = r?.role === 'companion' ? 'Companion PC' : 'Main PC'
+  const role = r?.role === 'companion' ? 'Office PC' : 'Office PC'
   return (
     <Card>
       <h2 className="font-display text-lg font-bold mb-1 flex items-center gap-2">This PC's equipment</h2>

@@ -23,7 +23,7 @@ export default function SendCvWhatsApp({ profileId, templateId, name, onMake, on
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    wa.get(`/whatsapp/cv/${profileId}`).then(r => setInfo(r.data)).catch(e => setInfo({ error: e.response?.status === 404 ? 'Update the main PC first' : err(e) }))
+    wa.get(`/whatsapp/cv/${profileId}`).then(r => setInfo(r.data)).catch(e => setInfo({ error: e.response?.status === 404 ? 'Update the other office PC first' : err(e) }))
     wa.get('/whatsapp/agents').then(r => setAgents((r.data || []).filter(a => a.active))).catch(() => setAgents([]))
   }, [profileId])
   useEffect(() => {

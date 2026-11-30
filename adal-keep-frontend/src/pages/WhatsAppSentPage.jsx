@@ -55,7 +55,7 @@ export default function WhatsAppSentPage() {
     const t = setTimeout(() => wa.get('/whatsapp/cv-log', params()).then(({ data }) => {
       if (!live) return
       setRows(data.rows); setMore(data.more); upto.current = data.upto; setError(''); setGate(data.gate !== false)
-    }).catch(e => { if (live) { setRows([]); setError(e.response?.status === 404 ? 'Update the main PC first' : err(e)) } }), girl ? 300 : 0)
+    }).catch(e => { if (live) { setRows([]); setError(e.response?.status === 404 ? 'Update the other office PC first' : err(e)) } }), girl ? 300 : 0)
     return () => { live = false; clearTimeout(t) }
   }, [params, ask]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onDataChange(['whatsapp_log'], () => {

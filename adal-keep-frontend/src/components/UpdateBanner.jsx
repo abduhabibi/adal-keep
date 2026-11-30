@@ -130,7 +130,7 @@ export default function UpdateBanner() {
               <li>Finish what you are typing. Wait until no automation run is working{n.running ? ` (now: ${n.running} working)` : ''}.</li>
               <li>Press <b>Update now</b> — once is enough, even when many changes are listed.</li>
               <li>Wait 1–3 minutes. Adal Keep restarts, then press <b>Open the new version</b>. Profiles, documents and settings stay.</li>
-              <li>Employee PCs need nothing: they open the main PC's Adal Keep, which is now new.</li>
+              <li>Employee PCs need nothing: they open the office's Adal Keep, which is now new.</li>
               <li>No internet now? Run “2 - Install Adal Main.exe” from the newest USB instead.</li>
             </ol>
           </div>

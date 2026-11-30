@@ -35,17 +35,17 @@ const Addr = ({ label, url, note }) => (
 
 const STEPS = [
   ['One Tailscale account for the agency',
-    'The Adal Keep installers (USB) install Tailscale. On the main PC click the Tailscale icon near the clock → Log in, with ONE agency Google account. Use that same account on every PC and phone of the agency (not personal accounts).'],
+    'The Adal Keep installers (USB) install Tailscale. On the PC that keeps the office data, click the Tailscale icon near the clock → Log in, with ONE agency Google account. Use that same account on every PC and phone of the agency (not personal accounts).'],
   ['Install Tailscale on every other PC and phone',
-    'Branch PCs, the manager\'s laptop at home, phones (App Store / Play Store: "Tailscale"). Sign in with the same agency account. Every device now sees the main PC, from anywhere, as if it were in the office. Nothing is opened to the internet.'],
+    'Branch PCs, the manager\'s laptop at home, phones (App Store / Play Store: "Tailscale"). Sign in with the same agency account. Every device now sees the office PCs, from anywhere, as if it were in the office. Nothing is opened to the internet.'],
   ['Turn on the private names and https (once)',
-    'On login.tailscale.com → DNS: make sure MagicDNS is on, then under HTTPS Certificates press Enable. Then press "Turn on https for phones" below on the main PC. Phones need https to install the Adal Keep app and to record voice messages.'],
-  ['Branch PCs follow the main PC',
-    'On each PC in the other branch that has Adal Keep installed: Settings → Main PC → "Another PC is the main PC" → type the main PC\'s Tailscale address shown below → Save. From then on that PC opens the main PC\'s Adal Keep and sends its scans there. Employee PCs (Companion only): when they cannot find the main PC, a page “Looking for the main Adal Keep PC” opens — type that address there.'],
+    'On login.tailscale.com → DNS: make sure MagicDNS is on, then under HTTPS Certificates press Enable. Then press "Turn on https for phones" below on the PC that keeps the office data. Phones need https to install the Adal Keep app and to record voice messages.'],
+  ['Branch PCs follow this office',
+    'On each PC in the other branch that has Adal Keep installed: Settings → Office PCs → "Another office PC keeps the data" → type the Tailscale address of the PC that keeps the office data shown below → Save. From then on that PC opens the other office PC\'s Adal Keep and sends its scans there. Employee PCs (Companion only): when they cannot find the other office PC, a page “Looking for the main Adal Keep PC” opens — type that address there.'],
   ['Branch had its own data? Bring it in once',
-    'On the main PC, under "Bring in another branch", type the branch PC\'s address, press Check, then Merge. Nothing on the main PC is overwritten; the same document is never copied twice. Afterwards make the branch PC follow the main PC (step 4).'],
+    'On the PC that keeps the office data, under "Bring in another branch", type the branch PC\'s address, press Check, then Merge. Nothing there is overwritten; the same document is never copied twice. Afterwards make the branch PC follow the other office PC (step 4).'],
   ['From home',
-    'Turn on Tailscale on the laptop or phone and open the main PC\'s Tailscale address (or the https one on phones). The data never leaves the office PC — home devices only look at it.'],
+    'Turn on Tailscale on the laptop or phone and open the Tailscale address of the PC that keeps the office data (or the https one on phones). The data never leaves the office PC — home devices only look at it.'],
 ]
 
 const ago = (t) => {
@@ -144,8 +144,8 @@ export default function MainPCCard() {
       const r = await api.post('/main-pc', { main_url: mode === 'follow' ? mainUrl : '', ...(mode === 'follow' && num ? { number: num } : {}) })
       setNum('')
       setMsg({ ok: true, text: mode === 'follow'
-        ? (r.data?.signed_in ? 'Signed in to the main PC: this PC opens all its data. Adal Keep restarts now.' : 'Saved. Adal Keep restarts now; from the next start this PC opens the main PC.')
-        : 'Saved. This PC is the main PC again. Adal Keep restarts now.' })
+        ? (r.data?.signed_in ? 'Signed in to the office PC: this PC opens all its data. Adal Keep restarts now.' : 'Saved. Adal Keep restarts now; from the next start this PC opens the other office PC.')
+        : 'Saved. This PC keeps the office data again. Adal Keep restarts now.' })
       setTimeout(load, 4000)
     } catch (e) { setMsg({ ok: false, text: err(e) }) }
     setBusy('')
@@ -175,13 +175,13 @@ export default function MainPCCard() {
   return (
     <Card>
       <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2" translate="no">
-        Main PC &amp; branches
+        Office PC &amp; branches
       </h2>
 
       <div translate="no" className={`rounded-xl p-3 mb-4 text-sm ${follower ? 'bg-amber-50 text-amber-900 dark:bg-amber-900/20 dark:text-amber-200' : 'bg-teal-50 text-teal-900 dark:bg-teal-900/20 dark:text-teal-200'}`}>
         {follower
-          ? <>This PC follows the main PC at <b className="font-mono">{info.main_url}</b>. Data, automations and the Trash are there.</>
-          : <>✅ This PC is the <b>main PC</b>. The data, the files and the Trash are here.</>}
+          ? <>This PC follows the other office PC at <b className="font-mono">{info.main_url}</b>. Data, automations and the Trash are there.</>
+          : <>✅ This PC keeps the office data. The data, the files and the Trash are here.</>}
       </div>
 
       {!follower && info.pc_number && (
@@ -200,7 +200,7 @@ export default function MainPCCard() {
 
       {!follower && (
         <div className="space-y-1.5 mb-5" translate="no">
-          <h3 className="font-semibold text-sm mb-1">Addresses of this main PC</h3>
+          <h3 className="font-semibold text-sm mb-1">Addresses of this PC</h3>
           {(info.lan || []).map(u => <Addr key={u} label="In the office" url={u} />)}
           {ts.ip
             ? <>
@@ -217,9 +217,9 @@ export default function MainPCCard() {
 
       {here ? (
         <div className="mb-5" translate="no">
-          <h3 className="font-semibold text-sm mb-2">Which PC is the main PC?</h3>
+          <h3 className="font-semibold text-sm mb-2">Which PC keeps the office data?</h3>
           <div className="grid gap-2 sm:grid-cols-2">
-            {[['main', 'This PC is the main PC', 'Keeps the data. Others open it.'], ['follow', 'Another PC is the main PC', 'This PC opens that one and sends its scans there.']].map(([id, t, d]) => (
+            {[['main', 'This PC keeps the office data', 'Keeps the data. Others open it.'], ['follow', 'Another office PC keeps the data', 'This PC opens that one and sends its scans there.']].map(([id, t, d]) => (
               <button key={id} type="button" onClick={() => setMode(id)}
                 className={`rounded-xl border-2 p-3 text-left transition ${mode === id ? 'border-teal-500 bg-teal-50/60 dark:bg-teal-900/20' : 'border-slate-200 dark:border-slate-700 hover:border-teal-300'}`}>
                 <span className="block font-semibold text-sm">{t}</span>
@@ -228,9 +228,9 @@ export default function MainPCCard() {
             ))}
           </div>
           {mode === 'follow' && (<>
-            <input value={mainUrl} onChange={e => setMainUrl(e.target.value)} placeholder="Main PC address, e.g. 100.101.102.103 or http://nuzla-main:4000"
+            <input value={mainUrl} onChange={e => setMainUrl(e.target.value)} placeholder="The other PC's address, e.g. 100.101.102.103 or http://nuzla-main:4000"
               className="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono" />
-            <p className="mt-3 text-xs font-semibold text-slate-500">Main PC number</p>
+            <p className="mt-3 text-xs font-semibold text-slate-500">The other PC's number</p>
             <input value={num} onChange={e => setNum(e.target.value.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" placeholder="•••••"
               className="mt-1.5 w-40 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-center font-mono text-lg tracking-[0.3em]" />
           </>)}
@@ -254,7 +254,7 @@ export default function MainPCCard() {
             <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-3 text-sm">
               <p>That branch has <b>{pre.profiles}</b> profiles and <b>{pre.documents}</b> documents.</p>
               <p><b>{pre.added}</b> new profiles will be added · <b>{pre.matched}</b> are already here (only empty details are filled) · <b>{pre.new_brokers}</b> new brokers.</p>
-              <div className="mt-2"><Button onClick={merge} disabled={busy === 'merge'}>Merge into this main PC</Button></div>
+              <div className="mt-2"><Button onClick={merge} disabled={busy === 'merge'}>Merge into this PC</Button></div>
             </div>
           )}
           {job && (
@@ -273,7 +273,7 @@ export default function MainPCCard() {
                 <details className="mt-1 text-xs text-amber-700"><summary>{job.errors.length} could not be copied</summary>
                   <ul className="list-disc ml-5">{job.errors.map((e, i) => <li key={i}>{e}</li>)}</ul></details>
               )}
-              {!job.running && !job.error && <p className="mt-2 text-xs">Next: on the branch PC, choose “Another PC is the main PC” and type this PC's address.</p>}
+              {!job.running && !job.error && <p className="mt-2 text-xs">Next: on the branch PC, choose “Another office PC keeps the data” and type this PC's address.</p>}
             </div>
           )}
         </div>

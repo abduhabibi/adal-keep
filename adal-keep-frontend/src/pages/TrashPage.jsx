@@ -35,7 +35,7 @@ export default function TrashPage() {
 
   return (
     <div className="space-y-5 animate-fade-up">
-      <PageHeader title="Trash" subtitle="Everything deleted in Adal Keep, from any PC — only this main PC sees it. Restore puts it back exactly as it was." />
+      <PageHeader title="Trash" subtitle="Everything deleted in Adal Keep, from any PC — this PC sees it. Restore puts it back exactly as it was." />
       {error ? (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>
       ) : (

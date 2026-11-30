@@ -48,8 +48,8 @@ export default function JoinAgency() {
       <form onSubmit={join} className="panel w-full max-w-md p-6 space-y-4">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white">Join your agency</h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          This PC gets its own full copy of the agency's data from the main PC, and works on it by itself:
-          CVs, passports, edits and uploads happen here at once, even when the main PC is off. Everything goes
+          This PC gets its own full copy of the agency's data from the other office PC, and works on it by itself:
+          CVs, passports, edits and uploads happen here at once, even when the other office PC is off. Everything goes
           back to the other PCs by itself.
         </p>
         {done ? (
@@ -59,13 +59,13 @@ export default function JoinAgency() {
         ) : (
           <>
             <label className="block text-sm">
-              <span className="text-slate-600 dark:text-slate-300">The main PC</span>
+              <span className="text-slate-600 dark:text-slate-300">The other office PC</span>
               <input value={address} onChange={e => setAddress(e.target.value)} placeholder="http://192.168.1.10:4000"
                 className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono text-sm" />
               {found.length > 0 && <span className="text-xs text-slate-400">Found on the office network: {found.map(f => f.name || f.url).join(', ')}</span>}
             </label>
             <label className="block text-sm">
-              <span className="text-slate-600 dark:text-slate-300">The main PC's number (in its Settings)</span>
+              <span className="text-slate-600 dark:text-slate-300">The other PC's number (in its Settings)</span>
               <input value={number} onChange={e => setNumber(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoFocus
                 className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-lg tracking-widest" />
             </label>

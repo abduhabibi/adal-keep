@@ -131,7 +131,10 @@ function packagesTree(dir, deps) {
   const wrong = Object.entries(lockNow.packages).filter(([k, p]) => k && !p.dev && !p.optional && !p.devOptional && inst[k]?.version !== p.version).map(([k]) => k.replace('node_modules/', ''))
   if (wrong.length) { console.log(`   (the packages in --deps are not this version's: ${wrong.slice(0, 6).join(', ')}${wrong.length > 6 ? ` and ${wrong.length - 6} more` : ''} — not signed; run PREPARE again)`); return null }
   const files = {}
-  for (const [rel, f] of Object.entries(walk(path.join(t, 'node_modules')))) { const b = fs.readFileSync(f); files[`backend/node_modules/${rel}`] = [sha256(b), b.length] }
+  // (Not npm's own note of what it installed, node_modules/.package-lock.json: npm writes it again at every install, so the
+  // main PC's never has the signed bytes and answered the Companions 404 for it (RPFQ8LN, 27–30 Nov). Node never reads it.
+  // ADAL_TREE_NPM_NOTE=1: in the list, as before.)
+  for (const [rel, f] of Object.entries(walk(path.join(t, 'node_modules')))) { if (rel === '.package-lock.json' && process.env.ADAL_TREE_NPM_NOTE !== '1') continue; const b = fs.readFileSync(f); files[`backend/node_modules/${rel}`] = [sha256(b), b.length] }
   const node = fs.readdirSync(t).find(d => /^node-v/.test(d))
   const exe = fs.readFileSync(path.join(t, node, 'node.exe')); files['runtime/node.exe'] = [sha256(exe), exe.length]
   const b = zlib.gzipSync(Buffer.from(JSON.stringify({ files })), { level: 9 })

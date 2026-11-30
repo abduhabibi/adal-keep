@@ -1305,9 +1305,12 @@ export async function scanRows(db, src, { log = () => {}, maxPages = 10, onlyId 
         const pics = await savePictures(db, src, p.id, card.candidateId, card.passport)
         await cancelable(sleep(BETWEEN_MS / 2))
         const d = await src.contract(card)
+        const prevStage = p.musaned_stage
         const res = await saveDetails(db, src.pdf, p, card, JSON.stringify(row), d)
         results.push({ id: p.id, name: p.full_name, passport: p.passport_number, ...res, added: made, pictures: pics })
         log(`${p.full_name}: ${made ? 'added from Musaned' : res.first ? 'newly chosen' : 'updated'} · ${card.stage}${pics.length ? ` · ${pics.join(' and ')} saved` : ''}`)
+        // Told the moment it is read, not at the end of the check (services/chosenNotify.js; off: ADAL_CHOSEN_NOTIFY=0)
+        if (made || res.first || (card.stage && prevStage !== card.stage)) import('./chosenNotify.js').then(m => m.announceChosen(db, p, card.stage, { first: made || !!res.first })).catch(() => {})
         profiles = profiles.map(x => x.id === p.id ? { ...x, musaned_stage: card.stage, contract_number: x.contract_number || card.contract_number, chosen_at: x.chosen_at || new Date().toISOString() } : x)
       } catch (e) {
         if (e.cancelled) throw e

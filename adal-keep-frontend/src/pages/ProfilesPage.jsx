@@ -235,14 +235,14 @@ export default function ProfilesPage() {
         {/* The same profiles by status, drag a card to change it (pages/StatusBoardPage.jsx; off: ADAL_STATUS_BOARD=0). */}
         {boardOn() && <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" data-board-link onClick={() => navigate('/profiles/board')} title="The profiles in one column per status: drag a card to change her status">Board</Button>}
         {shows('musaned_scan', phase, after) && !searching && !onPhone() && (<>
-          <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={scanMusaned} disabled={scanning || checkInfo?.running}
+          <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={scanMusaned} disabled={scanning || (checkInfo?.running && !checkInfo?.quiet)}
             title={`Check for new selections on Musaned (by itself every ${checkInfo?.every_min || 60} minutes; Check now stops after ${checkInfo?.manual_limit_min || 10} minutes)`}>
-            {scanning || checkInfo?.running ? 'Checking…' : 'Check now'}
+            {scanning || (checkInfo?.running && !checkInfo?.quiet) ? 'Checking…' : 'Check now'}
           </Button>
-          {(scanning || checkInfo?.running) && (
+          {(scanning || (checkInfo?.running && !checkInfo?.quiet)) && (
             <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={cancelScan}>Cancel</Button>
           )}
-          {checkInfo && (
+          {checkInfo && !(checkInfo.quiet && checkInfo.running && !scanning) && (
             <span className="text-xs text-slate-500">
               {checkInfo.running ? `Checking on ${checkInfo.checking_on || checkInfo.by || 'this PC'}…`
                 : `${checkInfo.last ? `Last checked ${new Date(checkInfo.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Not checked yet'}${checkInfo.next_at ? ` · next ${new Date(checkInfo.next_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}${checkInfo.why ? ` · ${checkInfo.why}` : ''}`}

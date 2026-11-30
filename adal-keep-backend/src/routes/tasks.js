@@ -71,6 +71,15 @@ router.get('/documents', async (req, res) => {
 
 // What is being read right now (name and percent) and how many wait: the bar
 // under the search box on the Profiles page, asked every 1–2 s while it shows.
+// The "a girl was chosen / moved on" notices (services/chosenNotify.js): every window shows each one once, as a 3-second toast.
+router.get('/chosen', async (req, res) => {
+  try {
+    const { chosenFeed, chosenNotifyOn } = await import('../services/chosenNotify.js')
+    if (!chosenNotifyOn()) return res.json({ enabled: false, max: 0, items: [] })
+    res.json({ enabled: true, ...(await chosenFeed(req.app.locals.db, req.query.after)) })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 router.get('/reading', async (req, res) => {
   try {
     const { readingNow } = await import('../services/ingestQueue.js')

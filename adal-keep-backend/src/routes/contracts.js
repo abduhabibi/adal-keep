@@ -34,7 +34,7 @@ router.post('/contracts/scan', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 router.post('/contracts/cancel', async (req, res) => res.json(await cancelNow()))
-router.get('/contracts/check', (req, res) => res.json({ ...contractCheck, ...checkInfo() }))
+router.get('/contracts/check', async (req, res) => res.json({ ...contractCheck, ...checkInfo(), quiet: (await import('../services/chosenNotify.js')).chosenNotifyOn() }))
 
 // Only the main PC hands out the turn.
 router.use('/selection-check', (req, res, next) => isFollower() ? res.status(409).json({ error: 'This PC is not the main PC' }) : next())

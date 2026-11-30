@@ -160,7 +160,9 @@ async function main() {
   // main PC drives.)
   const later = (name, f) => process.env.ADAL_ROBOTS_EXTRAS === '0' || !mainHere ? null : Promise.resolve().then(f).catch(e => console.warn(`[robots] ${name}:`, e.message))
   later('sessions', async () => (await import('../src/services/sessionKeeper.js')).startSessionKeeper(db))   // a day's sign-ins kept, Wafid on standby
-  later('site-tabs', async () => (await import('../src/services/siteTabs.js')).startSiteTabs())                   // Musaned, Wafid, Enjaz, Tasheer, LMIS: a standing tab each
+  // Musaned, Wafid, Enjaz, Tasheer, LMIS: a standing tab each — on a Companion too, in its own browser (the owner,
+  // 2026-11-30: "make the companions the same as Main"; off there: ADAL_COMPANION_SITE_TABS=0).
+  if (process.env.ADAL_ROBOTS_EXTRAS !== '0' && (mainHere || process.env.ADAL_COMPANION_SITE_TABS !== '0')) Promise.resolve().then(async () => (await import('../src/services/siteTabs.js')).startSiteTabs()).catch(e => console.warn('[robots] site-tabs:', e.message))
   later('tabs', async () => (await import('../src/services/spareTabs.js')).startSpareTabs(db))                    // one Musaned tab (an earlier start's spare ones close)
   later('lines', async () => (await import('../src/services/warmLines.js')).startWarmLines(db))                   // signed-in sites' connections stay open
   later('scanner', async () => (await import('../src/services/autoScanner.js')).startScanner(db))              // new work found every 2 min
@@ -200,6 +202,14 @@ async function main() {
   process.on('SIGTERM', () => stop('SIGTERM'))
   process.on('SIGINT', () => stop('SIGINT'))
   process.on('unhandledRejection', (e) => console.warn('[robots] unhandled:', e?.message || e))
+  // A busy database is no reason to end (2026-11-30, RPFQ8LN: "SQLITE_BUSY: database is locked" emitted on a
+  // statement nobody listened to ended Adal Robots at 10:01, and nothing started it again): said, and it goes on.
+  // Anything else ends it as before. Off: ADAL_ROBOTS_KEEP_ON_BUSY=0.
+  process.on('uncaughtException', (e) => {
+    if (process.env.ADAL_ROBOTS_KEEP_ON_BUSY !== '0' && /SQLITE_(BUSY|LOCKED)/.test(String(e?.code || e?.message || ''))) { console.warn('[robots] the database was busy a moment — going on:', e.message); return }
+    console.error('[robots] stopped:', e)
+    process.exit(1)
+  })
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

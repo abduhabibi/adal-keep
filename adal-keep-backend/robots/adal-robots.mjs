@@ -93,6 +93,11 @@ export async function openDb() {
 
 async function main() {
   process.chdir(BACK)                              // uploads/, data/ and the profile are found as in Adal Keep
+  // One Adal Robots a PC (oneCopy.mjs): another one has the lock (working, starting or stopping) → this one stops now.
+  const one = await import('./oneCopy.mjs'), lockDir = process.env.ADAL_ROBOTS_DATA || path.join(BACK, 'data')
+  if (!one.takeLock(lockDir)) { say(`another Adal Robots (pid ${one.holder(lockDir)}) has this PC — this one stops`); process.exit(0) }
+  process.on('exit', () => one.dropLock(lockDir))
+  one.keepLock(lockDir)
   process.env.ADAL_ROBOT_PROCESS = '1'
   process.env.ADAL_ROBOTS_IN_APP = '1'            // the robot code runs here (Adal Keep itself runs none: services/robotsInApp.js)
   // The main PC's robots, and since 2026-11-27 a Companion's too (robotsEverywhere.js): a Companion takes runs from its
@@ -194,8 +199,11 @@ async function main() {
     clearInterval(watch)
     ended.stopped(sig)
     try { worker.stopWorker() } catch {}
+    // Never hangs (2026-11-30, Main: "Acquire connection error: aborted" in the database's close, the process stayed
+    // with its port given up): the database 3 s at most, then out; out by 8 s whatever happens.
+    setTimeout(() => process.exit(0), 8000).unref?.()
     server.close()
-    await db.destroy().catch(() => {})
+    await Promise.race([db.destroy().catch(() => {}), new Promise(r => setTimeout(r, 3000))])
     process.exit(0)
   }
   stopForNewCode = stop

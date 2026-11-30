@@ -99,6 +99,14 @@ export function keepRobotsRunning({ spawnFn = null, platform = process.platform 
     // nothing for 3 minutes is let go on too: it alone holds the port; its own start-up ends a second one.
     if (child && child.exitCode === null && child.signalCode == null && Date.now() - spawnedAt < 120000) return
     if (await robotsThere()) { if (await robotsAnswer(20000)) return; if (Date.now() - spawnedAt < 180000) return }
+    // One Adal Robots holds the PC (robots/oneCopy.mjs: starting, working or stopping): none is started beside it,
+    // and none within 3 minutes of the last start (a 2-core PC took over 2 minutes to answer). Off: ADAL_ROBOTS_LOCK=0.
+    if (process.env.ADAL_ROBOTS_LOCK !== '0') {
+      const one = await import('../../robots/oneCopy.mjs').catch(() => null)
+      const h = one?.holder(path.resolve(process.env.ADAL_ROBOTS_DATA || path.join(process.cwd(), 'data')))
+      if (h) { if (!look.saidFor || look.saidFor !== h) { look.saidFor = h; console.log(`[robots] Adal Robots (pid ${h}) has this PC (starting, working or stopping) — none started beside it`) } return }
+      if (spawnedAt && Date.now() - spawnedAt < 180000) return
+    }
     try {
       const { spawn } = spawnFn ? { spawn: spawnFn } : await import('child_process')
       const out = fs.openSync(path.resolve(process.cwd(), 'data', 'robots.log'), 'a')

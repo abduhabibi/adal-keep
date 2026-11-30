@@ -1356,6 +1356,51 @@ export async function continueSignedIn(db) {
   }
 }
 
+// A run paused at "I'm not a robot" (its 10 minutes over) and the person ticks it later in the live view
+// (2026-11-30, Main: run 1796023317062001 "it just froze" — the tick was seen by nobody: continueSignedIn above goes on
+// only once Musaned is signed in, and nobody pressed Sign In). Every second its tab is looked at: ticked, the name and
+// password still in the form → Sign In is pressed (as waitForTick does in the run), and the run goes on at once when
+// Musaned answers (its code box with the authenticator, or Musaned itself). Off: ADAL_TICK_WATCH=0.
+let _tickRows = { at: 0, rows: [] }, _tickBusy = false
+export async function tickedWhilePaused(db, { now = Date.now() } = {}) {
+  if (process.env.ADAL_TICK_WATCH === '0' || _tickBusy) return 0
+  _tickBusy = true
+  try {
+    if (now - _tickRows.at > 5000) {
+      _tickRows = { at: now, rows: await db('automation_queue').where({ status: 'paused', pause_reason: 'awaiting-musaned-captcha' })
+        .where('updated_at', '>', new Date(now - 12 * 3600_000).toISOString()).select('id', 'workflow_id', 'account_id', 'context').catch(() => []) }
+    }
+    if (!_tickRows.rows.length) return 0
+    const browser = await openBrowserIfAny()
+    if (!browser) return 0
+    const { robotCheck } = await import('./robotCheck.js')
+    const liveRuns = await activeRunIds(db)
+    let n = 0
+    for (const r of _tickRows.rows) {
+      const page = await findRunTab(browser, r.id, r.workflow_id, { liveRuns }).catch(() => null)
+      if (!page) continue
+      const c = await robotCheck(page)
+      if (!c.ticked) continue
+      const filled = await page.evaluate(() => { const u = document.querySelector('#username, input[name="username"]'), p = document.querySelector('#password, input[name="password"], input[type="password"]'); return !!(u?.value && p?.value) }).catch(() => false)
+      if (!filled) continue
+      console.log(`[worker] run #${r.id}: "I'm not a robot" ticked while it waited — Sign In pressed, the run goes on`)
+      await page.evaluate(() => (document.querySelector('#kc-login') || document.querySelector('button[type="submit"], input[type="submit"]'))?.click()).catch(() => {})
+      // Musaned answers: its code box (the authenticator types it in the run) or Musaned itself.
+      for (const end = Date.now() + 15000; Date.now() < end;) {
+        await new Promise(res => setTimeout(res, 400))
+        const there = hostOf(page.url()) === 'tawtheeq.musaned.com.sa' && !inCallback(page.url())
+        if (there || (await codeBoxUp(page) && await hasAuthenticator(r))) {
+          await db('automation_queue').where('id', r.id).where('status', 'paused').update({ status: 'pending', updated_at: new Date().toISOString() })
+          _tickRows.at = 0; n++
+          drainQueue(db).catch(() => {})
+          break
+        }
+      }
+    }
+    return n
+  } catch { return 0 } finally { _tickBusy = false }
+}
+
 // --------------------------------------------------------------------------
 // Lifecycle
 // --------------------------------------------------------------------------
@@ -1399,6 +1444,7 @@ export function startWorker(db, { queueOnly = false, slot = null } = {}) {
   } })).catch(e => console.warn('[dead] not started:', e.message))
   import('./robotGuard.js').then(g => g.startRobotGuard(db)).catch(e => console.warn('[guard] not started:', e.message))
   setInterval(() => continueSignedIn(db).catch(e => console.warn('[worker] sign-in look:', e.message)), 15000).unref?.()
+  setInterval(() => tickedWhilePaused(db).catch(() => {}), 1000).unref?.()
   setInterval(() => closeSavedRuns(db).catch(e => console.warn('[worker] saved look:', e.message)), 3000).unref?.()
 
   // ADAL_AGENCY_MANAGER=0: no runs put in line by the agency manager (Adal Robots' first start on a PC: only the runs a person queues).

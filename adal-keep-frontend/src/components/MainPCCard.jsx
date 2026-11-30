@@ -41,7 +41,7 @@ const STEPS = [
   ['Turn on the private names and https (once)',
     'On login.tailscale.com → DNS: make sure MagicDNS is on, then under HTTPS Certificates press Enable. Then press "Turn on https for phones" below on the PC that keeps the office data. Phones need https to install the Adal Keep app and to record voice messages.'],
   ['Branch PCs follow this office',
-    'On each PC in the other branch that has Adal Keep installed: Settings → Office PCs → "Another office PC keeps the data" → type the Tailscale address of the PC that keeps the office data shown below → Save. From then on that PC opens the other office PC\'s Adal Keep and sends its scans there. Employee PCs (Companion only): when they cannot find the other office PC, a page “Looking for the main Adal Keep PC” opens — type that address there.'],
+    'On each PC in the other branch that has Adal Keep installed: Settings → Office PCs → "Another office PC keeps the data" → type the Tailscale address of the PC that keeps the office data shown below → Save. From then on that PC opens the other office PC\'s Adal Keep and sends its scans there. Employee PCs (the Adal Keep program only): when they cannot find the other office PC, a page “Looking for the office’s Adal Keep” opens — type that address there.'],
   ['Branch had its own data? Bring it in once',
     'On the PC that keeps the office data, under "Bring in another branch", type the branch PC\'s address, press Check, then Merge. Nothing there is overwritten; the same document is never copied twice. Afterwards make the branch PC follow the other office PC (step 4).'],
   ['From home',

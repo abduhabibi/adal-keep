@@ -87,7 +87,7 @@ const CHOICES = {
   marital_status: ['What is the worker\'s marital status on this document?', { SINGLE: 'Single / unmarried', MARRIED: 'Married', DIVORCED: 'Divorced', WIDOWED: 'Widowed', none: 'Not written' }],
   gender: ['What is the worker\'s sex on this document?', { F: 'Female', M: 'Male', none: 'Not written' }],
   work_experience: ['Does the document say the worker has worked abroad before?', { 'Have experience': 'Yes, previous work abroad / experience is listed', 'No experience': 'No, new / first time / no experience', none: 'Not written' }],
-  experience_country: ['In which country did the worker work before?', { 'Saudi Arabia': 'Saudi Arabia / KSA', Kuwait: 'Kuwait', 'United Arab Emirates': 'UAE / Dubai / Abu Dhabi', Qatar: 'Qatar', Jordan: 'Jordan', Oman: 'Oman', Bahrain: 'Bahrain', none: 'Not written / no experience / another country' }],
+  experience_country: ['In which country did the worker work before?', { 'Saudi Arabia': 'Saudi Arabia / KSA', Kuwait: 'Kuwait', 'United Arab Emirates': 'UAE / Dubai / Abu Dhabi', Qatar: 'Qatar', Jordan: 'Jordan', Lebanon: 'Lebanon / Beirut', Oman: 'Oman', Bahrain: 'Bahrain', none: 'Not written / no experience / another country' }],
   speaks_arabic: ['Does the worker speak Arabic (according to the document)?', { yes: 'Yes (fair, good, fluent, little)', no: 'No / poor / none', none: 'Not written' }],
   speaks_english: ['Does the worker speak English (according to the document)?', { yes: 'Yes (fair, good, fluent, little)', no: 'No / poor / none', none: 'Not written' }],
   cooking_skill: ['Can the worker cook (according to the document)?', { Cooking: 'Yes, cooking', 'Cooking Helper': 'A little / helper', None: 'No', none: 'Not written' }],

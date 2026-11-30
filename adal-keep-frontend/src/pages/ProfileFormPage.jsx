@@ -46,7 +46,7 @@ const STATUS_OPTIONS_AM = [
 // Work experience: Musaned's "Experience" field. Countries A→Z.
 const EXPERIENCE_OPTIONS = ['No experience', 'Have experience']
 const EXPERIENCE_COUNTRIES = [
-  'Bahrain', 'Jordan', 'Kuwait', 'Oman', 'Qatar', 'Saudi Arabia', 'United Arab Emirates',
+  'Bahrain', 'Beirut', 'Jordan', 'Kuwait', 'Lebanon', 'Oman', 'Qatar', 'Saudi Arabia', 'United Arab Emirates',
 ]
 
 

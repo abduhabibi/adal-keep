@@ -56,6 +56,8 @@ export const WORK_COUNTRIES = [
   { name: 'Kuwait',       currency: 'KWD', salary: 120  },
   { name: 'Jordan',       currency: 'JOD', salary: 250  },
   { name: 'Dubai',        currency: 'AED', salary: 1200 },
+  { name: 'Lebanon',      currency: 'USD', salary: 250  },
+  { name: 'Beirut',       currency: 'USD', salary: 250  },
 ]
 
 export const COUNTRIES_APPLY = [

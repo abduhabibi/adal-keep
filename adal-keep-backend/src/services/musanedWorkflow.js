@@ -2257,7 +2257,8 @@ async function stepFillCandidateDetails$raw(page, ctx) {
       : '0'
     // Work experience from the profile (default 'No experience').
     const experience      = profile.work_experience === 'Have experience' ? 'Have experience' : 'No experience'
-    const experienceCountry = experience === 'Have experience' ? String(profile.experience_country || '').trim() : ''
+    // Beirut is a city: Musaned's country list has Lebanon.
+    const experienceCountry = experience === 'Have experience' ? String(profile.experience_country || '').trim().replace(/^beirut$/i, 'Lebanon') : ''
     const experienceYears   = experience === 'Have experience' && Number(profile.experience_years) > 0
       ? String(Number(profile.experience_years)) : ''
     const city            = 'Addis Ababa'

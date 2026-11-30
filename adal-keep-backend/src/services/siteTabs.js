@@ -45,6 +45,42 @@ const pagesNow = async (browser) => {
   } catch { return [] }
 }
 
+const standing = new Map()   // site key → the target id of the standing tab opened here
+
+/**
+ * One tab a site: a site's extra tabs close — the signed-in one stays (else the oldest). Never a run's, a borrowed or
+ * shown one, one a person touched in 10 minutes, one with something typed, the one window's anchor. → how many closed.
+ */
+export async function oneTabPerSite(browser, { log = (m) => console.log('[site-tabs] ' + m), now = Date.now() } = {}) {
+  if (process.env.ADAL_SITE_TAB_ADOPT === '0') return 0
+  let closed = 0
+  try {
+    const { isRunTab } = await import('./tabManager.js')
+    const pages = await pagesNow(browser)
+    for (const s of STANDING) {
+      const mine = pages.filter(p => { try { return onSite(s, p.url()) } catch { return false } })
+      if (mine.length < 2) continue
+      const look = await Promise.all(mine.map(p => Promise.race([p.evaluate(() => ({
+        name: window.name, touched: Number(sessionStorage.getItem('adal-touched')) || 0,
+        typed: [...document.querySelectorAll('input, textarea')].some(e => !['hidden', 'password', 'checkbox', 'radio', 'file', 'submit', 'button'].includes(e.type) && e.value && e.value !== e.defaultValue),
+      })).catch(() => null), new Promise(r => setTimeout(() => r(null), 3000))])))
+      const keep = mine.find(p => signedInOn(s, p.url())) || mine[0]
+      let here = 0
+      for (const [i, p] of mine.entries()) {
+        const l = look[i]
+        if (p === keep || !l || l.typed || l.name === 'adal-agents-window' || isRunTab(p) || p.__adalBorrowed || p.__adalPerson || p.__adalShown || now - l.touched < 10 * 60e3) continue
+        if (/^adal-run-\d+$/.test(l.name || '') && p.__adalRunId !== undefined) continue
+        p.__adalClosedBy = 'one tab a site (a second one of ' + s.name + ')'
+        await p.close().catch(() => {})
+        here++
+      }
+      closed += here
+      if (here) log(`${s.name}: ${here} extra tab(s) closed — one tab a site`)
+    }
+  } catch {}
+  return closed
+}
+
 /** Opens the tab of each site that has none. → the keys opened. */
 export async function ensureSiteTabs(browser, { log = (m) => console.log('[site-tabs] ' + m), sites = STANDING } = {}) {
   if (!siteTabsOn() || !browser) return []
@@ -52,10 +88,23 @@ export async function ensureSiteTabs(browser, { log = (m) => console.log('[site-
   try {
     const { newRunTab } = await import('./browser.js')
     const { setupTab } = await import('./tabManager.js')
+    // (2026-11-30, Main after a restart: four LMIS tabs. A standing tab still loading on a slow line showed
+    // about:blank or an error page, and the next round opened another.) A site has its tab when the browser's own
+    // list shows a tab on it, or its standing tab opened here is still there whatever it shows — the list read from
+    // the browser itself, never a page that did not answer in time. Off: ADAL_SITE_TAB_ADOPT=0 (as before).
+    const adopt = process.env.ADAL_SITE_TAB_ADOPT !== '0'
     for (const s of sites) {
-      const pages = await pagesNow(browser)
-      if (pages.some(p => { try { return onSite(s, p.url()) } catch { return false } })) continue
+      if (adopt) {
+        let targets
+        try { targets = browser.targets().filter(t => t.type() === 'page') } catch { return opened }   // the browser did not answer: nothing opened this round
+        const ids = new Set(targets.map(t => t._targetId))
+        if (targets.some(t => { try { return onSite(s, t.url()) } catch { return false } }) || (standing.get(s.key) && ids.has(standing.get(s.key)))) continue
+      } else {
+        const pages = await pagesNow(browser)
+        if (pages.some(p => { try { return onSite(s, p.url()) } catch { return false } })) continue
+      }
       const p = await newRunTab(browser, null, { quiet: true })
+      try { standing.set(s.key, p.target()._targetId) } catch {}
       await setupTab(p).catch(() => {})
       p.__adalStanding = s.key
       if (s.key === 'wafid') p.__adalStandbyAt = Date.now()
@@ -89,7 +138,7 @@ export function startSiteTabs() {
   if (!siteTabsOn() || timer) return
   const round = async () => {
     try { if ((await import('./runFocus.js')).held('the standing site tabs')) return } catch {}
-    try { await ensureSiteTabs(await (await import('./browser.js')).getBrowser()) } catch (e) { console.warn('[site-tabs]', e.message) }
+    try { const b = await (await import('./browser.js')).getBrowser(); await oneTabPerSite(b); await ensureSiteTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
   }
   setTimeout(round, 20000).unref?.()
   timer = setInterval(round, EVERY_MS)

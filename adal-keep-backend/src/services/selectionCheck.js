@@ -89,7 +89,7 @@ export function hello(info = {}) {
   const instance = String(info.instance || '').slice(0, 40)
   if (!instance || instance === instanceId()) return { error: 'no instance' }
   pcs.set(instance, {
-    instance, name: String(info.name || 'A Companion PC').slice(0, 80),
+    instance, name: String(info.name || 'An office PC').slice(0, 80),
     cores: Number(info.cores) || 1, free_mb: Number(info.free_mb) || 0, musaned: !!info.musaned, browser: !!info.browser, at: Date.now(),
   })
   if (lease.holder === instance && lease.token && remote?.token === lease.token) {

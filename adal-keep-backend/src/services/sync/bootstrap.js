@@ -55,7 +55,7 @@ export async function joinAgency({ mainUrl, number, key = '', name, pcId, lan = 
   const k = key ? { key } : await json(await f(`${main}/api/pc-access/number`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000),
     // (cid: the same PC joining again keeps its one place on the main PC's list)
-    body: JSON.stringify({ number: String(number || '').replace(/\D/g, ''), name: `${name} (Adal Keep Companion)`, cid: `adal-sync-pc-${pcId}` }),
+    body: JSON.stringify({ number: String(number || '').replace(/\D/g, ''), name: `${name} (office PC)`, cid: `adal-sync-pc-${pcId}` }),
   }))
   if (!k.key) throw new Error('The other office PC gave no key')
   const H = { 'x-adal-pc': k.key }

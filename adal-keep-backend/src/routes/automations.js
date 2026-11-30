@@ -111,7 +111,7 @@ router.get('/profiles/:profileId/automations', async (req, res) => {
 // Enqueue a workflow
 // An Adal Companion's robot browser (services/remoteBrowsers.js): it says every minute where it is.
 router.post('/companion/robot-browser', async (req, res) => {
-  if (!req.pcAccess) return res.status(403).json({ error: 'Only an approved Adal Companion' })
+  if (!req.pcAccess) return res.status(403).json({ error: 'Only an office PC let in' })
   const { registerDevice } = await import('../services/remoteBrowsers.js')
   const { ipOf } = await import('../services/networkGate.js')
   const r = registerDevice(req.pcAccess, ipOf(req), req.body || {})

@@ -172,7 +172,7 @@ function dropConnection(id) {
 /** The Companion's browser (connected once, kept while it stays connected). */
 export async function browserForDevice(id, { quiet = false } = {}) {
   const d = devices.get(id)
-  if (!d || !deviceLive(id)) throw new Error('That Adal Companion is not on the office network now')
+  if (!d || !deviceLive(id)) throw new Error('That office PC is not on the network now')
   const have = conns.get(id)
   if (have) {
     const b = await have.catch(() => null)
@@ -197,10 +197,10 @@ export async function browserForDevice(id, { quiet = false } = {}) {
     // quiet: opened for another PC's work — it starts minimized there, never over the person's work.
     const v = await step('opening its robot browser', OPEN_MS(), async (signal) => {
       const r = await fetch(`${base(d)}/robot/json/version${quiet ? '?quiet=1' : ''}`, { headers, signal })
-      if (!r.ok) throw new Error(`the Companion's browser did not open (${r.status}${r.status === 404 ? '' : ` ${(await r.text().catch(() => '')).slice(0, 80)}`})`)
+      if (!r.ok) throw new Error(`that PC's browser did not open (${r.status}${r.status === 404 ? '' : ` ${(await r.text().catch(() => '')).slice(0, 80)}`})`)
       return r.json()
     })
-    if (!v.webSocketDebuggerUrl) throw new Error('the Companion gave no browser address')
+    if (!v.webSocketDebuggerUrl) throw new Error('that PC gave no browser address')
     const puppeteer = (await import('puppeteer-core')).default
     const b = await step('connecting to it', 20000, (signal) => {
       const c = puppeteer.connect({ browserWSEndpoint: v.webSocketDebuggerUrl, headers, defaultViewport: null, protocolTimeout: 60000 })
@@ -255,7 +255,7 @@ export async function sendFile(d, localPath) {
     method: 'POST', headers: { 'x-adal-robot': d.token, 'content-type': 'application/octet-stream' }, body, signal: AbortSignal.timeout(120000),
   })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok || !j.path) throw new Error(`the file did not reach the Companion (${j.error || r.status})`)
+  if (!r.ok || !j.path) throw new Error(`the file did not reach that PC (${j.error || r.status})`)
   return j.path
 }
 

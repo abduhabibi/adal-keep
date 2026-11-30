@@ -109,7 +109,7 @@ export async function mainKey({ number, username, password } = {}) {
   if (!way) throw new Error("Type the other PC's number (5 digits, in its Settings) on this PC: Settings → Office PC")
   const r = await fetch(`${main}/api/pc-access/${way[0]}`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...way[1], name: `${os.hostname()} (Adal Keep Companion)` }), signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({ ...way[1], name: `${os.hostname()} (office PC)` }), signal: AbortSignal.timeout(8000),
   })
   const j = await r.json().catch(() => ({}))
   if (!j.key) throw new Error(j.error || `The other office PC did not answer (${r.status})`)

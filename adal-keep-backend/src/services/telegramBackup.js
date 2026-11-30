@@ -289,7 +289,7 @@ async function sendPiece(token, chat_id, buf, filename, caption) {
 async function fetchPiece(token, fileId) {
   // A piece of a Companion's copy, read straight from that Companion on the office network.
   if (String(fileId).startsWith('rp:')) {
-    if (!route.replica) throw new Error("This piece is in a Companion's copy: restore it from that Companion.")
+    if (!route.replica) throw new Error("This piece is in another office PC's copy: restore it from that PC.")
     const r = await fetch(`${route.replica.url}/replica/piece/${encodeURIComponent(String(fileId).slice(3))}`, { headers: { 'x-adal-number': route.replica.number }, signal: AbortSignal.timeout(5 * 60 * 1000) })
     if (!r.ok) throw new Error(`That PC answered ${r.status}`)
     return Buffer.from(await r.arrayBuffer())
@@ -941,7 +941,7 @@ export async function restoreFrom(indexBuf, { bot_token, password, fromReplica =
  */
 export async function restoreFromCompanion(address, { number, password } = {}) {
   const url = String(address || '').trim().replace(/\/+$/, '')
-  if (!/^https?:\/\/[\w.:-]+$/.test(url)) throw new Error("Type the Companion's address, like http://192.168.1.20:47810")
+  if (!/^https?:\/\/[\w.:-]+$/.test(url)) throw new Error("Type that PC's address, like http://192.168.1.20:47810")
   const num = String(number || '').replace(/\D/g, '')
   if (!num) throw new Error("The other PC's number is needed (the other PC checks it)")
   const r = await fetch(`${url}/replica/index`, { headers: { 'x-adal-number': num }, signal: AbortSignal.timeout(60000) })

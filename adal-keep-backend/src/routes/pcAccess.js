@@ -103,7 +103,7 @@ router.post('/pc-access/number', async (req, res) => {
     // The same Companion again (its own id from AdalKeep.exe, or its online account): its place on the list.
     const who = { cid: String(req.body?.cid || '').slice(0, 128), device: String(req.body?.device || '') }
     if (companionSuspended(who)) return res.status(403).json({ error: 'This computer was suspended in this office', suspended: true })
-    const r = admitSignedIn(req, req.body?.name || 'Adal Companion PC', 'PC number', who)
+    const r = admitSignedIn(req, req.body?.name || 'Office PC', 'PC number', who)
     if (r.suspended) return res.status(403).json({ error: 'This computer was suspended in this office', suspended: true })
     if (req.body?.device) await linkCompanionDevice(req.app.locals.db, r.id, req.body.device).catch(() => {})
     setKeyCookie(res, r.key)

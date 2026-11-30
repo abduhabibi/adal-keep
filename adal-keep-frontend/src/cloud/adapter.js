@@ -525,13 +525,13 @@ async function change(method, path, body) {
   // itself (adal-companion /update/check and /update/apply), not the main PC.
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) && path === '/system/update/check' && method === 'get') {
     const r = await fetch('http://127.0.0.1:47810/update/check', { signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null)
-    if (!r) throw httpError(503, 'The Adal Keep Companion on this PC did not answer — open Adal Keep again.')
+    if (!r) throw httpError(503, 'Adal Keep on this PC did not answer — open Adal Keep again.')
     if (r.error) throw httpError(503, r.error)
     return { ...r, installed: { short: r.current }, latest: { short: r.latest } }
   }
   if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) && path === '/system/update/apply' && method === 'post') {
     const r = await fetch('http://127.0.0.1:47810/update/apply', { method: 'POST', signal: AbortSignal.timeout(15 * 60000) }).then(x => x.json()).catch(() => null)
-    if (!r) throw httpError(503, 'The Adal Keep Companion on this PC did not answer — open Adal Keep again.')
+    if (!r) throw httpError(503, 'Adal Keep on this PC did not answer — open Adal Keep again.')
     if (!r.ok) throw httpError(503, r.error || 'The update did not install.')
     return { message: r.message }
   }
@@ -1144,7 +1144,7 @@ async function queueForMain(path, form, fieldUp) {
   }
   lanQueue.push({ id, path, parts, at: new Date().toISOString(), shown: shown.map(f => f.id) })
   save(LANQ, lanQueue)
-  return { ok: true, success: true, queued: true, files: shown, message: 'Kept on this PC — it goes to the main PC as soon as the main PC is reachable.' }
+  return { ok: true, success: true, queued: true, files: shown, message: 'Kept on this PC — it goes to the other office PC as soon as the other office PC is reachable.' }
 }
 
 async function formOf(item) {
@@ -1183,7 +1183,7 @@ async function flushLanQueue() {
         } catch (e) {
           // The main PC refused it (it will never take it): not tried for ever.
           if (!(e.response?.status >= 400 && e.response.status < 500)) break
-          console.warn('[lan] the main PC refused a document that waited:', e.message)
+          console.warn('[lan] the other office PC refused a document that waited:', e.message)
         }
         await dropQueued(item)
         const pid = item.path.match(/^\/profiles\/(\d+)/)?.[1]

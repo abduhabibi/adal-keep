@@ -115,7 +115,7 @@ function BackupCardHere() {
               Documents in the backup: <b>{c.files_sent}</b> of {c.files_total}.
               {c.last_ok ? ` Last backup: ${new Date(c.last_ok).toLocaleString()}.` : ' No backup yet.'}
               {c.last_full_ok && c.last_full_ok !== c.last_ok ? ` Last whole backup (with the database): ${new Date(c.last_full_ok).toLocaleString()}.` : ''}
-              {c.companion_backup?.at && <span className="block">💻 While this PC was off, {c.companion_backup.by || 'a Companion'} backed up from its copy: {new Date(c.companion_backup.at).toLocaleString()}.</span>}
+              {c.companion_backup?.at && <span className="block">💻 While this PC was off, {c.companion_backup.by || 'another office PC'} backed up from its copy: {new Date(c.companion_backup.at).toLocaleString()}.</span>}
               {c.last_error && <span className="text-red-600"> Last try failed: {c.last_error}</span>}
               {c.verify && (c.verify.ok
                 ? <span className="block text-emerald-700 dark:text-emerald-400">✓ Checked: read back from Telegram and opened — {c.verify.profiles} profiles ({new Date(c.verify.at).toLocaleString()}).</span>
@@ -188,7 +188,7 @@ function Replicas() {
   if (!list?.length) return null
   return (
     <div className="mt-3 border-t border-slate-200 dark:border-slate-700 pt-3 text-sm" translate="no">
-      <p className="font-semibold">💻 Companions holding a copy</p>
+      <p className="font-semibold">💻 Office PCs holding a copy</p>
       <p className="text-xs text-slate-500">Each keeps a locked copy of the database and the documents. When this PC is off, one of them backs up from its copy; a new PC can be restored from it.</p>
       <ul className="mt-1 space-y-0.5">
         {list.map(r => (
@@ -210,8 +210,8 @@ function RestoreFromCompanion() {
   useEffect(() => { api.get('/replica/list').then(r => setList(r.data || [])).catch(() => {}) }, [])
   return (
     <div className="mt-4 space-y-2 text-sm">
-      <p className="font-semibold">From a Companion's copy (office network)</p>
-      <p className="text-slate-500">Every Companion PC keeps a locked copy. Type its address (shown in its Adal Companion log, port 47810) and the old main PC's number (5 digits).</p>
+      <p className="font-semibold">From another office PC's copy (office network)</p>
+      <p className="text-slate-500">Every office PC keeps a locked copy. Type its address (shown in its log, port 47810) and the old office PC's number (5 digits).</p>
       {list.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {list.filter(r => r.ip).map(r => (
@@ -220,14 +220,14 @@ function RestoreFromCompanion() {
         </div>
       )}
       <input className={field} value={address} onChange={e => setAddress(e.target.value)} placeholder="http://192.168.1.20:47810" autoComplete="off" />
-      <input className={field} value={number} onChange={e => setNumber(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="The old main PC's number (empty = this PC's)" inputMode="numeric" autoComplete="off" />
+      <input className={field} value={number} onChange={e => setNumber(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="The old office PC's number (empty = this PC's)" inputMode="numeric" autoComplete="off" />
       <input className={field} type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="Backup password (empty = the one on this PC)" autoComplete="off" />
       <Button size="sm" disabled={!address || busy} onClick={async () => {
         setBusy(true)
         try { setDone((await api.post('/backup/restore-companion', { address, number, password: pw }, { timeout: 0 })).data) }
         catch (e) { toast.error(err(e), { duration: 9000 }) }
         setBusy(false)
-      }}>{busy ? 'Restoring… (this takes a while)' : 'Restore from this Companion'}</Button>
+      }}>{busy ? 'Restoring… (this takes a while)' : 'Restore from this PC'}</Button>
       {done && <p className="text-teal-700 dark:text-teal-300">✅ Restored {done.files} documents{done.database ? ' and the database (copy of ' + new Date(done.made).toLocaleString() + ')' : ''}. Adal Keep restarts now — open it again in a minute.</p>}
     </div>
   )

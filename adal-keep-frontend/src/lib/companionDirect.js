@@ -47,7 +47,7 @@ export function startCompanionDirect() {
       const hand = pc?.number ? `#adal_number=${encodeURIComponent(pc.number)}${pc.cloud?.device ? `&adal_device=${encodeURIComponent(pc.cloud.device)}` : ''}${cid ? `&adal_cid=${encodeURIComponent(cid)}` : ''}` : ''
       const go = () => location.replace(`${url.replace(/\/$/, '')}${here}?adal_companion=1&adal_online=ok${hand}`)
       if (!windowUsed() || byItself()) go()
-      else windowNote('main-pc', 'The main PC is on.', 'Open it', go)
+      else windowNote('main-pc', 'The other office PC is on.', 'Open it', go)
       return
     }
     setTimeout(run, 10000)

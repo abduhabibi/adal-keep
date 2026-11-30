@@ -27,7 +27,7 @@ export default function PcAccessGate({ onIn, onOut }) {
     try { name = localStorage.getItem('adal_pc_name') || '' } catch {}
     const j = joinInfo()
     try {
-      const { data } = await api.post('/pc-access/number', { number: n, name: name || 'Adal Companion PC', device: j.device || undefined, cid: j.cid || undefined })
+      const { data } = await api.post('/pc-access/number', { number: n, name: name || 'Office PC', device: j.device || undefined, cid: j.cid || undefined })
       rememberJoin({ ...j, number: n }, data?.key)
       if (location.hash) history.replaceState(history.state, '', location.pathname + location.search)
       inNow()
@@ -58,7 +58,7 @@ export default function PcAccessGate({ onIn, onOut }) {
   useEffect(() => { if (!quiet) onOut?.() }, [quiet])   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (quiet) return (
-    <div role="status" data-reconnecting="" className="fixed left-1/2 top-2 z-[9997] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-lg">Connecting to the main PC again…</div>
+    <div role="status" data-reconnecting="" className="fixed left-1/2 top-2 z-[9997] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-lg">Connecting to the other office PC again…</div>
   )
   const signIn = (e) => { e.preventDefault(); send(number) }
   return (
@@ -67,7 +67,7 @@ export default function PcAccessGate({ onIn, onOut }) {
         <div className="text-5xl">🔐</div>
         <form onSubmit={signIn} className="space-y-3">
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">PC number</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">The main PC's number (5 digits, in its Settings → Main PC, e.g. 47040).</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">The other PC's number (5 digits, in its Settings → Office PC, e.g. 47040).</p>
           <input value={number} onChange={e => setNumber(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required
             inputMode="numeric" placeholder="••••••"
             className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-3 text-center font-mono text-2xl tracking-[0.4em]" />
@@ -128,8 +128,8 @@ export function SuspendedScreen() {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl text-center space-y-3" data-suspended="">
         <div className="text-5xl">⛔</div>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Suspended by the main PC</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">This device can no longer open the agency's Adal Keep: the main PC suspended it. Ask at the main PC: Settings → Agency → Connected devices → Allow again.</p>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Suspended by the other office PC</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">This device can no longer open the agency's Adal Keep: the other office PC suspended it. Ask at the other office PC: Settings → Agency → Connected devices → Allow again.</p>
         <button type="button" onClick={() => location.reload()} className="w-full rounded-xl bg-teal-600 hover:bg-teal-700 py-3 font-bold text-white">Try again</button>
       </div>
     </div>
@@ -168,7 +168,7 @@ export function ConnectedDevices() {
                 <span>{d.kind === 'phone' ? '📱' : '💻'}</span>
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate font-semibold ${d.suspended ? 'line-through text-slate-400' : ''}`}>{d.name}</span>
-                  <span className="text-xs text-slate-500">{d.kind === 'phone' ? 'Phone' : 'Companion'}{d.ip ? ` · ${d.ip}` : ''}{d.last_seen ? ` · last seen ${new Date(d.last_seen).toLocaleString()}` : ''}{d.suspended ? ' · suspended' : ''}</span>
+                  <span className="text-xs text-slate-500">{d.kind === 'phone' ? 'Phone' : 'Office PC'}{d.ip ? ` · ${d.ip}` : ''}{d.last_seen ? ` · last seen ${new Date(d.last_seen).toLocaleString()}` : ''}{d.suspended ? ' · suspended' : ''}</span>
                 </span>
                 <button type="button" disabled={busy === (d.pc || d.device)} onClick={() => toggle(d)}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-50 ${d.suspended ? 'border-teal-300 text-teal-700 dark:text-teal-300' : 'border-red-200 text-red-700 dark:border-red-800 dark:text-red-300'}`}>

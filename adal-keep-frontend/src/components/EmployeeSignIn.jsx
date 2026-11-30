@@ -45,7 +45,7 @@ export default function EmployeeSignIn({ emp, onSaved }) {
         <div onClick={(e) => e.stopPropagation()} className="space-y-3">
           {done ? (
             <>
-              <p className="text-sm text-slate-600 dark:text-slate-300">Saved. On the other computer's Adal Companion ("Sign in to the main PC") type:</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300">Saved. On the other office PC's Adal Keep ("Sign in to the office PC") type:</p>
               <div className="rounded-xl bg-teal-50 dark:bg-teal-900/30 p-4 font-mono text-lg">
                 <div>Username: <b>{done.username}</b></div>
                 <div>PIN: <b>{done.pin}</b></div>

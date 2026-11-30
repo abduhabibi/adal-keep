@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { inCompanion, leaveMainPC } from '../lib/companionOnline'
 
-const ASK = 'Are you sure?\n\nThis PC logs out of its main Adal Keep PC: its online account there is stopped and the saved connection is cleared. Then you can pick or type another main PC.\n\nNothing on the main PC itself is deleted.'
+const ASK = 'Are you sure?\n\nThis PC logs out of the office PC it is connected to: its online account there is stopped and the saved connection is cleared. Then you can pick or type another office PC.\n\nNothing on the other office PC itself is deleted.'
 
 export default function CompanionSwitchPC({ compact = false, className = '' }) {
   const [busy, setBusy] = useState(false)
@@ -16,7 +16,7 @@ export default function CompanionSwitchPC({ compact = false, className = '' }) {
     setBusy(true)
     try { await leaveMainPC() } catch { setBusy(false) }
   }
-  const label = 'Log out of this main PC / Connect to another PC'
+  const label = 'Connect to another PC in the office'
   return (
     <button type="button" onClick={go} disabled={busy} title={label} data-companion-switch=""
       className={className || `w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 disabled:opacity-60 ${compact ? 'justify-center px-0' : ''}`}>
@@ -34,7 +34,7 @@ export function CompanionSwitchCard() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/60 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-900/20">
       <div className="min-w-0 text-sm">
-        <div className="font-semibold text-slate-900 dark:text-white">This PC is an Adal Companion</div>
+        <div className="font-semibold text-slate-900 dark:text-white">This PC is one of the office PCs</div>
         <div className="text-slate-600 dark:text-slate-300">To work with another main Adal Keep PC, log out of this one.</div>
       </div>
       <CompanionSwitchPC className="flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60" />

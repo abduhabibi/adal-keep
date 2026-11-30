@@ -300,9 +300,9 @@ export default function SettingsPage() {
         </div>
       </Card>
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="The agency's PCs"><AgencyPCsCard /></ErrorBoundary>}
-      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Main PC & phones"><MainPCCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Office PC & phones"><MainPCCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="PCs working together"><SharePowerCard /></ErrorBoundary>}
-      {/* An Adal Companion only: log out of its main PC, connect to another. */}
+      {/* An Adal Companion only: log out of its office PC, connect to another. */}
       <CompanionSwitchCard />
       </>}
       {tab === 'plan' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Plan"><PlanCard /></ErrorBoundary>}

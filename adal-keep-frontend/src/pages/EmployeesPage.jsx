@@ -598,7 +598,7 @@ export default function EmployeesPage() {
                 <div className="mt-3 text-sm text-slate-600 dark:text-slate-300">
                   📞 {emp.phone_work || '—'}
                 </div>
-                {/* Her username + PIN for another computer's Adal Companion (main PC only). */}
+                {/* Her username + PIN for another office PC's Adal Keep (the PC that keeps the office data only). */}
                 {canManage && (
                   <button type="button" onClick={(e) => { e.stopPropagation(); setPw({ emp, mode: 'admin' }) }}
                     className={`mt-2 text-xs font-medium hover:underline ${emp.has_password ? 'text-teal-700 dark:text-teal-400' : 'text-amber-700 dark:text-amber-400'}`}>

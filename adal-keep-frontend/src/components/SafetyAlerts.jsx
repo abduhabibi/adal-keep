@@ -55,7 +55,7 @@ export default function SafetyAlerts() {
             ⚠️ <b>{bw.never ? 'No backup has been made yet.' : `No good backup for ${ageText(bw.hours)}.`}</b>{' '}
             {bw.never ? '' : `The last one was ${new Date(bw.since).toLocaleString()}. `}
             {s?.backup?.last_error ? `Last try failed: ${s.backup.last_error}. ` : ''}
-            Keep the main PC on and connected for a while — or press:
+            Keep the other office PC on and connected for a while — or press:
           </span>
           <button type="button" onClick={backUp} className="rounded-md bg-amber-600 px-3 py-1 font-semibold text-white hover:bg-amber-700">Back up now</button>
           <button type="button" onClick={() => { const u = Date.now() + 12 * 3600 * 1000; try { localStorage.setItem(LATER, String(u)) } catch {} setHiddenUntil(u) }} className="text-amber-800 dark:text-amber-200 underline">Later</button>

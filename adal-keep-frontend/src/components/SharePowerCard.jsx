@@ -43,7 +43,7 @@ export default function SharePowerCard() {
           ))}
         </ul>
       )}
-      {list?.length === 1 && <p className="text-xs text-slate-500 mt-2" translate="no">Only this PC right now. Every Adal Companion on the office network shows up here and helps.</p>}
+      {list?.length === 1 && <p className="text-xs text-slate-500 mt-2" translate="no">Only this PC right now. Every office PC on the network shows up here and helps.</p>}
     </Card>
   )
 }

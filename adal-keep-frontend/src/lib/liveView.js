@@ -92,7 +92,7 @@ function makeHub(runId) {
       } catch (e) { why = e.plain || '' } finally { clearInterval(watch) }
       if (!h.alive) return
       const n = h.tries++
-      set('reconnecting', why || (n < 3 ? 'Connecting to the robot\'s browser again…' : 'The main PC does not answer just now — still trying.'))
+      set('reconnecting', why || (n < 3 ? 'Connecting to the robot\'s browser again…' : 'The other office PC does not answer just now — still trying.'))
       await new Promise(r => setTimeout(r, BACKOFF[Math.min(n, BACKOFF.length - 1)]))
     }
   }

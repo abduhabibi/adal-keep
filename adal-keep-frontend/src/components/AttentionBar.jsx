@@ -180,7 +180,7 @@ export default function AttentionBar() {
 
 /** Quit Adal Keep on the main PC: the server, the agents, WhatsApp, the Companions' connection. */
 async function quit() {
-  if (!window.confirm('Quit Adal Keep?\n\nThe server, the robots and WhatsApp stop on this PC, and the Companions and phones cannot connect until Adal Keep is opened again from its icon.')) return
+  if (!window.confirm('Quit Adal Keep?\n\nThe server, the robots and WhatsApp stop on this PC, and the other office PCs and phones cannot connect until Adal Keep is opened again from its icon.')) return
   try { await api.post('/app/quit') } catch {}
   toast.success('Adal Keep is stopping. Open it again from its icon.')
 }
@@ -226,7 +226,7 @@ export function SupportCard() {
       if (state.where === 'main') setState({ ...state, on: !!(await api.post('/main-pc/support', { on: v })).data.on })
       else {
         const r = await fetch(COMPANION_SUPPORT, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Adal': '1' }, body: JSON.stringify({ on: v }), signal: AbortSignal.timeout(8000) })
-        if (!r.ok) throw new Error('The Adal Keep Companion on this PC did not answer')
+        if (!r.ok) throw new Error('Adal Keep on this PC did not answer')
         setState({ ...state, on: !!(await r.json()).on })
       }
     } catch (e) { toast.error(err(e)) }

@@ -236,8 +236,8 @@ function FollowerBanner() {
   if (!main) return null
   return (
     <div translate="no" className="flex flex-wrap items-center gap-3 bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-100 px-4 py-2 text-sm">
-      <span>This PC follows the main PC — the agency's data is there, not here.</span>
-      <a href={main} className="rounded-md bg-amber-600 px-3 py-1 font-semibold text-white hover:bg-amber-700">Open the main PC</a>
+      <span>This PC follows the other office PC — the agency's data is there, not here.</span>
+      <a href={main} className="rounded-md bg-amber-600 px-3 py-1 font-semibold text-white hover:bg-amber-700">Open the other office PC</a>
       <a href="/settings" className="underline">Change in Settings</a>
     </div>
   )

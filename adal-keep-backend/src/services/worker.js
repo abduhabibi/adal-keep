@@ -657,6 +657,16 @@ async function testRun(db, job) {
   return r
 }
 
+// A run that did not start (runPrecheck.js): a notice (the 🔔 list) and the live ring (the 3-s toast on every window).
+async function notNow(db, job, line) {
+  try {
+    const name = (await db('profiles').where('id', job.profile_id).first('full_name').catch(() => null))?.full_name || 'A girl'
+    const title = `⛔ ${name}: not started — ${line}`.slice(0, 250)
+    const [taskId] = await db('tasks').insert({ type: 'automation', title, description: `${line}. Press Start again when it is fixed.`, status: 'pending', profile_id: job.profile_id, assigned_to: 1, is_ai_created: true, created_at: new Date().toISOString(), payload: JSON.stringify({ run: job.id, precheck: true }) })
+    import('./liveChannel.js').then(L => L.broadcast({ t: 'ring', id: Number(taskId?.id ?? taskId) || 0, title, description: line, profile_id: job.profile_id, run: job.id, at: Date.now(), toast_ms: 3000 })).catch(() => {})
+  } catch (e) { console.warn('[precheck] notice not made:', e.message) }
+}
+
 async function runJob(db, job) {
   _limited.delete(job.id)
   let page = null, historyId = null
@@ -713,6 +723,22 @@ async function runJob(db, job) {
           await appendLog(db, job.id, `LMIS for this account is open on ${home.name} — working there (one LMIS per account)`)
         }
       } catch (e) { console.warn(`[worker] run #${job.id}: where LMIS is open could not be checked (${e.message})`) }
+    }
+    // Can this PC do it now (runPrecheck.js, about a second, no site visited)? Not able: it does not start — paused with
+    // one plain line, a notice, and another able PC named; a person presses Start again (no retry by itself).
+    if (!onDevice(job)) {
+      const P = await import('./runPrecheck.js')
+      const c = await P.precheck(db, job, { pc: process.env.ADAL_PC_NAME || (await import('os')).default.hostname() })
+      if (!c.ok) {
+        const other = ['cpu', 'memory', 'robots'].includes(c.reason) ? await P.otherAble() : ''
+        const line = `${c.line}${other ? ` — ${other} can do it now` : ''}`
+        await db('automation_queue').where('id', job.id).update({ status: 'paused', pause_reason: `Not started: ${line}`.slice(0, 250), updated_at: new Date().toISOString() })
+        await appendLog(db, job.id, `⛔ Not started: ${line}`, 'warn')
+        await notNow(db, job, line)
+        console.warn(`[precheck] run #${job.id} not started: ${line}`)
+        return
+      }
+      if (c.note) await appendLog(db, job.id, `ℹ️ ${c.note}`)
     }
     // The robot history (services/runHistory.js): who started it, where, and (in finally) how it ended.
     historyId = await beginHistory(db, {
@@ -1465,3 +1491,4 @@ export function stopWorker() {
   _interval    = null
   _agencyTimer = null
 }
+export { runJob as _runJobForTest }   // (tests)

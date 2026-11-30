@@ -5,6 +5,7 @@
  * (data/robots-token). Adal Robots not running: the live view says so; Stop and Continue still work here (they
  * only write the queue).
  */
+import crypto from 'crypto'
 import fs from 'fs'
 import http from 'http'
 import net from 'net'
@@ -122,10 +123,18 @@ export function keepRobotsRunning({ spawnFn = null, platform = process.platform 
 // and when the files on disk are newer and no run is working there, asks it to stop (POST /api/robots/new-code, its
 // token). The launcher, the service or keepRobotsRunning above starts it again on the new code. Off: ADAL_ROBOTS_NEW_CODE=0.
 export const CODE_FILES = ['robots/adal-robots.mjs', 'src/services/worker.js', 'src/services/musanedWorkflow.js', 'src/services/browser.js', 'src/services/tabManager.js', 'package.json']
+// By content, not the files' times (2026-11-30, Main: a signed release writes every file with the same fixed time —
+// the stamp stayed "1700000000000" and the install was not seen). Any install changes it: signed LAN release,
+// Supabase release, a copy by hand. (ADAL_CODE_STAMP=mtime: by the files' times, as before.)
 export function codeStamp(dir = process.cwd()) {
-  let t = 0
-  for (const f of CODE_FILES) { try { t = Math.max(t, fs.statSync(path.resolve(dir, f)).mtimeMs) } catch {} }
-  return String(Math.round(t))
+  if (process.env.ADAL_CODE_STAMP === 'mtime') {
+    let t = 0
+    for (const f of CODE_FILES) { try { t = Math.max(t, fs.statSync(path.resolve(dir, f)).mtimeMs) } catch {} }
+    return String(Math.round(t))
+  }
+  const h = crypto.createHash('sha1')
+  for (const f of CODE_FILES) { try { h.update(f); h.update(fs.readFileSync(path.resolve(dir, f))) } catch { h.update('-') } }
+  return h.digest('hex').slice(0, 16)
 }
 /** Should it be started again? Pure. */
 export const robotsOld = (health, stamp) => !!health && !!health.code && health.code !== stamp && Number(health.running || 0) === 0

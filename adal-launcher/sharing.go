@@ -76,7 +76,7 @@ func ensureSharing(root string) {
 	os.WriteFile(filepath.Join(root, "sharing-asked.json"), b, 0o644)
 	title, _ := windows.UTF16PtrFromString("Adal Keep")
 	text, _ := windows.UTF16PtrFromString("Let this PC share with the office's other Adal Keep PCs?\r\n\r\n" +
-		"Updates, the agency's data and documents (locked with the agency's key), and standing in for the main PC when it is away.\r\n\r\n" +
+		"Updates, the agency's data and documents (locked with the agency's key), and keeping the office data when another office PC is away.\r\n\r\n" +
 		"Only the office network is let in. Windows asks for permission once.")
 	if r, _ := windows.MessageBox(0, text, title, windows.MB_OKCANCEL|windows.MB_ICONQUESTION|windows.MB_SETFOREGROUND); r != 1 { // IDOK
 		logf("office sharing: not allowed now (asked again in a week)")

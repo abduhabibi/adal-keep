@@ -95,7 +95,7 @@ func startOnlinePage(root string) bool {
 		},
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			http.Error(w, `{"error":"the Companion program does not answer"}`, http.StatusBadGateway)
+			http.Error(w, `{"error":"Adal Keep on this PC does not answer"}`, http.StatusBadGateway)
 		},
 	}
 	mux.HandleFunc("/lan-api/", func(w http.ResponseWriter, r *http.Request) {

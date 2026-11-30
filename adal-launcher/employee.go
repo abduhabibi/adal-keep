@@ -68,9 +68,9 @@ func waitForMainPC(root string, budget time.Duration) string {
 	}
 }
 
-const unreachableMsg = "The main Adal Keep PC is not reachable.\n\n" +
+const unreachableMsg = "The office’s Adal Keep is not reachable.\n\n" +
 	"Make sure it is turned on and that this PC is on the same network (Wi-Fi / cable).\n\n" +
-	"Adal Keep keeps trying and opens by itself as soon as the main PC answers."
+	"Adal Keep keeps trying and opens by itself as soon as the office PC answers."
 
 func runEmployee(root string, background bool) {
 	if !firstCopy() {

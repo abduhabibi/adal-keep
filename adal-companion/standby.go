@@ -787,7 +787,7 @@ func (d *officeDoor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if only != nil && !only.Equal(ip) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		w.Write([]byte(`{"error":"Adal Keep is going back to the main PC — one moment"}`))
+		w.Write([]byte(`{"error":"Adal Keep goes back to the other office PC — one moment"}`))
 		return
 	}
 	rp := &httputil.ReverseProxy{

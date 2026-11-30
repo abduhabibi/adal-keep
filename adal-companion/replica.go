@@ -679,7 +679,7 @@ func backupFromCopy() error {
 		return err
 	}
 	fid, err := tgSendDocument(keys.BotToken, keys.ChatID, locked, "adal-backup-index.enc",
-		fmt.Sprintf("🗂 Adal Keep backup index · from %s's copy (the main PC was off) · copy of %s · keep the NEWEST one — it is what a restore needs", clientName, st.Made))
+		fmt.Sprintf("🗂 Adal Keep backup index · from %s's copy (the other office PC was off) · copy of %s · keep the NEWEST one — it is what a restore needs", clientName, st.Made))
 	if err != nil {
 		_ = saveState(st)
 		return err

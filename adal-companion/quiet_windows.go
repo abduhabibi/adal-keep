@@ -25,7 +25,7 @@ func init() {
 	if _, err := windows.CreateMutex(nil, false, name); err == windows.ERROR_ALREADY_EXISTS {
 		// Already running. Opened from its icon: say so instead of nothing.
 		if wantsStatus() {
-			messageBox("Adal Keep Companion is already running in the background.\r\n\r\n" +
+			messageBox("Adal Keep is already running in the background.\r\n\r\n" +
 				"It sends new documents from Downloads and Desktop to Adal Keep by itself.")
 		}
 		os.Exit(0)
@@ -42,7 +42,7 @@ func init() {
 }
 
 func messageBox(text string) {
-	t, _ := windows.UTF16PtrFromString("Adal Keep Companion")
+	t, _ := windows.UTF16PtrFromString("Adal Keep")
 	m, _ := windows.UTF16PtrFromString(text)
 	windows.MessageBox(0, m, t, windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
 }
@@ -52,7 +52,7 @@ func announce(connected bool, server string, dirs []string) {
 	if !wantsStatus() {
 		return
 	}
-	msg := "Adal Keep Companion is running in the background.\r\n\r\n"
+	msg := "Adal Keep is running in the background.\r\n\r\n"
 	if connected {
 		msg += "Connected to " + server + ".\r\n"
 	} else {
@@ -60,7 +60,7 @@ func announce(connected bool, server string, dirs []string) {
 	}
 	msg += "Watching: " + strings.Join(dirs, ", ") + "\r\n"
 	if n := pendingCount(); n > 0 {
-		msg += fmt.Sprintf("%d file(s) waiting to be sent — they go as soon as the main PC answers.\r\n", n)
+		msg += fmt.Sprintf("%d file(s) waiting to be sent — they go as soon as the office PC answers.\r\n", n)
 	}
 	msg += "\r\nYou can close this message; it keeps working."
 	go messageBox(msg)

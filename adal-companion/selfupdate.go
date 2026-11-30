@@ -1229,9 +1229,9 @@ func backupNowAnswer() map[string]any {
 	st, keys := loadState(), loadKeys()
 	switch {
 	case st.Made == "":
-		return map[string]any{"started": false, "message": "This PC has no copy of the agency yet: it is made while the main PC is on."}
+		return map[string]any{"started": false, "message": "This PC has no copy of the agency yet: it is made while the other office PC is on."}
 	case keys.Password == "" || keys.BotToken == "" || keys.ChatID == "":
-		return map[string]any{"started": false, "message": "This PC has no backup key yet: it gets it from the main PC while the main PC is on."}
+		return map[string]any{"started": false, "message": "This PC has no backup key yet: it gets it from the other office PC while that PC is on."}
 	case st.OwnBackupCopy == st.Made && st.OwnBackupAt != "":
 		return map[string]any{"started": false, "done": true, "message": "Already backed up from this PC's copy (" + st.OwnBackupAt + "). Nothing new to send until the main PC is on."}
 	}

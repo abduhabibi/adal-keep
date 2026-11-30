@@ -92,12 +92,12 @@ func addMainProxy(mux *http.ServeMux) {
 			return
 		}
 		if hostServer == "" {
-			http.Error(w, `{"error":"no main PC"}`, http.StatusBadGateway)
+			http.Error(w, `{"error":"no other office PC found"}`, http.StatusBadGateway)
 			return
 		}
 		key, err := mainAccessKey(false)
 		if err != nil {
-			http.Error(w, `{"error":"not joined to the main PC"}`, http.StatusBadGateway)
+			http.Error(w, `{"error":"not connected to an office PC"}`, http.StatusBadGateway)
 			return
 		}
 		target := strings.TrimRight(hostServer, "/") + "/api/" + strings.TrimPrefix(r.URL.Path, "/local/main/")
@@ -122,7 +122,7 @@ func addMainProxy(mux *http.ServeMux) {
 			if serveOwn(w, r, "/api/"+strings.TrimPrefix(r.URL.Path, "/local/main/")) {
 				return
 			}
-			http.Error(w, `{"error":"the main PC does not answer on the network"}`, http.StatusBadGateway)
+			http.Error(w, `{"error":"the other office PC does not answer on the network"}`, http.StatusBadGateway)
 			return
 		}
 		defer resp.Body.Close()

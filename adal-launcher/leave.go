@@ -140,7 +140,7 @@ func forgetMainPC(root, from, device string) (revoked bool, main string) {
 	}
 	os.Remove(filepath.Join(root, "companion.conf"))
 	os.Remove(filepath.Join(root, "companion-cloud.json")) // its online account goes too
-	os.WriteFile(filepath.Join(root, signedOutName), []byte("Logged out of "+main+" on "+time.Now().Format(time.RFC3339)+".\r\nChoose a main PC in Adal Keep's window (or delete this file to let the Companion search the network again).\r\n"), 0o644)
+	os.WriteFile(filepath.Join(root, signedOutName), []byte("Logged out of "+main+" on "+time.Now().Format(time.RFC3339)+".\r\nChoose an office PC in Adal Keep's window (or delete this file to let the Companion search the network again).\r\n"), 0o644)
 	logf("logged out of the main PC %s (its online account stopped: %v) — choosing another", main, revoked)
 	return
 }
@@ -274,8 +274,8 @@ h1{font-size:22px;margin:0 0 8px}p{color:var(--mute);margin:8px 0}
 button{padding:10px 16px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:600;cursor:pointer;margin-right:8px}
 button.no{background:transparent;color:var(--ink);border:1px solid var(--mute)}#err{color:var(--bad)}
 </style></head><body><div class="c">
-<h1 id="h">Log out of this main PC</h1>
-<p id="m">This PC stops working with its main Adal Keep PC, and you can connect it to another one.</p>
+<h1 id="h">Connect to another PC in the office</h1>
+<p id="m">This PC stops working with the office PC it is connected to, and you can connect it to another one.</p>
 <div id="ask" hidden><button id="yes">Yes, log out</button><button class="no" id="no">Cancel</button></div>
 <p id="err"></p>
 </div><script>
@@ -283,7 +283,7 @@ const AUTO = __AUTO__
 const q = new URLSearchParams(location.search)
 async function run() {
   document.getElementById('ask').hidden = true
-  document.getElementById('h').textContent = 'Logging out of the main PC…'
+  document.getElementById('h').textContent = 'Logging out…'
   let device = ''
   try { device = JSON.parse(localStorage.getItem('adal-pc') || 'null')?.cloud?.device || '' } catch (e) {}
   try {

@@ -351,7 +351,7 @@ func (o *ownStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := o.ask(r, nil)
 	if err != nil {
-		http.Error(w, `{"error":"the main PC does not answer on the network"}`, http.StatusBadGateway)
+		http.Error(w, `{"error":"the other office PC does not answer on the network"}`, http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -447,10 +447,10 @@ func (o *ownStore) doc(w http.ResponseWriter, r *http.Request) {
 			resp.Body.Close()
 		}
 		// Main is off or does not answer: what is here, as it was.
-		if pw != "" && e != nil && allowed && o.show(w, r, path, e, pw, "disk, the main PC does not answer") {
+		if pw != "" && e != nil && allowed && o.show(w, r, path, e, pw, "disk, the other office PC does not answer") {
 			return
 		}
-		http.Error(w, `{"error":"the main PC does not answer on the network"}`, http.StatusBadGateway)
+		http.Error(w, `{"error":"the other office PC does not answer on the network"}`, http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()

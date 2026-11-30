@@ -136,11 +136,11 @@ func mainByNumber(root, number, typed string) string {
 // address the window opens (it comes in there with the same number).
 func joinByNumber(root, number, typed string) (string, string) {
 	if number == "" {
-		return "", "Type the main PC's number (5 digits, in its Settings → Main PC)."
+		return "", "Type the office PC's number (5 digits, in its Settings → Office PC)."
 	}
 	u := mainByNumber(root, number, typed)
 	if u == "" {
-		return "", "No main PC with that number answers. Is it on, with Adal Keep open, and this PC on the same network? From another branch type its address too."
+		return "", "No office PC with that number answers. Is it on, with Adal Keep open, and this PC on the same network? From another branch type its address too."
 	}
 	// Found by its number: the number is saved with it (its identity), and the
 	// Companion may move the address when the router hands out new ones —
@@ -260,17 +260,17 @@ button{padding:10px 16px;border:0;border-radius:10px;background:var(--brand);col
 #err{color:var(--bad)}#left{color:var(--ok)}details{color:var(--mute)}
 </style></head><body><div class="c">
 <p id="left" hidden></p>
-<h1>Connect to the main Adal Keep PC</h1>
-<p>Type the main PC's number. It is on the main PC in Adal Keep → Settings → Main PC (5 digits, e.g. 47040).</p>
+<h1>Connect to the office’s Adal Keep</h1>
+<p>Type the office PC's number. It is in Adal Keep → Settings → Office PC on the PC that keeps the office data (5 digits, e.g. 47040).</p>
 <form id="f"><input id="number" name="number" inputmode="numeric" maxlength="6" placeholder="•••••" autofocus required>
-<details><summary>Main PC in another branch?</summary><input name="address" placeholder="Its address, e.g. 100.101.102.103"></details>
+<details><summary>That PC is in another branch?</summary><input name="address" placeholder="Its address, e.g. 100.101.102.103"></details>
 <button>Connect</button></form>
 <p id="err"></p>
 </div><script>
 const q=new URLSearchParams(location.search), err=document.getElementById('err');
-if(q.has('left')){const l=document.getElementById('left');l.hidden=false;l.textContent='Logged out of the main PC'+(q.get('left')?' at '+q.get('left'):'')+'.'+(q.get('revoked')==='1'?' Its online account for this PC is stopped.':' Its online account for this PC is stopped as soon as that PC answers.')}
+if(q.has('left')){const l=document.getElementById('left');l.hidden=false;l.textContent='Logged out of the office PC'+(q.get('left')?' at '+q.get('left'):'')+'.'+(q.get('revoked')==='1'?' Its online account for this PC is stopped.':' Its online account for this PC is stopped as soon as that PC answers.')}
 const n=document.getElementById('number');n.oninput=()=>{n.value=n.value.replace(/\D/g,'').slice(0,6)};
-document.getElementById('f').onsubmit=async e=>{e.preventDefault();err.textContent='Looking for the main PC with that number…';
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();err.textContent='Looking for the office PC with that number…';
 try{const r=await (await fetch('/set',{method:'POST',headers:{'X-Adal':'1'},body:new URLSearchParams(new FormData(e.target))})).json();
 if(r.url){err.textContent='';location.href=r.url}else err.textContent=r.error}catch(x){err.textContent=String(x)}};
 </script></body></html>`

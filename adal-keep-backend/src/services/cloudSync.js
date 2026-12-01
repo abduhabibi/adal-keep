@@ -70,7 +70,9 @@ const GLOBAL = ['/setup/status', '/subscription/status', '/settings', '/profiles
   // The agency's mobile number (the "Her CV" pop-up fills it in).
   '/settings/step-popup',
   // The staff roles (Employees → Roles): the same on every PC and phone.
-  '/staff-roles']
+  '/staff-roles',
+  // The notes (Notes page): a phone with the PC off sees them, and a change shows within a minute.
+  ...(process.env.ADAL_PHONE_WATCH_MORE === '0' ? [] : ['/notes'])]
 const PER_PROFILE = (id) => [`/profiles/${id}`, `/profiles/${id}/fields`, `/profiles/${id}/automations`,
   `/profiles/${id}/journey`, `/profiles/${id}/fill-plan`, `/cv/profile-readiness/${id}`, `/cv/generated?profile_id=${id}`,
   `/profiles/${id}/whatsapp`, `/profiles/${id}/days`]
@@ -477,7 +479,11 @@ let lastUsageAt = Date.now() - 20 * 60000   // (the counts read the whole databa
 
 /** Profiles touched since `since` (runs, documents, CVs, tasks, the profile itself). */
 let cvIndex = null
-async function changedProfiles(db, since) {
+// Her WhatsApp sends, her day-by-day record and her notes too: their pages went online only
+// with the 30-minute sweep before (off: ADAL_PHONE_WATCH_MORE=0).
+export const PROFILE_TABLES = ['automation_queue', 'profile_automations', 'profile_fields', 'tasks', 'generated_cvs', 'document_verifications',
+  ...(process.env.ADAL_PHONE_WATCH_MORE === '0' ? [] : ['whatsapp_sends', 'profile_days', 'notes'])]
+export async function changedProfiles(db, since) {
   // Each made CV keeps a 1–2 MB copy of its data before its date: without this index every look
   // read all of them (67 MB a minute on a real agency's database).
   await (cvIndex ||= db.raw('CREATE INDEX IF NOT EXISTS generated_cvs_updated_at_profile_id_speed_index ON generated_cvs (updated_at, profile_id)').catch(() => {}))
@@ -488,7 +494,7 @@ async function changedProfiles(db, since) {
   const add = (rows) => rows.forEach(r => r.id != null && ids.add(Number(r.id)))
   const q = (fn) => fn().catch(() => [])
   add(await q(() => db('profiles').where('updated_at', '>=', at).select('id')))
-  for (const t of ['automation_queue', 'profile_automations', 'profile_fields', 'tasks', 'generated_cvs', 'document_verifications']) {
+  for (const t of PROFILE_TABLES) {
     add(await q(() => db(t).where('updated_at', '>=', at).select('profile_id as id')))   // (no distinct: it made SQLite walk the profile_id index and read every row)
   }
   add(await q(() => db('files').join('profile_fields', 'files.profile_field_id', 'profile_fields.id')

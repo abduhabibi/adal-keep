@@ -204,6 +204,8 @@ const formFrom = (p) => ({
 
 // embeddedId / onDone: the form inside the profile page's Edit pop-up (asked on 2026-11-19);
 // onDone(saved) closes it instead of moving to another page.
+const UNSURE_LABEL = { passport_issue_date: 'Date of issue', place_of_birth: 'Place of birth' }
+
 export default function ProfileFormPage({ embeddedId = null, onDone = null } = {}) {
   const { id: routeId } = useParams()
   const id = embeddedId ? String(embeddedId) : routeId
@@ -412,7 +414,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
       ...(!prev.passport_issue_date && f.passport_issue_date ? { passport_issue_date: f.passport_issue_date } : {}),
       ...(!prev.region && region ? { region: region.name, zone_subcity: prev.zone_subcity || zone || '' } : {}),
     }))
-    setPassport(p => (p ? { ...p, fields: { ...(p.fields || {}), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) } } : p))
+    setPassport(p => (p ? { ...p, ...(f.unsure ? { unsure: { ...(p.unsure || {}), ...f.unsure } } : {}), fields: { ...(p.fields || {}), ...Object.fromEntries(Object.entries(f).filter(([k, v]) => v && k !== 'unsure')) } } : p))
   }
 
   const handleSubmit = async (e) => {
@@ -543,6 +545,16 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
         title={isEdit ? 'ፕሮፋይል አርም' : 'አዲስ ፕሮፋይል'}
         subtitle={isEdit ? 'የደንበኛ ዝርዝሮችን ያዘምኑ' : 'አዲስ ደንበኛ ወደ ስራ ቦታዎ ያክሉ'}
       />
+
+      {/* "Please check" (2026-12-01): a detail read without being sure, or worked out (the date of issue from the expiry). */}
+      {!isEdit && passport?.unsure && Object.keys(passport.unsure).length > 0 && (
+        <div data-please-check="" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
+          <b>Please check against her passport:</b>
+          {Object.entries(passport.unsure).map(([k, why]) => (
+            <div key={k}>{UNSURE_LABEL[k] || k}{form[k] ? ` (${form[k]})` : ''} — {why}</div>
+          ))}
+        </div>
+      )}
 
       {draftInfo && !isEdit && (
         <div data-draft-notice="" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-800 dark:bg-sky-900/20 dark:text-sky-200">

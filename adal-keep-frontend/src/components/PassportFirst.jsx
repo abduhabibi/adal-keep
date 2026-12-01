@@ -101,8 +101,11 @@ export default function PassportFirst({ onRead, onSkip, onLater }) {
   // The place of birth, region and date of issue follow the bottom lines (the form is filled at once).
   const placeBehind = (data) => {
     if (!data?.place_pending || !data.upload || !onLater) return
-    api.get(`/new-profile/place/${encodeURIComponent(data.upload)}`, { adalNoCache: true, timeout: 15000 })
-      .then(r => { const f = r.data?.fields; if (f && Object.values(f).some(Boolean)) onLater(f) }).catch(() => {})
+    // Asked again when the answer is not there yet (Gemini can take longer than one wait): the date of issue is never left out.
+    const ask = (left) => api.get(`/new-profile/place/${encodeURIComponent(data.upload)}`, { adalNoCache: true, timeout: 30000 })
+      .then(r => { const f = r.data?.fields; if (f && Object.values(f).some(Boolean)) onLater(f); else if (!f && left > 0 && alive.current) ask(left - 1) })
+      .catch(() => { if (left > 0 && alive.current) setTimeout(() => ask(left - 1), 2000) })
+    ask(2)
   }
   const openCamera = () => {
     if (navigator.mediaDevices?.getUserMedia && window.isSecureContext) setCamera(true)

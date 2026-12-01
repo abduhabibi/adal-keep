@@ -130,8 +130,9 @@ export async function quickMrz(file, { tries = TRIES.length, skip = 0, deadline 
   onStep('reading')
   let pg
   try { pg = await page(file) } catch { return null }
-  const done = (m, turn = 0) => ({
+  const done = (m, turn = 0, skew = 0) => ({
     doc_type: 'Passport', confidence: 0.98, source: 'mrz-ocrb', turn,   // turn: how far the page was turned to read it
+    ...(skew ? { skew } : {}),   // a crooked photo: the few degrees it was turned straight (the page's printed details are read the same way)
     markdown: `${m.mrz_line1}\n${m.mrz_line2}`,
     fields: {
       full_name: `${m.given_names} ${m.surname}`.trim(), surname: m.surname, given_names: m.given_names,
@@ -185,7 +186,7 @@ export async function quickMrz(file, { tries = TRIES.length, skip = 0, deadline 
         const sk = { raw: data, w: info.width, h: info.height, ch: info.channels }
         for (const from of [0.74, 0.62]) {
           const text = await strip(sk, 0, from).then(read)
-          const m = verifiedIn(text); if (m) return done(m, 0)
+          const m = verifiedIn(text); if (m) return done(m, 0, k)
         }
       } catch {}
     }

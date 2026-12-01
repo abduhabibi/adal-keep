@@ -57,10 +57,13 @@ test('POST /new-profile/read answers a verified passport at once, without waitin
     const t = Date.now()
     const r = await (await fetch(`http://127.0.0.1:${server.address().port}/api/new-profile/read`, { method: 'POST', body: fd })).json()
     assert.equal(r.verified, true); assert.equal(r.fields.passport_number, 'L898902C3')
-    // place of birth and date of issue come read from the page, in the same answer, with no Gemini
-    assert.equal(r.fields.place_of_birth, 'ADDIS ABABA'); assert.equal(r.fields.passport_issue_date, '2007-04-16')
     assert.ok(Date.now() - t < 5000, `took ${Date.now() - t} ms`)
     assert.equal(r.pending, undefined)
+    // place of birth and date of issue are read from the page with no Gemini: right behind the answer
+    // (ADAL_SCAN_AT_ONCE, 2026-12-01: the profile shows at once), in it when they were quicker
+    const f = r.place_pending ? (await (await fetch(`http://127.0.0.1:${server.address().port}/api/new-profile/place/${r.upload}`)).json()).fields : r.fields
+    assert.equal(f.place_of_birth, 'ADDIS ABABA'); assert.equal(f.passport_issue_date, '2007-04-16')
+    assert.equal(f.unsure, undefined)   // read and sure: nothing to check
     const gone = await fetch(`http://127.0.0.1:${server.address().port}/api/new-profile/result/nothing`)
     assert.equal(gone.status, 404)
   } finally { server.close() }

@@ -449,7 +449,7 @@ async function withPlace(r, originalPath) {
   return r
 }
 
-export async function analyzeWithMineru(originalPath, { db = null, placeLater = false, quickDone = false, quickResult = null } = {}) {
+export async function analyzeWithMineru(originalPath, { db = null, placeLater = false, quickDone = false, quickResult = null, noJev = false } = {}) {
   const filename = path.basename(originalPath)
   // placeLater (the new-profile page): a verified passport is answered at once;
   // its place of birth, region and date of issue come behind it in r.placeLater
@@ -480,7 +480,8 @@ export async function analyzeWithMineru(originalPath, { db = null, placeLater = 
   gate.open = new Promise(res => { gate.go = res })
   const timer = setTimeout(() => gate.go(true), JEV_HEADSTART_MS)
   const usualP = analyzeUsual(originalPath, filename, gate).then(r => ({ r }), e => ({ e }))
-  const jevP = analyzeWithJev(originalPath, db, { unsure: () => gate.go(true) })
+  // noJev (making a profile, passportScan.js): JEV is not asked; Gemini starts at once.
+  const jevP = (noJev ? Promise.resolve(null) : analyzeWithJev(originalPath, db, { unsure: () => gate.go(true) }))
     .then(j => { if (!j?.result) gate.go(true); return j })
   const verifiedPassport = (u) => u.r?.doc_type === 'Passport' && u.r.confidence >= 0.9 ? u.r : null
   const first = await firstTruthy([

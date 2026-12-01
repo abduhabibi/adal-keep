@@ -10,6 +10,7 @@ import os from 'os'
 import path from 'path'
 import multer from 'multer'
 import { scan, FIRST_MS } from '../services/passportScan.js'
+import { issueFromExpiry } from '../services/passportVisual.js'
 import { fileURLToPath } from 'url'
 
 // ADAL_BG_INGEST=0 brings the old behaviour back. On (2026-11-27, the owner): making a profile does not belong to the page. The reading
@@ -47,11 +48,23 @@ const tmpPath = (name) => {
 // come a few seconds after its bottom lines (one small Gemini question), so the
 // form is filled at once and these three follow (GET /new-profile/place/:upload).
 const PLACES = new Map()   // upload name -> { at, fields: Promise }
-const placeFields = (f = {}) => ({
-  place_of_birth: f.place_of_birth || '',
-  region: f.region || '',
-  passport_issue_date: f.date_of_issue || f.passport_issue_date || '',
-})
+const placeFields = (f = {}, known = {}) => {
+  const out = {
+    place_of_birth: f.place_of_birth || '',
+    region: f.region || '',
+    passport_issue_date: f.date_of_issue || f.passport_issue_date || '',
+  }
+  // "Please check" (2026-12-01): what was read without being sure, and a date of issue nobody could
+  // read, worked out from the expiry (off: ADAL_ISSUE_PLEASE_CHECK=0 / ADAL_ISSUE_FROM_EXPIRY=0).
+  const unsure = { ...(f.unsure || {}) }
+  if (!out.passport_issue_date) {
+    const d = issueFromExpiry(known.date_of_expiry || f.date_of_expiry, known.nationality || f.nationality)
+    if (d) { out.passport_issue_date = d; unsure.passport_issue_date = 'not readable on the page — worked out from the expiry date (5 years)' }
+  }
+  if (!out.passport_issue_date) delete unsure.passport_issue_date
+  if (Object.keys(unsure).length) out.unsure = unsure
+  return out
+}
 
 /** The reader is started before the passport comes (the new-profile page opens). */
 router.post('/new-profile/warm', async (req, res) => {
@@ -64,8 +77,9 @@ router.post('/new-profile/warm', async (req, res) => {
 router.get('/new-profile/place/:upload', async (req, res) => {
   const hit = PLACES.get(path.basename(String(req.params.upload || '')))
   if (!hit) return res.json({ fields: null })
-  const got = await Promise.race([hit.fields, new Promise(r => setTimeout(() => r(null), 9000))])
-  res.json({ fields: got ? placeFields(got) : null })
+  // Gemini takes 13 s at the median (docs/fast-ingest.md): 9 s here left the place and date of issue out.
+  const got = await Promise.race([hit.fields, new Promise(r => setTimeout(() => r(null), Number(process.env.SCAN_PLACE_WAIT_MS || 25000)))])
+  res.json({ fields: got ? placeFields(got, hit.known) : null })
 })
 
 // A scan the page is still waiting for (it asked for more than FIRST_MS): upload name ->
@@ -81,9 +95,11 @@ async function payloadOf(db, file, r, t0) {
   if (r.placeLater) {
     const now = await Promise.race([r.placeLater, new Promise(res2 => setImmediate(() => res2(null)))])
     if (now) f = { ...f, ...now }
-    else { placePending = true; PLACES.set(path.basename(file.path), { at: Date.now(), fields: r.placeLater }) }
+    else { placePending = true; PLACES.set(path.basename(file.path), { at: Date.now(), fields: r.placeLater, known: { date_of_expiry: f.date_of_expiry, nationality: f.nationality } }) }
   }
   const verified = r.doc_type === 'Passport' && (r.confidence || 0) >= 0.9
+  // Nothing more coming: the details as they are, with "please check" where unsure (and the date of issue never empty).
+  const more = verified && !placePending ? placeFields(f) : null
   // Already a profile with this passport number? The page offers to open it.
   const existing = f.passport_number
     ? await db('profiles').where('passport_number', String(f.passport_number).toUpperCase()).first()
@@ -107,11 +123,12 @@ async function payloadOf(db, file, r, t0) {
       gender: f.sex || f.gender || '',
       place_of_birth: f.place_of_birth || '',
       region: f.region || '',
-      passport_issue_date: f.date_of_issue || f.passport_issue_date || '',
+      passport_issue_date: f.date_of_issue || f.passport_issue_date || more?.passport_issue_date || '',
       passport_expiry_date: f.date_of_expiry || f.passport_expiry_date || '',
       nationality: f.nationality || '',
     },
     existing: existing ? { id: existing.id, full_name: existing.full_name } : null,
+    ...(more?.unsure || f.unsure ? { unsure: more?.unsure || f.unsure } : {}),
   }
 }
 

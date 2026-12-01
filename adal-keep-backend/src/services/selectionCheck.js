@@ -30,7 +30,11 @@ import crypto from 'crypto'
 // ("isFollower" here: not the PC holding the main PC's role, a follower or a Companion with its own copy.)
 import { mainURL, mainKey, instanceId, notMainPC as isFollower } from './mainPC.js'
 
-export const EVERY_MS = 60 * 60e3          // once an hour
+// Every 5 minutes (the owner, 2026-12-01: a girl chosen or her status changed on Musaned shows within minutes). Cheap:
+// Musaned's own list data, newest first — one call of 200 requests when nothing moved, a request's pages only when it
+// is new or its stage moved (musanedContracts.scanRows); never while a robot works, never beside a run's internet
+// (runFocus). ADAL_CHOSEN_EVERY_MIN=60: once an hour, as before.
+export const EVERY_MS = (Number(process.env.ADAL_CHOSEN_EVERY_MIN) || 5) * 60e3
 export const MANUAL_LIMIT_MS = 10 * 60e3   // Check now: at most 10 minutes
 export const AUTO_LIMIT_MS = 30 * 60e3     // the hourly check: at most 30 minutes
 const SEEN_MS = 3 * 60e3                   // a PC not heard from for 3 minutes is gone
@@ -332,14 +336,14 @@ async function selectionTick(db) {
     return
   }
   runOn(db, pc).then(r => {
-    if (finished(r)) { lastDone = Date.now(); lastWhy = ''; console.log(`[contracts] hourly check on ${pc.name}: ${r.checked ?? 0} requests${r.newlyChosen?.length ? `, newly chosen: ${r.newlyChosen.join(', ')}` : ''}`); return }
+    if (finished(r)) { lastDone = Date.now(); lastWhy = ''; console.log(`[contracts] chosen check on ${pc.name}: ${r.checked ?? 0} requests${r.newlyChosen?.length ? `, newly chosen: ${r.newlyChosen.join(', ')}` : ''}`); return }
     lastWhy = r?.why || r?.error || ''
     if (pc.instance !== me) {
       // That PC could not do it: the next one gets its turn in a minute.
       skipUntil.set(pc.instance, Date.now() + RETRY_MS)
       notBefore = Date.now() + 60e3
     } else notBefore = Date.now() + RETRY_MS
-    console.log(`[contracts] hourly check on ${pc.name} did not run: ${lastWhy || 'busy'}`)
+    console.log(`[contracts] chosen check on ${pc.name} did not run: ${lastWhy || 'busy'}`)
   }).catch(e => { lastWhy = e.message; notBefore = Date.now() + RETRY_MS })
 }
 

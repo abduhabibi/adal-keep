@@ -184,26 +184,37 @@ func learnFullCopy(root, mainURL string) {
 // fullLoop: the server on the copy kept running; the window follows the main PC.
 func (s *standbyRunner) fullLoop() {
 	var steps windowSteps
+	// Said once at the start, and any step that hangs is named (DESKTOP-10RD4GN, 2026-12-01: the loop
+	// said nothing at all for days — not running, not failing).
+	log.Printf("🗂 own copy: looking (joined %v, number %v, server %v, on %v)", fullJoined(s.root), mainNumber() != "", hasServer(s.root), fullCopyAllowed(s.root))
+	go watchFullSteps()
 	for tick := 0; ; tick++ {
-		if tick%6 == 0 { // about every minute
-			learnFullCopy(s.root, s.realMainAt([]string{hostServer}))
+		if tick%6 == 0 { // about every minute — on its own, so a slow main PC never holds the loop
+			go learnFullCopy(s.root, s.realMainAt([]string{hostServer}))
 		}
+		fullStep("checking whether it should run")
 		why := s.fullWhyNot()
 		sayWhyNot(why)
 		if why != "" {
+			fullStep("")
 			s.stopFull()
 			time.Sleep(20 * time.Second)
 			continue
 		}
 		if !fullCopyRunning() {
-			if err := s.startFull(); err != nil {
+			fullStep("starting the server")
+			err := s.startFull()
+			fullStep("")
+			if err != nil {
 				log.Printf("🗂 own copy: %v", err)
 				time.Sleep(time.Minute)
 				continue
 			}
 		}
 		// Where the window works.
+		fullStep("looking where the window works")
 		st, _ := s.stateOf(append([]string{hostServer}, s.mainCandidates()...))
+		fullStep("")
 		if st == mainGone && s.findMain() != "" {
 			st = mainUp
 		}
@@ -213,6 +224,38 @@ func (s *standbyRunner) fullLoop() {
 		}
 		s.setOwn(wantOwn)
 		time.Sleep(10 * time.Second)
+	}
+}
+
+// fullStep / watchFullSteps: what the own copy's loop is doing; a step over 90 s is logged by name.
+var stepMu sync.Mutex
+var stepName string
+var stepSince time.Time
+
+func fullStep(name string) {
+	stepMu.Lock()
+	stepName, stepSince = name, time.Now()
+	stepMu.Unlock()
+}
+
+func stuckStep(now time.Time, after time.Duration) (string, time.Duration) {
+	stepMu.Lock()
+	defer stepMu.Unlock()
+	if stepName == "" || now.Sub(stepSince) < after {
+		return "", 0
+	}
+	return stepName, now.Sub(stepSince).Round(time.Second)
+}
+
+func watchFullSteps() {
+	said := ""
+	for {
+		time.Sleep(30 * time.Second)
+		name, d := stuckStep(time.Now(), 90*time.Second)
+		if name != "" && name+fmt.Sprint(d/(5*time.Minute)) != said {
+			said = name + fmt.Sprint(d/(5*time.Minute))
+			log.Printf("🗂 own copy: still %s after %s", name, d)
+		}
 	}
 }
 
@@ -242,8 +285,10 @@ func ownAnswers() bool {
 
 // startFull: the server on this PC's copy, started again whenever it stops.
 func (s *standbyRunner) startFull() error {
+	fullStep("starting the server: waiting for a server update here to end")
 	swapMu.Lock()
 	defer swapMu.Unlock()
+	fullStep("starting the server")
 	if dirExists(serverDir(s.root) + ".new") {
 		// An older unsigned server.new is set aside (standby.go swapServer); an own copy an earlier
 		// start left running is stopped first, as it may hold files there.
@@ -259,16 +304,19 @@ func (s *standbyRunner) startFull() error {
 	// Not joined yet: it needs the main PC's address and this program's key (once).
 	joinMain, joinKey := "", ""
 	if !fullJoined(s.root) {
+		fullStep("starting the server: looking for the main PC to join")
 		joinMain = s.realMainAt(append([]string{hostServer}, s.mainCandidates()...))
 		if joinMain == "" {
 			return fmt.Errorf("not joined yet, and the main PC does not answer: joining when it does")
 		}
+		fullStep("starting the server: asking the main PC for a key")
 		k, err := mainAccessKey(false)
 		if err != nil {
 			return fmt.Errorf("no key from the main PC yet: %v", err)
 		}
 		joinKey = k
 	}
+	fullStep("starting the server: opening the office door (port 4010)")
 	if err := s.openOffice(); err != nil {
 		log.Printf("🗂 the other PCs cannot reach this PC on port %d: %v", officePort, err)
 	}
@@ -296,13 +344,16 @@ func (s *standbyRunner) startFull() error {
 	if joinMain != "" {
 		env = append(env, "ADAL_SYNC_JOIN_MAIN="+joinMain, "ADAL_SYNC_JOIN_KEY="+joinKey)
 	}
+	fullStep("starting the server: waiting for the copy's lock")
 	fullMu.Lock()
 	if fullServer != nil {
 		fullMu.Unlock()
 		return nil
 	}
 	fullStopping = false
+	fullStep("starting the server: stopping copies left running (Windows' process list)")
 	stopOrphanCopies(s.root, 0) // an own copy an earlier start left running (orphans.go)
+	fullStep("starting the server: node.exe")
 	cmd := exec.Command(serverNode(s.root), "server.js")
 	hideWindow(cmd)
 	cmd.Dir = serverBackend(s.root)

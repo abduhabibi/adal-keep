@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The window follows the main PC, and this PC's own copy only once it is switched to it;
@@ -181,5 +182,21 @@ func TestFullCopyOnByDefault(t *testing.T) {
 	fullCopyEnv = "0"
 	if fullCopyAllowed(root) {
 		t.Fatal("ADAL_FULL_COPY=0 wins")
+	}
+}
+
+// A step of the own copy's loop that hangs is named (DESKTOP-10RD4GN said nothing for days).
+func TestStuckStepNamed(t *testing.T) {
+	fullStep("starting the server: node.exe")
+	t.Cleanup(func() { fullStep("") })
+	if name, _ := stuckStep(time.Now(), 90*time.Second); name != "" {
+		t.Fatalf("not stuck yet: %q", name)
+	}
+	if name, d := stuckStep(time.Now().Add(2*time.Minute), 90*time.Second); name != "starting the server: node.exe" || d < 90*time.Second {
+		t.Fatalf("stuck: %q %s", name, d)
+	}
+	fullStep("")
+	if name, _ := stuckStep(time.Now().Add(time.Hour), 90*time.Second); name != "" {
+		t.Fatalf("done: %q", name)
 	}
 }

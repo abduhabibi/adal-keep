@@ -78,9 +78,8 @@ router.post('/backup/restore-companion', here, async (req, res) => {
 export async function safetyPayload() {
   const { statusPayload } = await import('../services/subscription.js')
   const st = statusPayload()
-  const expires = st.mode === 'trial' ? st.trialEndsAt
-    : st.mode === 'active' ? (st.forGood && !st.paidUntil ? null : st.paidUntil)
-    : null
+  // No trial, no paid time (the owner, 2026-12-01): nothing ends, only Adal's Suspend.
+  const expires = null
   // (No "now" in it: it goes online only when something in it changes.)
   return {
     backup: backupHealth(),
@@ -90,8 +89,6 @@ export async function safetyPayload() {
       for_good: !!st.forGood,
       suspended: !!st.suspended,
       pc_number: st.pcNumber,
-      seller_phone: st.sellerPhone,
-      price_etb: await (async () => { try { const b = await import('../services/billing.js'); return b.billingOn() ? b.currentPrice6() : st.priceEtb } catch { return st.priceEtb } })(),
     },
   }
 }

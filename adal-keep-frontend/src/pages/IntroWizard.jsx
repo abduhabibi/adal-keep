@@ -29,7 +29,7 @@ export default function IntroWizard() {
         phone2: form.ceoPhone.trim(),     // owner line
         devPassword: form.devPassword,
       })
-      toast.success(`Adal ${form.companyName} activated! Trial started.`)
+      toast.success(`Adal ${form.companyName} activated!`)
       document.title = `Adal ${form.companyName}`
       window.location.reload()
     } catch (err) {
@@ -81,7 +81,7 @@ export default function IntroWizard() {
               <label className="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Developer Master Password</label>
               <input required type="password" value={form.devPassword} onChange={set('devPassword')} placeholder="Enter the master password" className={inp} />
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                The master password supplied with your copy of Adal. It unlocks the system and starts your 7-day trial.
+                The master password supplied with your copy of Adal.
               </p>
             </div>
             <div className="flex gap-4">

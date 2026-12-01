@@ -36,7 +36,6 @@ import UsbCard from '../components/UsbCard'
 import WhatsAppCard from '../components/WhatsAppCard'
 import AiKeysCard from '../components/AiKeysCard'
 import TransitionsCard from '../components/TransitionsCard'
-import PlanCard from '../components/PlanCard'
 import EproSignatureCard from '../components/EproSignatureCard'
 import Segmented from '../components/shared/Segmented'
 import { w, Say } from '../lib/shortWords'
@@ -48,7 +47,6 @@ import { onCompanionOnline, phoneCloud } from '../lib/phoneMode'
 const isPhoneView = () => !onCompanionOnline() && (!!window.Capacitor?.isNativePlatform?.() || import.meta.env.VITE_PHONE === '1')
 const SETTINGS_TABS = [
   ['agency', 'Agency'],
-  ['plan', 'Plan'],
   ['portals', 'Portals'],
   ['health', 'Health'],
   ['thispc', 'This PC'],
@@ -265,40 +263,12 @@ export default function SettingsPage() {
           </div>
         </div>
       </Card>
+      {/* No trial, code or payment here any more (the owner, 2026-12-01): only the PC number Adal asks for. */}
       <Card>
-        <h2 className="font-display text-lg font-bold mb-4 flex items-center gap-2">
-          ምዝገባ
-        </h2>
-        <div className="space-y-4">
-          <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border">
-            <span className="text-sm font-medium">ሁኔታ</span>
-            <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-              isActive ? 'bg-green-100 text-green-700' :
-              isTrial ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'
-            }`}>
-              {isActive ? 'ንቁ' : isTrial ? `ሙከራ (${daysLeft} days)` : 'ጊዜው አልፏል'}
-            </span>
-          </div>
-          <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border">
+        <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border">
             <span className="text-sm font-medium">PC number</span>
             <span className="font-mono text-lg font-bold tracking-[0.2em]">{subscription?.pcNumber || '—'}</span>
           </div>
-          {!isActive && (
-            <p className="text-xs text-slate-500">
-              {w(<>Call {subscription?.sellerPhone || '0995668080'}<Say info>Tell them the PC number, and type the 6-digit code they give you.</Say></>, <>Call {subscription?.sellerPhone || '0995668080'}, tell them the PC number, and type the 6-digit code they give you.</>)}
-            </p>
-          )}
-          <form onSubmit={handleUnlock} className="pt-4 border-t flex gap-2">
-            <Input
-              value={accessCode}
-              onChange={(e) => setAccessCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              inputMode="numeric"
-              placeholder="6-digit code"
-              className="flex-1"
-            />
-            <Button type="submit" isLoading={unlocking}>አንቃ</Button>
-          </form>
-        </div>
       </Card>
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="The agency's PCs"><AgencyPCsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Office PC & phones"><MainPCCard /></ErrorBoundary>}
@@ -306,7 +276,6 @@ export default function SettingsPage() {
       {/* An Adal Companion only: log out of its office PC, connect to another. */}
       <CompanionSwitchCard />
       </>}
-      {tab === 'plan' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Plan"><PlanCard /></ErrorBoundary>}
       {tab === 'portals' && <>
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Portals now"><PortalsHealthCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned authenticator"><MusanedAuthenticatorCard /></ErrorBoundary>}

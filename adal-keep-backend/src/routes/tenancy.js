@@ -136,7 +136,8 @@ async function goOf(db, n) {
 
 router.get('/notifications', async (req, res) => {
   const db = req.app.locals.db
-  const rows = await db('notifications').orderBy('created_at', 'desc').limit(100)
+  // Old trial / renewal notices are not shown (the owner, 2026-12-01: no pay anywhere); kept in the database.
+  const rows = await db('notifications').where(q => q.whereNotIn('type', ['trial_warning', 'trial_expired']).orWhereNull('type')).orderBy('created_at', 'desc').limit(100)
   for (const n of rows) n.go = await goOf(db, n)
   res.json(rows)
 })

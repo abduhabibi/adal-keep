@@ -78,7 +78,7 @@ func watchLock() {
 	}()
 }
 
-// showPayPopup: a note in the log, at most every `gap`. No page is opened.
+// showPayPopup (only Adal's lock now, never a payment): a note in the log, at most every `gap`. No page is opened.
 func showPayPopup(gap time.Duration) {
 	lockMu.Lock()
 	defer lockMu.Unlock()
@@ -86,7 +86,7 @@ func showPayPopup(gap time.Duration) {
 		return
 	}
 	lastPopup = time.Now()
-	log.Printf("🔒 %s needs paying: open Adal Keep to unlock it", serverDisplayName)
+	log.Printf("🔒 %s is locked by Adal", serverDisplayName)
 }
 
 // lockedResponse tells whether an upload was refused because the main PC is locked.

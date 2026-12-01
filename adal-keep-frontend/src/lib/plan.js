@@ -33,6 +33,7 @@ export function usePlan() {
 
 /** The feature a robot belongs to, when this plan does not have it (else null). */
 export function lockedFor(plan, workflowId) {
+  return null   // every feature for every agency (the owner, 2026-12-01: no plans, no pay)
   const f = plan?.features?.find(x => (x.workflows || []).includes(workflowId))
   return f && f.state !== 'on' ? f : null
 }

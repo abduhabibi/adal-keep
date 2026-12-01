@@ -16,7 +16,6 @@ const ProfileDetailPage = lazyPage(() => import('./pages/ProfileDetailPage'))
 const ProfileFormPage = lazyPage(() => import('./pages/ProfileFormPage'))
 const ChatPage = lazyPage(() => import('./pages/ChatPage'))
 const RunHistoryPage = lazyPage(() => import('./pages/RunHistoryPage'))
-const BillingPage = lazyPage(() => import('./pages/BillingPage'))
 const TrashPage = lazyPage(() => import('./pages/TrashPage'))
 const EmployeesPage = lazyPage(() => import('./pages/EmployeesPage'))
 const BrokersPage = lazyPage(() => import('./pages/BrokersPage'))
@@ -73,20 +72,6 @@ const toaster = (
     }}
   >{cappedToast}</Toaster>
 )
-
-function TrialBanner({ days, renew }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)}
-        className="lock-button fixed top-0 left-0 right-0 z-[9999] !rounded-none !py-2 !text-sm">
-        {renew ? `Your 6 paid months end in ${days} day${days === 1 ? '' : 's'} — renew now →`
-          : `Your free trial ends in ${days} day${days === 1 ? '' : 's'} — how to pay →`}
-      </button>
-      {open && <Suspense fallback={null}><LockScreen onClose={() => setOpen(false)} /></Suspense>}
-    </>
-  )
-}
 
 // Opened from another computer: the main PC must have said "Yes" to it.
 const GATED = !(import.meta.env.VITE_PHONE === '1' || import.meta.env.VITE_ADMIN === '1' || import.meta.env.VITE_DEMO === '1')
@@ -174,15 +159,12 @@ function Inside() {
         {quiet && <div role="status" data-pc-quiet="" className="fixed bottom-3 left-1/2 z-[9990] flex -translate-x-1/2 items-center gap-3 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-lg">The PC is not answering — this is what was last seen here.<button type="button" onClick={refresh} className="rounded-full bg-teal-600 px-3 py-1">Try again</button></div>}
         {toaster}
         <Suspense fallback={null}><SignupBanner /></Suspense>
-        {subscription?.mode === 'trial' && subscription.daysLeft <= 3 && <TrialBanner days={subscription.daysLeft} />}
-        {subscription?.mode === 'active' && subscription.paidUntil && !subscription.forGood && subscription.paidDaysLeft <= 7 && <TrialBanner renew days={subscription.paidDaysLeft} />}
         <Routes>
           <Route path="/" element={<MainLayout />}>
             <Route index element={page(DashboardPage)} />
             <Route path="profiles" element={page(ProfilesPage)} />
             <Route path="chat" element={page(ChatPage)} />
             <Route path="trash" element={page(TrashPage)} />
-            <Route path="billing" element={page(BillingPage)} />
             <Route path="robot-history" element={page(RunHistoryPage)} />
             <Route path="profiles/new" element={page(ProfileFormPage)} />
             <Route path="profiles/board" element={page(StatusBoardPage)} />

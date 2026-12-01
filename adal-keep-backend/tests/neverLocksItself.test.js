@@ -32,16 +32,17 @@ test.after(() => fs.rmSync(dir, { recursive: true, force: true }))
 /** What the guard answers on an ordinary call. */
 const guard = (p = '/api/profiles') => { let out = 'next'; S.subscriptionGuard({ path: p, method: 'GET' }, { status: (c) => ({ json: (b) => { out = { c, ...b } } }) }, () => {}); return out }
 
-test('an ended trial, ended paid time, a forged date, no licence: open ("ended" is information)', () => {
+test('an ended trial, ended paid time, a forged date, no licence: open (no trial or paid time since 2026-12-01)', () => {
   const now = Date.now()
-  assert.equal(S.computeMode({ installation_date: now - 400 * DAY, last_seen: now }), 'ended')
+  assert.equal(S.computeMode({ installation_date: now - 400 * DAY, last_seen: now }), 'active')
   const until = now - 10 * DAY
   const st = { installation_date: now - 400 * DAY, paid_until: until, paid_proof: S.paidProof(PC, until) }
-  assert.equal(S.computeMode(st), 'ended')
+  assert.equal(S.computeMode(st), 'active')
   const pay = S.statusPayload(st)
-  assert.equal(pay.suspended, false); assert.equal(pay.paidUntil, until); assert.equal(pay.paidDaysLeft, 0)
-  assert.equal(S.computeMode({ installation_date: now - 400 * DAY, paid_until: now + DAY }), 'ended')
-  assert.equal(S.computeMode(null), 'trial')
+  assert.equal(pay.suspended, false); assert.equal(pay.paidUntil, null); assert.equal(pay.paidDaysLeft, 0)
+  assert.equal(pay.priceEtb, null); assert.equal(pay.sellerPhone, null)
+  assert.equal(S.computeMode({ installation_date: now - 400 * DAY, paid_until: now + DAY }), 'active')
+  assert.equal(S.computeMode(null), 'active')
   assert.equal(guard(), 'next')
   assert.equal(S.isAppLocked(), false)
 })
@@ -52,15 +53,15 @@ test('a wrong clock (far ahead, far back) and no internet: open', async () => {
   assert.equal(await S.askInternetTime(async () => { throw new Error('offline') }), null)
 })
 
-test('a follower: today\'s failure — another PC with an ended trial holds the main role — open, its own paid time shown', () => {
+test('a follower: today\'s failure — another PC with an ended trial holds the main role — open', () => {
   const now = Date.now()
   const u5 = { mode: 'locked', trialEndsAt: now - 17 * DAY, paidUntil: null, forGood: false, suspended: false, pcNumber: '028043' }
   follow(u5)
-  assert.equal(S.computeMode({ installation_date: now - 400 * DAY }), 'ended')
+  assert.equal(S.computeMode({ installation_date: now - 400 * DAY }), 'active')
   const until = now + 600 * DAY
   const paid = { installation_date: now - 400 * DAY, paid_until: until, paid_proof: S.paidProof(PC, until) }
   assert.equal(S.computeMode(paid), 'active')
-  assert.equal(S.statusPayload(paid).paidUntil, until)
+  assert.equal(S.statusPayload(paid).paidUntil, null)
   for (const l of [null, {}, { ...u5, paidUntil: now - DAY }]) { follow(l); assert.notEqual(S.computeMode(paid), 'locked') }
   // "suspended" without Adal's signature is only another PC's word.
   follow({ ...u5, suspended: true, suspendNote: 'x' })
@@ -73,7 +74,7 @@ test('Adal\'s signed lock: locks whatever is paid, refuses calls, and Unlock ope
   put('data', 'license.json', sign({ pc: PC, paid_until: until, at: at(0), suspended: lock }))
   const s = { installation_date: Date.now(), paid_until: until, paid_proof: S.paidProof(PC, until) }
   assert.equal(S.computeMode(s), 'locked')
-  assert.deepEqual([S.statusPayload(s).suspended, S.statusPayload(s).suspendNote, S.statusPayload(s).paidUntil], [true, 'call Adal', until])
+  assert.deepEqual([S.statusPayload(s).suspended, S.statusPayload(s).suspendNote, S.statusPayload(s).paidUntil], [true, 'call Adal', null])
   assert.equal(guard().c, 402)
   assert.equal(guard('/api/subscription/status'), 'next')
   S.licenseChanged(); assert.equal(S.isAppLocked(), true)
@@ -137,9 +138,9 @@ test('what the main PC writes for the others: kept open for older versions, a lo
   assert.ok(r.licence(), 'the signed line checks out on the other PC')
 })
 
-test('a code or a payment still adds its months while ended', () => {
+test('a code or a payment: open either way', () => {
   const now = Date.now(), until = now + 182 * DAY
-  assert.equal(S.computeMode({ installation_date: now - 99 * DAY }), 'ended')
+  assert.equal(S.computeMode({ installation_date: now - 99 * DAY }), 'active')
   assert.equal(S.computeMode({ installation_date: now - 99 * DAY, paid_until: until, paid_proof: S.paidProof(PC, until) }), 'active')
   P.__setLicenseForTest({ pc: PC, paid_until: until }); assert.equal(S.computeMode({ installation_date: now - 99 * DAY }), 'active')
 })

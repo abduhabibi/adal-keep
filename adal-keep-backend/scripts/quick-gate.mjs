@@ -17,7 +17,7 @@ import { fileURLToPath } from 'url'
 
 const BACK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const KEY_TESTS = {
-  start: ['safeStart.test.js', 'quietStart.test.js', 'safety.test.js', 'noAutoOpen.test.js', 'neverLocksItself.test.js'],
+  start: ['safeStart.test.js', 'quietStart.test.js', 'safety.test.js', 'noAutoOpen.test.js', 'neverLocksItself.test.js', 'noPay.test.js'],
   robots: ['robotGate.test.js', 'robotGuard.test.js', 'robotOneTab.test.js', 'robotsEverywhere.test.js', 'robotsOff.test.js'],
   sync: ['syncEngine.test.js', 'syncNodes.test.js', 'syncJoin.test.js', 'syncRoleSteady.test.js', 'syncSlots.test.js', 'syncTrust.test.js'],
   backup: ['backupDelta.test.js', 'backupUploads.test.js', 'backupVerify.test.js', 'backupSeal.test.js', 'accountVault.test.js'],

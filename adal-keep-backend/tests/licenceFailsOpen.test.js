@@ -50,8 +50,8 @@ test('parts that throw: the main PC\'s word, this PC\'s number, the dates', () =
   S.followAgencyLicence(null)
   assert.equal(L.lockNow({ pc: boom, follow: boom }), null)
   const s = new Proxy({}, { get: boom, has: boom })
-  assert.equal(S.computeMode(s), 'ended')
-  assert.equal(S.statusPayload(s).mode, 'ended')
+  assert.equal(S.computeMode(s), 'active')   // (no trial or paid time since 2026-12-01: open)
+  assert.equal(S.statusPayload(s).mode, 'active')
 })
 
 test('a signed lock already received stays when a part fails, and a broken status still says locked', () => {

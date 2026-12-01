@@ -92,8 +92,9 @@ async function withCvIds(db, ids) {
 
 /** One pass. Returns { cvs, musaned } — how many CVs were made and Musaned runs queued. */
 export async function pushFirstStage(db, { log = console.log } = {}) {
-  const done = { cvs: 0, musaned: 0 }
+  const done = { cvs: 0, musaned: 0, asked: 0 }
   if (!(await enabled(db))) return done
+  const A = await import('./askCvFirst.js')
   // The first stage: not chosen and not on Musaned yet.
   const since = await sinceOf(db)
   const profiles = await db('profiles').whereNull('chosen_at').where('created_at', '>=', since)
@@ -110,12 +111,14 @@ export async function pushFirstStage(db, { log = console.log } = {}) {
   if (template) {
     const { hasProfilePicture, resolveStoredPath } = await import('./cvRender.js')
     for (const p of profiles) {
-      if (done.cvs >= PER_SCAN) break
+      if (done.cvs + done.asked >= PER_SCAN) break
       if (hasCv.has(p.id)) continue
       if (Date.now() - (triedCv.get(p.id) || 0) < CV_RETRY_MS) continue
       const hasPhoto = (await hasProfilePicture(db, p.id, 'Photo')) || (!!p.photo_path && !!resolveStoredPath(p.photo_path))
       const hasFullBody = await hasProfilePicture(db, p.id, 'Full Body Photo')
       if (cvBlockers(p, { hasPhoto, hasFullBody }).length) continue
+      // Asked first (askCvFirst.js, the owner 2026-12-01): "Create her CV now?" — made on a person's Yes. Off: ADAL_ASK_CV_FIRST=0.
+      if (A.askCvOn()) { if (await A.ask(db, 'cv', p)) done.asked++; continue }
       try {
         const { generateCvFile } = await import('../routes/cv.js')
         const made = await generateCvFile(db, await db('profiles').where('id', p.id).first(), template, {}, 'auto')
@@ -139,6 +142,8 @@ export async function pushFirstStage(db, { log = console.log } = {}) {
     const missing = musanedMissing(full, await photoOnFile(db, p.id)).filter(m => !/^(marital status|religion)$/.test(m))
     if (missing.length) continue
     // Not one in line or done already for her (taskGate.js; off: ADAL_TASK_GATE=0).
+    // Asked, never queued by itself (askCvFirst.js): "Send her to Musaned now?"
+    if (A.askCvOn()) { if (await A.ask(db, 'musaned', p)) done.asked++; continue }
     if (!(await (await import('./taskGate.js')).taskNeeded(db, { profileId: p.id, workflowId: 'musaned_add_candidate', by: 'the first stage', log })).ok) continue
     const now = new Date().toISOString()
     await db('automation_queue').insert({

@@ -1,5 +1,6 @@
 import CreatingBadge from '../CreatingBadge'
 import ChosenToasts from '../ChosenToasts'
+import AskCards from '../AskCards'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { rememberPlace } from '../../lib/lastPlace'
@@ -202,6 +203,7 @@ export default function MainLayout() {
               <Outlet key={pageKey} />
               <CreatingBadge />
               <ChosenToasts />
+              <AskCards />
             </div>
           </main>
 

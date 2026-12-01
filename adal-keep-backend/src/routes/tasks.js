@@ -72,6 +72,21 @@ router.get('/documents', async (req, res) => {
 // What is being read right now (name and percent) and how many wait: the bar
 // under the search box on the Profiles page, asked every 1–2 s while it shows.
 // The "a girl was chosen / moved on" notices (services/chosenNotify.js): every window shows each one once, as a 3-second toast.
+// "Create her CV now?" / "Send her to Musaned now?" (services/askCvFirst.js): the windows and phones show them with Yes / Not now.
+router.get('/ask', async (req, res) => {
+  try {
+    const A = await import('../services/askCvFirst.js')
+    if (!A.askCvOn()) return res.json({ enabled: false, items: [] })
+    res.json({ enabled: true, items: await A.openQuestions(req.app.locals.db) })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.post('/ask/:id', async (req, res) => {
+  try {
+    const A = await import('../services/askCvFirst.js')
+    res.json(await A.answer(req.app.locals.db, Number(req.params.id), req.body?.yes === true || req.body?.answer === 'yes'))
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }) }
+})
+
 router.get('/chosen', async (req, res) => {
   try {
     const { chosenFeed, chosenNotifyOn } = await import('../services/chosenNotify.js')

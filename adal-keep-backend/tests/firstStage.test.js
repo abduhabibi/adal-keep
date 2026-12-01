@@ -36,6 +36,6 @@ test('off in Settings: nothing happens', async () => {
   const db = knex({ client: 'sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true })
   await db.schema.createTable('settings', t => { t.string('key'); t.string('value') })
   await db('settings').insert({ key: 'first_stage_auto', value: '0' })
-  assert.deepEqual(await pushFirstStage(db, { log: () => {} }), { cvs: 0, musaned: 0 })
+  assert.deepEqual(await pushFirstStage(db, { log: () => {} }), { cvs: 0, musaned: 0, asked: 0 })
   await db.destroy()
 })

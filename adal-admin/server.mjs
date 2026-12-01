@@ -827,11 +827,23 @@ const api = {
   // Restore the newest backup of `from` on the PC of `to` (the same agency, or a replacement PC).
   'POST /api/backup-restore': async (q, b) => {
     const from = String(b.from || ''), to = String(b.to || b.from || '')
-    const bk = await backupOf(from)
+    const bk = await backupOf(from, String(b.file_id || ''))
     return agencyCall(to, 'POST', '/_adal/backup/restore', { file_id: bk.file_id, key: bk.key })
   },
+  // An agency's backups list (its own channel, never another's): date, size, what is in it, which PC. Never the key.
+  'GET /api/backups': async (q) => {
+    const agency = String(q.agency || '')
+    if (!isAgency(agency)) throw new Error('bad agency')
+    const [row] = await rest('GET', `keep_meta?agency_id=eq.${agency}&key=eq.${encodeURIComponent('/_backup')}&select=data,updated_at`).catch(() => [])
+    const d = row?.data || {}
+    const list = (d.history || []).slice().reverse()
+    if (!list.length && d.file_id) list.push({ at: d.at, file_id: d.file_id, documents: d.files_sent ?? null, channel: d.channel?.title || null })
+    return { list, channel: d.channel || null, error: d.error || null, error_at: d.error_at || null, verify: d.verify || null, updated_at: row?.updated_at || null }
+  },
+  // Its own channel: Adal's bot added there as an admin first; the agency's PC proves it with a test message.
+  'POST /api/backup-channel': async (q, b) => agencyCall(String(b.agency || ''), 'POST', '/_adal/backup/channel', { channel: String(b.channel || '') }),
   // Everything to Adal's own PC: ~/Adal Backups/<agency>/<date>/ (data.sqlite + documents/).
-  'POST /api/backup-download': async (q, b) => startDownload(String(b.agency || '')),
+  'POST /api/backup-download': async (q, b) => startDownload(String(b.agency || ''), String(b.file_id || '')),
   'GET /api/backup-download': async (q) => downloads[q.agency] || null,
   // Do something in an agency's Adal Keep now (its PC must be on): the relay.
   // Sign-ins (supabase/keep-users.sql): an agency's usernames; make one, a new password, off / on.
@@ -1033,11 +1045,15 @@ async function agencyCall(agency, method, p, body, ms = 25000) {
 // The same format as adal-keep-backend/src/services/telegramBackup.js:
 // pieces "ADALBK1" + salt(16) + iv(12) + tag(16) + AES-256-GCM(data), key = scrypt(password).
 const BOT = () => process.env.TELEGRAM_BOT_TOKEN || ''
-async function backupOf(agency) {
+async function backupOf(agency, fileId = '') {
   if (!isAgency(agency)) throw new Error('bad agency')
   const [row] = await rest('GET', `keep_meta?agency_id=eq.${agency}&key=eq.${encodeURIComponent('/_backup')}&select=data`)
   if (!row?.data?.file_id || !row.data.key) throw new Error('This agency has no backup yet (its PC needs the newest Adal Keep and one backup run).')
-  return row.data
+  if (!fileId || fileId === row.data.file_id) return row.data
+  // An older one from its backups list (the same key locks them all); only one of this agency's own.
+  const e = (row.data.history || []).find(h => h.file_id === fileId)
+  if (!e) throw new Error("That backup is not in this agency's list.")
+  return { ...row.data, file_id: e.file_id, at: e.at }
 }
 async function tgPiece(fileId) {
   // Telegram did not answer the agency's PC: that piece is in the online storage ("sb:<object>").
@@ -1065,9 +1081,9 @@ function unlockPiece(buf, password) {
   try { return Buffer.concat([d.update(buf.subarray(51)), d.final()]) } catch { throw new Error('Wrong key (or a damaged piece)') }
 }
 const downloads = {}
-async function startDownload(agency) {
+async function startDownload(agency, fileId = '') {
   if (downloads[agency]?.running) return downloads[agency]
-  const bk = await backupOf(agency)
+  const bk = await backupOf(agency, fileId)
   if (!BOT() && !String(bk.file_id).startsWith('sb:')) throw new Error('adal-admin/.env needs TELEGRAM_BOT_TOKEN.')
   const [ag] = await rest('GET', `agencies?id=eq.${agency}&select=name`)
   const name = String(ag?.name || agency).replace(/[\\/:*?"<>|]+/g, '_').trim()

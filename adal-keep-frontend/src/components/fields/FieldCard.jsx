@@ -3,6 +3,8 @@ import FileImage from '../shared/FileImage'
 import { tileFile, picKey, picSeed } from '../../lib/pics'
 import { sendFiles, onUploads, uploadsOf } from '../../lib/uploads'
 import { usePickFile, ON_PHONE } from '../shared/PickFile'
+import { off as partOff } from '../../lib/offSwitch'
+const phoneCropOff = () => partOff('phonecrop')
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
@@ -132,6 +134,8 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
     }
     if (isFullBody && /^image\//.test(file.type || '')) { setCropFile(file); return }
     // Her photo: one click or drop and it is in (kept as an image, no format question).
+    // On a phone her photo is framed first (3:4, the picture's own pixels — FullBodyCropper keeps them; "Keep as it is" is there). ADAL_PHONE_CROP off: localStorage 'adal-off' holding "phonecrop".
+    if (field.name === 'Photo' && ON_PHONE && !phoneCropOff() && /^image\//.test(file.type || '')) { setCropFile(file); return }
     if (isPhotoSlot && /^image\//.test(file.type || '')) { handleFormatChoice('image', file); return }
     setPendingFile(file)
   }
@@ -539,6 +543,7 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
       {cropFile && (
         <FullBodyCropper
           file={cropFile}
+          {...(field.name === 'Photo' ? { ratio: 3 / 4, outW: 900, outH: 1200, title: 'Frame the photo', guides: false } : {})}
           onCancel={() => { setCropFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
           onDone={(f) => { setCropFile(null); handleFormatChoice('image', f) }}
         />
@@ -614,7 +619,7 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
         >
           {/* Top bar */}
           <div
-            className="absolute top-0 left-0 right-0 px-6 py-4 flex items-center justify-between z-10"
+            className="absolute top-0 left-0 right-0 px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center justify-between z-10"
             onClick={(e) => e.stopPropagation()}
           >
             <span className="text-white/70 text-xs font-medium truncate max-w-[60%]">
@@ -637,8 +642,8 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
               <button
                 type="button"
                 onClick={() => setPreviewFile(null)}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
-                title="Close"
+                className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors"
+                title="Close" aria-label="Close the preview"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}

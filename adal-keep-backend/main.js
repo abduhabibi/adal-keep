@@ -118,6 +118,7 @@ const db = knex(knexConfig.development)
 
 // Store db in app.locals for routes to access
 app.locals.db = db
+import('./src/services/liveChanges.js').then(m => m.watchWrites(db)).catch(() => {})   // robots' and the AI's own changes reach the phones at once (off: ADAL_LIVE_CHANGES=0)
 watchChanges(db)   // every window is told at once when something changes
 import('./src/services/bodySize.js').then(b => import('./src/services/changes.js').then(c => b.keepBodySizesFilled(db, c.onChanged))).catch(() => {})
 
@@ -141,7 +142,7 @@ app.use((req, res, next) => { if (req.body === null || typeof req.body !== 'obje
 app.use('/api', (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD' && !/^\/api\/(chat|mobile|tutor|system|updates|employees\/device|app\/clip|sync|scan)/.test(req.originalUrl) && !/^\/api\/profiles\/\d+\/opened/.test(req.originalUrl)) {
     res.on('finish', () => {
-      if (res.statusCode < 400) import('./src/services/cloudSync.js').then(c => c.pushSoon(req.app.locals.db, req.originalUrl)).catch(() => {})
+      if (res.statusCode < 400) import('./src/services/cloudSync.js').then(c => { c.pushSoon(req.app.locals.db, req.originalUrl); if (req.method === 'DELETE' || /\/(trash|restore)\b/.test(req.originalUrl)) c.pushKeysSoon(req.app.locals.db, ['/trash', '/profiles']) }).catch(() => {})
     })
   }
   next()

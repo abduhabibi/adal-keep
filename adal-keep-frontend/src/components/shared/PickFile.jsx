@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IN_PHONE_APP } from '../../lib/phoneApp'
+import { off as offPart } from '../../lib/offSwitch'
+const cornersOn = () => !offPart('scanscreen')
 
 // The Camera · Gallery · Files choice is for phones; a PC opens its file window at once.
 export const ON_PHONE = IN_PHONE_APP || (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches && window.innerWidth < 900)
@@ -52,6 +54,7 @@ export function CameraShot({ onShot, onClose, onFail, onGallery, onFiles, guide 
   const [torch, setTorch] = useState(null)     // null: this camera has no light
   const [shot, setShot] = useState(null)       // { url, file }
   const [flash, setFlash] = useState(false)
+  const tall = ON_PHONE && typeof window !== 'undefined' && window.innerHeight > window.innerWidth && !offPart('scanscreen')   // an upright phone: a tall frame fills the screen
   useEffect(() => { const t = setTimeout(() => setShown(true), 16); return () => clearTimeout(t) }, [])
   useEffect(() => {
     let off = false
@@ -107,10 +110,16 @@ export function CameraShot({ onShot, onClose, onFail, onGallery, onFiles, guide 
 
         {/* The wide frame */}
         <div className="flex flex-1 min-h-0 items-center justify-center px-3">
-          <div className="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-neutral-900 shadow-2xl ring-1 ring-white/10" style={{ aspectRatio: '4 / 3', maxHeight: '100%' }}>
+          <div className="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-neutral-900 shadow-2xl ring-1 ring-white/10" style={{ aspectRatio: tall ? '3 / 4' : '4 / 3', maxHeight: '100%' }}>
             <video ref={video} playsInline muted className={`h-full w-full object-cover ${shot ? 'invisible' : ''}`} />
             {shot && <img src={shot.url} alt="" className="absolute inset-0 h-full w-full object-cover" />}
             {guide && !shot && <div className="pointer-events-none absolute inset-[7%] rounded-2xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,.28)]" />}
+            {guide && !shot && cornersOn() && (
+              <>
+                {[['left-[7%] top-[7%] border-l-4 border-t-4 rounded-tl-2xl'], ['right-[7%] top-[7%] border-r-4 border-t-4 rounded-tr-2xl'], ['left-[7%] bottom-[7%] border-l-4 border-b-4 rounded-bl-2xl'], ['right-[7%] bottom-[7%] border-r-4 border-b-4 rounded-br-2xl']].map(([c]) => <span key={c} className={`pointer-events-none absolute h-9 w-9 border-teal-300 ${c}`} />)}
+                <p className="pointer-events-none absolute inset-x-0 bottom-[2.5%] text-center text-[12px] font-semibold text-white drop-shadow">Fit the whole page inside the frame · tap the white button</p>
+              </>
+            )}
             {!ready && !shot && <div className="absolute inset-0 flex items-center justify-center"><span className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" /></div>}
             <div className={`pointer-events-none absolute inset-0 bg-white transition-opacity duration-150 ${flash ? 'opacity-90' : 'opacity-0'}`} />
           </div>

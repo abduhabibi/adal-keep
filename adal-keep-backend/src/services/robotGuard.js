@@ -222,7 +222,9 @@ const _tab = new Map()           // target id → { since, level, at }
 const _blank = new Map()         // orphan target id → first seen
 
 /** One look. Returns what was done: [{ act, title, url, run }]. */
-export async function guardLook(browser, db, { now = Date.now(), hotFor = HOT_FOR_MS, orphanMs = 60000, maxTabs = MAX_TABS, atStart = false, hotAt = null } = {}) {
+// measure (tests): { cpu(cdp) → Map pid → seconds, busy(page) → share | null } in place of the browser's own counters — the
+// same decisions and acts on real tabs, whatever else this PC is doing meanwhile.
+export async function guardLook(browser, db, { now = Date.now(), hotFor = HOT_FOR_MS, orphanMs = 60000, maxTabs = MAX_TABS, atStart = false, hotAt = null, measure = null } = {}) {
   const done = []
   const cdp = await browserSession(browser)
   if (!cdp) return done
@@ -260,11 +262,11 @@ export async function guardLook(browser, db, { now = Date.now(), hotFor = HOT_FO
   }
 
   // Which page processes are busy?
-  const cpu = await cpuTimes(cdp)
+  const cpu = measure?.cpu ? await measure.cpu(cdp) : await cpuTimes(cdp)
   const prev = _prev?.browser === browser ? _prev : null
   _prev = { at: now, cpu, browser }
   const pc = pcTimes()
-  const pcBusy = prev?.pc && pc.all > prev.pc.all ? 1 - (pc.idle - prev.pc.idle) / (pc.all - prev.pc.all) : 0
+  const pcBusy = !measure && prev?.pc && pc.all > prev.pc.all ? 1 - (pc.idle - prev.pc.idle) / (pc.all - prev.pc.all) : 0
   _prev.pc = pc
   const limit = hotAt ?? (pcBusy > 0.9 ? HOT_FULL_PC : HOT)
   const hotPids = []
@@ -285,7 +287,7 @@ export async function guardLook(browser, db, { now = Date.now(), hotFor = HOT_FO
 
   // Which tabs are they? One that does not answer, or is busy itself.
   const tabs = await tabsOf(browser, cdp)
-  const busy = await Promise.all(tabs.map(async t => (t.page ? busyOf(t.page) : null)))
+  const busy = await Promise.all(tabs.map(async t => (t.page ? (measure?.busy ? measure.busy(t.page) : busyOf(t.page)) : null)))
   const seen = tabs.map((t, i) => ({ ...t, busy: busy[i], stuck: busy[i] === null })).filter(t => !_slow.has(t.page))
   let hot = seen.filter(t => t.stuck || t.busy >= limit)
   if (!hot.length) hot = seen.filter(t => t.busy >= limit / 2).sort((x, y) => y.busy - x.busy).slice(0, 1)

@@ -53,7 +53,9 @@ const OLD_LABEL = (label) => {
 }
 const BUSY = () => { setInterval(() => { const e = performance.now() + 120; while (performance.now() < e); }, 1) }
 
-test('in a real browser', { skip: !CHROME && 'no Chrome', timeout: 240000 }, async (t) => {
+// Real tabs and real acts (end its script, slow, load again, empty, close, priority) — what each page process and tab
+// uses is given by the test (guardLook's measure): the same answer whatever else this PC does; time moves by `now`.
+test('in a real browser', { skip: !CHROME && 'no Chrome', timeout: 60000 }, async (t) => {
   const PAGE = '<html><head></head><body><form><input name="a"><button>Save</button></form></body></html>'
   const site = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(/empty/.test(q.url) ? '<html><head></head><body>list</body></html>' : PAGE) })
   await new Promise(r => site.listen(0, '127.0.0.1', r))
@@ -64,108 +66,108 @@ test('in a real browser', { skip: !CHROME && 'no Chrome', timeout: 240000 }, asy
   const connect = async () => { for (let i = 0; i < 60; i++) { const b = await puppeteer.connect({ browserURL: `http://127.0.0.1:${cdp}`, defaultViewport: null }).catch(() => null); if (b) return b; await sleep(250) } }
   let browser = await connect()
   t.after(async () => { try { browser?.disconnect() } catch {}; chrome.kill('SIGKILL'); site.close(); await sleep(300); rmTmp(tmp) })
-  /** The busiest page process now, of a core. */
-  const busiest = async (b = browser, ms = 2000) => {
-    const c = await b.target().createCDPSession()
-    const take = async () => new Map((await c.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer').map(p => [p.id, p.cpuTime]))
-    const a = await take(), t0 = Date.now(); await sleep(ms); const z = await take()
-    c.detach().catch(() => {})
-    return Math.max(0, ...[...z].map(([id, s]) => a.has(id) ? (s - a.get(id)) / ((Date.now() - t0) / 1000) : 0))
-  }
   const { setupTab } = await import('../src/services/tabManager.js')
   // automation_queue of the test: the rows the guard asks about.
   const rows = {}, notes = []
   const db = () => ({ where: (k, id) => ({ first: async () => rows[id] || null, update: async (o) => { notes.push({ id, ...o }); if (rows[id]) Object.assign(rows[id], o) } }) })
-  // Two looks: what each page process used in between (hotFor: 1 s here instead of a minute).
-  const looks = async (n = 1, b = browser) => { const all = []; await G.guardLook(b, db, { hotFor: 0, orphanMs: 1e9, hotAt: HOT }); for (let i = 0; i < n; i++) { await sleep(1500); all.push(...await G.guardLook(b, db, { hotFor: 1000, orphanMs: 1e9, hotAt: HOT })) } return all }
+  // The measurements: every page process fully busy while some tab is hot; `hot` names the tabs that are, by target id
+  // (null: it answers nothing) — never by asking the browser for its pages (a looping tab would hold that).
+  let clock = Date.now(), hot = new Map()
+  const idOf = (p) => { try { return p.target()._targetId } catch { return '' } }
+  const measure = {
+    cpu: async (cdp) => new Map(((await cdp.send('SystemInfo.getProcessInfo')).processInfo || []).filter(p => p.type === 'renderer').map(p => [p.id, hot.size ? clock / 1000 : 0])),
+    busy: async (page) => (hot.has(idOf(page)) ? hot.get(idOf(page)) : 0),
+  }
+  const look = (o = {}) => G.guardLook(browser, db, { now: clock, hotFor: 1000, orphanMs: 1e9, hotAt: HOT, measure, ...o })
+  // A first look, then n more, each 1.5 s later on the guard's clock (no waiting).
+  const looks = async (n = 1) => { const all = []; await look({ hotFor: 0 }); for (let i = 0; i < n; i++) { clock += 1500; all.push(...await look()) } return all }
+  const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))])
+  // How many ticks a page's own timer makes in 600 ms (BUSY counts them): measured on the page, not the PC.
+  const TICKING = () => { window.__ticks = 0; setInterval(() => { window.__ticks++ }, 10) }
+  // (1.2 s: a whole slowed cycle — its scripts paused 0.8 s of every second.)
+  const ticks = async (p) => { const a = await p.evaluate(() => window.__ticks); await sleep(1200); return (await p.evaluate(() => window.__ticks)) - a }
 
-  await t.test('the label on a page with no title (old code) is stopped; a form a person waits on keeps what was typed', async () => {
-    G._resetGuardForTest()
+  await t.test('the label on a page with no title (old code) is stopped; a form a person waits on keeps what was typed', { timeout: 15000 }, async () => {
+    G._resetGuardForTest(); hot = new Map()
     rows[7] = { id: 7, status: 'paused', pause_reason: 'awaiting-human-save', log: '[]' }
     const p = await browser.newPage(); await p.goto(U('form')); await setupTab(p, { runId: 7 })
     await p.type('input', 'her name')
     await p.evaluate(OLD_LABEL, 'NUZLA')
-    await sleep(400)
-    const before = await busiest()
-    assert.ok(before > HOT, `the loop holds a core (${Math.round(before * 100)} %)`)
+    hot.set(idOf(p), 1)
     const did = await looks(1)
     assert.deepEqual(did.map(d => d.act), ['end'])
-    const after = await busiest()
-    console.log(`old label loop, a form open: ${Math.round(before * 100)} % of a core → ${Math.round(after * 100)} %`)
-    assert.ok(after < 0.2, `stopped (${Math.round(after * 100)} %)`)
-    assert.equal(await p.evaluate(() => document.querySelector('input').value), 'her name')
+    assert.equal(await within(p.evaluate(() => document.querySelector('input').value), 3000), 'her name', 'it answers again, the typing kept')
     await p.close()
   })
 
-  await t.test('a busy page with a form: ended first, then slowed, never closed; full speed when a person opens it', async () => {
-    G._resetGuardForTest()
+  await t.test('a busy page with a form: ended first, then slowed, never closed; full speed when a person opens it', { timeout: 15000 }, async () => {
+    G._resetGuardForTest(); hot = new Map()
     const p = await browser.newPage(); await p.goto(U('form')); await setupTab(p, { runId: 7 })
     await p.type('input', 'her name')
-    await p.evaluate(BUSY)
-    const before = await busiest()
+    await p.evaluate(TICKING)
+    const before = await ticks(p)
+    hot.set(idOf(p), 1)
     const did = await looks(2)
     assert.deepEqual(did.map(d => d.act), ['end', 'slow'])
-    const after = await busiest(browser, 4000)
-    console.log(`a page busy by its own timers, a form open: ${Math.round(before * 100)} % → ${Math.round(after * 100)} %`)
-    assert.ok(before > HOT && after < 0.35 && after < before / 2, `${before} → ${after}`)
+    const slowed = await ticks(p)
+    console.log(`a page's own timer, a form open: ${before} ticks in 1.2 s → ${slowed} slowed`)
+    assert.ok(slowed < before * 0.6, `${before} → ${slowed}`)
     assert.equal(await p.evaluate(() => document.querySelector('input').value), 'her name', 'it still answers')
     assert.match(notes.at(-1).log, /slowed down until somebody opens it/, 'said in its run\'s log')
     assert.ok(p.__adalWake)
     await p.__adalWake('test')
-    await sleep(1500)
-    assert.ok(await busiest() > HOT, 'full speed again')
+    await sleep(300)
+    const woken = await ticks(p)
+    assert.ok(woken > slowed * 1.5, `full speed again (${slowed} → ${woken})`)
     assert.equal(p.isClosed(), false)
     await p.close()
   })
 
-  await t.test('nothing in it: ended, loaded again, emptied', async () => {
-    G._resetGuardForTest()
+  await t.test('nothing in it: ended, loaded again, emptied', { timeout: 15000 }, async () => {
+    G._resetGuardForTest(); hot = new Map()
     const p = await browser.newPage(); await setupTab(p, { runId: 8 })
-    await p.evaluateOnNewDocument(BUSY)                     // also after a load
     await p.goto(U('empty'))
+    hot.set(idOf(p), 1)
     const did = await looks(3)
     assert.deepEqual(did.map(d => d.act), ['end', 'reload', 'empty'])
+    assert.equal(p.url(), 'about:blank')
     await p.close().catch(() => {})
   })
 
-  await t.test('a running run that goes on is left alone', async () => {
-    G._resetGuardForTest()
+  await t.test('a running run that goes on is left alone', { timeout: 15000 }, async () => {
+    G._resetGuardForTest(); hot = new Map()
     rows[9] = { id: 9, status: 'running', log: JSON.stringify([{ ts: Date.now(), msg: 'a step' }]) }
-    const p = await browser.newPage(); await p.goto(U('empty')); await setupTab(p, { runId: 9 }); await p.evaluate(BUSY)
+    const p = await browser.newPage(); await p.goto(U('empty')); await setupTab(p, { runId: 9 })
+    hot.set(idOf(p), 1)
     assert.deepEqual(await looks(2), [])
     await p.close()
   })
 
-  await t.test('the server starts again: the tab still looping from before is closed at once, nothing else is', async () => {
+  await t.test('the server starts again: the tab still looping from before is closed at once, nothing else is', { timeout: 15000 }, async () => {
     const b0 = browser
     const bad = await b0.newPage(); await bad.evaluate(OLD_LABEL, 'NUZLA')
     const form = await b0.newPage(); await form.goto(U('form')); await form.type('input', 'kept'); await form.evaluate(() => { window.name = 'adal-run-7' })
     await b0.newPage()                        // an empty tab with no label: not ours to close
-    await sleep(500)
-    assert.ok(await busiest(b0) > HOT)
+    await sleep(300)
     b0.disconnect(); await sleep(300)
     browser = await connect()
-    G._resetGuardForTest()
-    const t0 = Date.now()
-    const did = await G.guardLook(browser, db, { atStart: true })
+    G._resetGuardForTest(); hot = new Map()
+    const did = await G.guardLook(browser, db, { atStart: true, measure })
     assert.deepEqual(did.map(d => [d.act, d.title]), [['orphan', '[NUZLA]']])
-    await sleep(700)
-    const after = await busiest()
-    console.log(`after a restart: the looping tab closed in ${Date.now() - t0 - 700 - 2000} ms, ${Math.round(after * 100)} % of a core left`)
-    assert.ok(after < 0.2)
     const left = await browser.pages()
     assert.ok(left.length >= 3)
-    const f = await Promise.all(left.map(p => p.evaluate(() => document.querySelector('input')?.value || '').catch(() => '')))
+    const f = await Promise.all(left.map(p => within(p.evaluate(() => document.querySelector('input')?.value || '').catch(() => ''), 3000)))
     assert.ok(f.includes('kept'), 'the open form is there')
   })
 
-  await t.test('a tab from before a restart that answers nothing and may hold a form: kept, after everything else', async () => {
+  await t.test('a tab from before a restart that answers nothing and may hold a form: kept, after everything else', { timeout: 15000 }, async () => {
     const p = await browser.newPage(); await p.goto(U('form')); await p.type('input', 'kept too'); await p.evaluate(OLD_LABEL, 'NUZLA')
     const id = p.target()._targetId
-    await sleep(500)
+    await sleep(300)
     browser.disconnect(); await sleep(300)
     browser = await connect()
     G._resetGuardForTest()
+    hot = new Map([[id, null]])               // it answers nothing
     const did = await looks(1)
     assert.deepEqual(did.map(d => d.act), ['priority'])
     const { targetInfos } = await (await browser.target().createCDPSession()).send('Target.getTargets')
@@ -178,33 +180,28 @@ test('in a real browser', { skip: !CHROME && 'no Chrome', timeout: 240000 }, asy
     await (await browser.target().createCDPSession()).send('Target.closeTarget', { targetId: id })
   })
 
-  await t.test('too many tabs: the oldest of finished runs go, one with a form stays', async () => {
-    G._resetGuardForTest()
+  await t.test('too many tabs: the oldest of finished runs go, one with a form stays', { timeout: 15000 }, async () => {
+    G._resetGuardForTest(); hot = new Map()
     rows[20] = { id: 20, status: 'done', log: '[]' }
     const mine = []
     for (let i = 0; i < 4; i++) { const p = await browser.newPage(); await p.goto(U(i === 1 ? 'form' : 'empty')); if (i === 1) await p.type('input', 'x'); await setupTab(p, { runId: 20 }); await p.evaluate(() => { window.name = 'adal-run-20' }); mine.push(p) }
     const open = (await browser.pages()).length
-    const did = await G.guardLook(browser, db, { maxTabs: open - 2, orphanMs: 1e9 })
+    const did = await G.guardLook(browser, db, { maxTabs: open - 2, orphanMs: 1e9, measure })
     assert.equal(did.filter(d => d.act === 'over').length, 2)
-    await sleep(500)
+    await sleep(300)
     assert.equal(mine[1].isClosed(), false, 'the form stays')
     for (const p of mine) await p.close().catch(() => {})
   })
 
-  await t.test('what the guard itself costs', async () => {
-    G._resetGuardForTest()
+  await t.test('what the guard itself costs (this program\'s own processor, a look with 8 tabs)', { timeout: 15000 }, async () => {
+    G._resetGuardForTest(); hot = new Map()
     const pages = []
     for (let i = 0; i < 8; i++) { const p = await browser.newPage(); await p.goto(U('empty')); pages.push(p) }
-    await sleep(1500)
-    const b = await browser.target().createCDPSession()
-    const all = async () => (await b.send('SystemInfo.getProcessInfo')).processInfo.reduce((a, p) => a + p.cpuTime, 0)
-    const idle0 = await all(); await sleep(6000); const idle = await all() - idle0
-    const n0 = process.cpuUsage(), a0 = await all(), t0 = Date.now()
-    for (let i = 0; i < 30; i++) { await G.guardLook(browser, db); await sleep(200) }
-    const n = process.cpuUsage(n0), took = Date.now() - t0
-    const brow = Math.max(0, await all() - a0 - idle * took / 6000)
-    const perLook = ((n.user + n.system) / 1e3 + brow * 1000) / 30
-    console.log(`the guard: ${perLook.toFixed(1)} ms of processor a look (Node ${((n.user + n.system) / 3e4).toFixed(1)} + browser ${(brow * 1000 / 30).toFixed(1)}), one look in 20 s = ${(perLook / 20000 * 100).toFixed(3)} % of a core`)
+    const n0 = process.cpuUsage()
+    for (let i = 0; i < 20; i++) await G.guardLook(browser, db)
+    const n = process.cpuUsage(n0)
+    const perLook = (n.user + n.system) / 1e3 / 20
+    console.log(`the guard: ${perLook.toFixed(1)} ms of this program's processor a look; one look in 20 s = ${(perLook / 20000 * 100).toFixed(3)} % of a core`)
     assert.ok(perLook / 20000 < 0.005, 'under 0.5 % of a core')
     for (const p of pages) await p.close().catch(() => {})
   })

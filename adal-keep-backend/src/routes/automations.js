@@ -173,6 +173,29 @@ router.post('/automations/watch-robots', async (req, res) => {
   try { res.json(await (await import('../services/watchRobots.js')).setWatch(!!req.body?.watch)) }
   catch (e) { res.status(500).json({ error: e.message }) }
 })
+// "Open the robot window" (the run card): body { run_id? } → { ok, tab: 'run'|'site', pc?, why? }. The window of the PC
+// whose Adal Keep window pressed it: this PC's own robots, or an office PC's robot browser reached over the network.
+router.post('/automations/robot-window', async (req, res) => {
+  try {
+    const runId = req.body?.run_id ?? null
+    const W = await import('../services/watchRobots.js')
+    if (req.pcAccess?.name) {
+      const { connectedBrowsers } = await import('../services/remoteBrowsers.js')
+      const name = String(req.pcAccess.name).toLowerCase()
+      const there = (await connectedBrowsers()).find(b => String(b.name || '').toLowerCase() === name)
+      if (!there) return res.json({ ok: false, pc: req.pcAccess.name, why: `${req.pcAccess.name}'s robot window is not reachable from here — open it from Adal Keep on that PC.` })
+      return res.json({ ...(await W.openRobotWindow(there.browser, runId)), pc: req.pcAccess.name })
+    }
+    const { robotsInApp } = await import('../services/robotsInApp.js')
+    if (!robotsInApp()) return res.json(await (await import('../services/robotsLink.js')).askRobots('POST', '/automations/robot-window-here', { run_id: runId }))
+    res.json(await W.openRobotWindow(await (await import('../services/browser.js')).openBrowserIfAny(), runId))
+  } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }) }
+})
+// (In Adal Robots: its own window.)
+router.post('/automations/robot-window-here', async (req, res) => {
+  try { res.json(await (await import('../services/watchRobots.js')).openRobotWindow(await (await import('../services/browser.js')).openBrowserIfAny(), req.body?.run_id ?? null)) }
+  catch (e) { res.status(500).json({ ok: false, error: e.message }) }
+})
 router.get('/companion/robot-browsers', async (req, res) => {
   const { liveDevices } = await import('../services/remoteBrowsers.js')
   res.json(liveDevices())

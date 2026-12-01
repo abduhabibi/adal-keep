@@ -101,6 +101,8 @@ function isClosed(page) {
  */
 export async function setupTab(page, { runId, mute = true } = {}) {
   if (!page) return page
+  // A run takes a standing tab that was resting (siteTabs.restIdleTabs): awake again first.
+  if (page.__adalFrozen && runId != null) await wakeTab(page).catch(() => {})
   // The tab remembers its run in the page itself, so after a server restart
   // Adal Keep finds it again. Going to another site wipes window.name: it is
   // written again on every page load (the top page only, not its frames).
@@ -520,7 +522,27 @@ export function runsWithTabs() {
  * Submit) gets the same tab back when it resumes; otherwise a free tab on its
  * site, else a new tab. The run then goes to the page it needs by itself.
  */
-export async function openRunTab(browser, runId, { workflowId = '', busyRuns = new Set(), keepRuns = null, space = null, quiet = false, fresh = false } = {}) {
+// The run's tab is the window's active tab while it runs (the owner, 2026-12-01: a robot a person can watch) — when the
+// robot window is on the screen; minimized on the taskbar it stays there (nothing pops up). Off: ADAL_ROBOT_WINDOW_VISIBLE=0.
+export async function openRunTab(...a) {
+  const page = await openRunTabNow(...a)
+  if (page) showRunTab(page).catch(() => {})
+  return page
+}
+export async function showRunTab(page) {
+  const { robotWindow } = await import('./browser.js')
+  if (!robotWindow() || process.env.ADAL_ROBOT_WINDOW_VISIBLE === '0' || page.isClosed?.()) return false
+  const c = await page.createCDPSession()
+  try {
+    const { windowId } = await c.send('Browser.getWindowForTarget')
+    const { bounds } = await c.send('Browser.getWindowBounds', { windowId })
+    if (bounds?.windowState === 'minimized') return false
+    const b = await page.browser().target().createCDPSession()
+    try { await b.send('Target.activateTarget', { targetId: page.target()._targetId }) } finally { b.detach().catch(() => {}) }
+    return true
+  } finally { c.detach().catch(() => {}) }
+}
+async function openRunTabNow(browser, runId, { workflowId = '', busyRuns = new Set(), keepRuns = null, space = null, quiet = false, fresh = false } = {}) {
   const id = Number(runId)
   const own = tabOfRun(id)
   if (own) {
@@ -848,4 +870,10 @@ export async function pressCodeButton(page) {
       .find(e => /sign\s*in|verify|confirm|log\s*in|submit|continue|تحقق|تسجيل|دخول|تأكيد/i.test(e.innerText || e.value || ''))
     b?.click()
   }).catch(() => {})
+}
+
+/** A resting standing tab (frozen: no script runs, no processor) → active again. */
+export async function wakeTab(page) {
+  const c = await page.createCDPSession()
+  try { await c.send('Page.setWebLifecycleState', { state: 'active' }); page.__adalFrozen = false } finally { c.detach().catch(() => {}) }
 }

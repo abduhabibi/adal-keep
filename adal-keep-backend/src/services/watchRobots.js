@@ -101,3 +101,27 @@ export async function setWatch(show) {
 }
 
 export const _reset = () => { state = null }
+
+/**
+ * "Open the robot window" (a person's click, the run card): the one robot window to the front, normal size, with
+ * the run's tab (else the first site tab) active. browser: this PC's robot browser, or an office PC's (remote).
+ */
+export async function openRobotWindow(browser, runId = null) {
+  if (!browser) return { ok: false, why: 'No robot window is open on this PC yet — it opens with Adal Robots.' }
+  const { tabOfRun } = await import('./tabManager.js')
+  const pages = (await browser.pages().catch(() => [])).filter(p => !p.isClosed?.())
+  const own = runId != null ? (tabOfRun(Number(runId)) || pages.find(p => Number(p.__adalRunId) === Number(runId))) : null
+  const page = own || pages.find(p => /^https?:/.test(p.url())) || pages[0]
+  if (!page) return { ok: false, why: 'The robot window has no tab.' }
+  if (page.__adalFrozen) await (await import('./tabManager.js')).wakeTab(page).catch(() => {})
+  const c = await page.createCDPSession()
+  try {
+    const { windowId } = await c.send('Browser.getWindowForTarget')
+    await c.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } }).catch(() => {})
+    const { bounds } = await c.send('Browser.getWindowBounds', { windowId }).catch(() => ({}))
+    if (bounds && (bounds.left < -10000 || bounds.top < -10000)) await c.send('Browser.setWindowBounds', { windowId, bounds: { left: 40, top: 20, width: 1366, height: 860 } }).catch(() => {})
+    await c.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } }).catch(() => {})
+    await page.bringToFront().catch(() => {})
+    return { ok: true, tab: own ? 'run' : 'site', url: page.url().slice(0, 80) }
+  } finally { c.detach().catch(() => {}) }
+}

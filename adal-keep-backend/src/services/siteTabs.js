@@ -132,13 +132,38 @@ export async function siteTabsNow({ browser = null, running = new Set() } = {}) 
   })
 }
 
+// Light on the PC (2026-12-01, the owner: "puppeteer might be hard on the PC"): a standing tab not signed in, that no run
+// or person has touched for 10 minutes, rests — frozen (its scripts stop; no processor), never reloaded; it wakes the
+// moment a run takes it (tabManager.setupTab) or a person opens it. A signed-in one is never frozen (its keep-alive
+// keeps the sign-in). Off: ADAL_REST_IDLE_TABS=0.
+export async function restIdleTabs(browser, { now = Date.now() } = {}) {
+  if (process.env.ADAL_REST_IDLE_TABS === '0' || !browser) return 0
+  let n = 0
+  try {
+    const { isRunTab } = await import('./tabManager.js')
+    for (const p of await pagesNow(browser)) {
+      if (p.__adalFrozen || isRunTab(p) || p.__adalBorrowed || p.__adalPerson || p.__adalShown || p.__adalRunId !== undefined) continue
+      let url = ''
+      try { url = p.url() } catch { continue }
+      const s = STANDING.find(x => onSite(x, url))
+      if (!s || signedInOn(s, url)) continue
+      const touched = Number(await Promise.race([p.evaluate(() => sessionStorage.getItem('adal-touched')).catch(() => 0), new Promise(r => setTimeout(() => r(now), 2000))])) || 0
+      if (now - Math.max(touched, p.__adalStandbyAt || 0) < 10 * 60e3) continue
+      const c = await p.createCDPSession().catch(() => null)
+      if (!c) continue
+      try { await c.send('Page.setWebLifecycleState', { state: 'frozen' }); p.__adalFrozen = true; n++ } catch {} finally { c.detach().catch(() => {}) }
+    }
+  } catch {}
+  return n
+}
+
 let timer = null
 /** At the start (20 s, the browser up) and every 2 minutes; never while a run has the internet (runFocus.js). */
 export function startSiteTabs() {
   if (!siteTabsOn() || timer) return
   const round = async () => {
     try { if ((await import('./runFocus.js')).held('the standing site tabs')) return } catch {}
-    try { const b = await (await import('./browser.js')).getBrowser(); await oneTabPerSite(b); await ensureSiteTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
+    try { const b = await (await import('./browser.js')).getBrowser(); await oneTabPerSite(b); await ensureSiteTabs(b); await restIdleTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
   }
   setTimeout(round, 20000).unref?.()
   timer = setInterval(round, EVERY_MS)

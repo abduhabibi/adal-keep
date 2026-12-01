@@ -25,6 +25,7 @@ export const PASSED = [
   ['GET', /^\/automations\/watch-robots$/, false],
   ['GET', /^\/automations\/site-tabs$/, false],
   ['POST', /^\/automations\/watch-robots$/, false],
+  ['POST', /^\/automations\/robot-window-here$/, false],
 ]
 export const passedTo = (method, p) => PASSED.find(([m, re]) => m === method && re.test(p)) || null
 
@@ -36,6 +37,14 @@ const tokenOf = () => {
 }
 
 /** Express middleware (mounted on /api) — only when the robots are not in the app. */
+/** One call to this PC's Adal Robots (its token) → its JSON answer. */
+export async function askRobots(method, p, body = null, ms = 8000) {
+  const t = tokenOf()
+  if (!t) throw Object.assign(new Error('Adal Robots is not running on this PC'), { status: 503 })
+  const r = await fetch(ROBOTS_URL() + '/api' + p, { method, headers: { 'x-adal-robots': t, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(ms) })
+  return r.json()
+}
+
 export async function robotsLink(req, res, next) {
   if (robotsInApp()) return next()
   const rule = passedTo(req.method, req.path)

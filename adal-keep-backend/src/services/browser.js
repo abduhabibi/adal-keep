@@ -27,6 +27,7 @@
 
 import { robotsInApp } from './robotsInApp.js'
 import fs from 'fs'
+import os from 'os'
 import { headlessArgs, noWindows } from './noWindows.js'
 import { watchingNow, watchedWindow } from './watchRobots.js'
 import path from 'path'
@@ -258,7 +259,14 @@ export function carryOverSignIns({ from = path.join(path.dirname(PROFILE_DIR), '
 async function connectTo(puppeteer, url) {
   const b = await puppeteer.connect({ browserURL: url, defaultViewport: null })
   b.on('disconnected', () => {
-    console.log('[browser] disconnected')
+    // Why, in one line (2026-12-01, DESKTOP-1ACAO6S: a run at Musaned's tick lost its browser and nobody could tell why):
+    // the PC's free memory, the runs with a tab, whether the browser still answers on its port (only the link lost).
+    const free = Math.round(os.freemem() / 1048576)
+    import('./tabManager.js').then(async T => {
+      const runs = T.runsWithTabs?.() || []
+      const answers = await fetch(`${url.replace(/\/+$/, '')}/json/version`, { signal: AbortSignal.timeout(3000) }).then(r => r.ok).catch(() => false)
+      console.warn(`[browser] disconnected — ${answers ? 'the browser still answers on its port (only the link was lost)' : 'the browser is gone (closed, crashed or stopped)'}; ${free} MB free; ${runs.length ? `runs with a tab: ${runs.map(r => '#' + r).join(', ')}` : 'no run had a tab'}`)
+    }).catch(() => console.log('[browser] disconnected'))
     if (_browser === b) _browser = null
   })
   // A site's pop-up from a run's tab (a slip, a contract) goes out of sight too.
@@ -391,6 +399,7 @@ export async function getBrowser(fresh = false) {
   // Adal Keep tab every time a run or watcher looked for the browser.
   const child = spawn(exec, BROWSER_ARGS, { detached: true, stdio: 'ignore', windowsHide: true })
   child.unref()
+  child.on('exit', (code, signal) => console.warn(`[browser] its program ended (code ${code ?? '-'}${signal ? `, ${signal}` : ''}; ${Math.round(os.freemem() / 1048576)} MB free)`))
   console.log('[browser] started', exec, 'profile', PROFILE_DIR)
 
   const deadline = Date.now() + 30000
@@ -411,6 +420,13 @@ export async function getBrowser(fresh = false) {
   // Left running on this profile without its control port: it answers nothing,
   // so it is closed and started again instead of stopping every run.
   if (!fresh) {
+    // Never while a run works in it (2026-12-01, a 2-core PC: a slow answer read as "no control port" closed the
+    // browser under a run at Musaned's tick): the run's browser is kept; this look fails instead. Off: ADAL_KEEP_BUSY_BROWSER=0.
+    const runs = await import('./tabManager.js').then(T => T.runsWithTabs?.() || []).catch(() => [])
+    if (runs.length && process.env.ADAL_KEEP_BUSY_BROWSER !== '0') {
+      console.warn(`[browser] it did not answer in 30 s, but runs work in it (${runs.map(r => '#' + r).join(', ')}) — not closed; asked again later`)
+      throw new Error('The robot browser is slow to answer right now (a run works in it) — try again in a moment.')
+    }
     console.warn('[browser] open without its control port — starting it again')
     freeProfile()
     return getBrowser(true)
@@ -455,6 +471,7 @@ const place = async ({ cdp, windowId }, bounds) => {
  */
 async function hide(page) {
   if (noWindows()) return   // headless on Linux: there is no window to hide
+  if (robotWindow()) return   // the robot window is a normal window on the screen (ADAL_ROBOT_WINDOW_VISIBLE)
   if (watchingNow()) return   // a person watches the robots' window (services/watchRobots.js)
   const w = await windowOf(page)
   if (process.platform !== 'linux') return place(w, OFF)
@@ -478,7 +495,21 @@ async function makeAnchor(page) {
 }
 
 /** The first window of a browser just started, while it is still empty: the agents' window. */
+// The robot window on the screen (the owner, 2026-12-01: "every running robot should be in another available to see
+// browser"): when it starts it goes to the taskbar (minimized, its first tab the one window's anchor) — on the screen
+// and a click away, never over what a person is typing. It comes to the front only for "Open the robot window" or a
+// person's step (raiseForPerson). Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (out of sight, as before).
+export const ON_SCREEN = { left: 40, top: 20, width: 1366, height: 860 }
 async function tuckAway() {
+  if (!HIDDEN && robotWindow()) {
+    const browser = await openBrowserIfAny()
+    const page = (await browser?.pages().catch(() => []))?.[0]
+    if (!page) return
+    if (/^(about:blank|chrome:\/\/newtab|brave:\/\/newtab)/.test(page.url())) await makeAnchor(page).catch(() => {})
+    const w = await windowOf(page).catch(() => null)
+    if (w) await w.cdp.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'minimized' } }).catch(() => {})
+    return
+  }
   if (!HIDDEN) return
   const browser = await openBrowserIfAny()
   const page = (await browser?.pages().catch(() => []))?.[0]
@@ -494,7 +525,7 @@ async function agentsWindow(browser) {
   for (const page of pages) if (await named(page)) return page
   // One window: the browser has a window already (its first tabs brought back) — the anchor is a tab in it.
   if (oneWindowOn() && !ADAL_MODE && pages.length) { const t = await backgroundTab(browser).catch(() => null); if (t) return makeAnchor(t) }
-  return makeAnchor(await newWindow(browser, OFF, true))
+  return makeAnchor(await newWindow(browser, robotWindow() ? ON_SCREEN : OFF, true))
 }
 
 async function newWindow(browser, bounds, background) {

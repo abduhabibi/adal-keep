@@ -103,6 +103,9 @@ async function main() {
   process.on('exit', () => one.dropLock(lockDir))
   one.keepLock(lockDir)
   process.env.ADAL_ROBOT_PROCESS = '1'
+  // The robot window on the screen, on the taskbar (Windows; the owner, 2026-12-01: "every running robot should be in
+  // another available to see browser"). Linux stays headless (noWindows.js). Off: ADAL_ROBOT_WINDOW_VISIBLE=0.
+  if (process.platform === 'win32' && process.env.ADAL_ROBOT_WINDOW_VISIBLE !== '0' && !process.env.ADAL_ROBOTS_WINDOW) process.env.ADAL_ROBOTS_WINDOW = '1'
   process.env.ADAL_ROBOTS_IN_APP = '1'            // the robot code runs here (Adal Keep itself runs none: services/robotsInApp.js)
   // The main PC's robots, and since 2026-11-27 a Companion's too (robotsEverywhere.js): a Companion takes runs from its
   // own queue only while the main PC is off (or it holds the main role); otherwise the main PC drives its browser.

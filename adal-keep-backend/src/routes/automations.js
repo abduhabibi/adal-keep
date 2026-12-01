@@ -493,11 +493,16 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
 
     // Started on an Adal Companion whose robot browser is on the office network:
     // the robot works there, on that PC's screen (services/remoteBrowsers.js).
+    let pressedOn = ''
+    const { PRESSED } = await import('../services/worker.js')
     if (req.pcAccess && !req.body?.on_main) {
       const { deviceForRequest } = await import('../services/remoteBrowsers.js')
       const { ipOf } = await import('../services/networkGate.js')
       const dev = deviceForRequest(req.pcAccess, ipOf(req))
       if (dev) accountContext.on_device = dev
+      // Pressed at another office PC: that PC's own Adal Robots does it, in its own window (the owner, 2026-12-01:
+      // all PCs equal). The run waits 90 s for it there, then this PC takes it as before (worker.pressedElsewhere).
+      if ((await import('../services/worker.js')).runWherePressed() && req.pcAccess.name) pressedOn = String(req.pcAccess.name).slice(0, 60)
     }
 
     // "Run it on this PC" (pinned: true): no other PC is chosen for it (selfAssign) — the PC whose window started it.
@@ -508,6 +513,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
       workflow_id: workflowId,
       account_id: accountId || null,
       status: 'pending',
+      ...(pressedOn ? { pause_reason: `${PRESSED}${pressedOn}` } : {}),
       current_step: 0,
       context: seal(JSON.stringify(accountContext)),
       log: '[]',

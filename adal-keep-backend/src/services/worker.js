@@ -990,6 +990,26 @@ export async function workingLanes(db, mine = [], now = Date.now()) {
   return new Set(rows.map(laneOf).filter(Boolean))
 }
 
+// ── Pressed at another PC: that PC's own Adal Robots does it (the owner, 2026-12-01: "a run started on that PC works
+// there"). The run carries pause_reason "Pressed on <PC name>" (a run in line, not a wait). A PC's robots that are not
+// that PC leave it 90 s (it takes it there, the row comes back through the copying); then they take it as before. A
+// Companion's robots take those pressed on it even while the main PC is on. Off: ADAL_RUN_WHERE_PRESSED=0.
+export const PRESSED = 'Pressed on '
+export const runWherePressed = (env = process.env) => env.ADAL_RUN_WHERE_PRESSED !== '0'
+export const HAND_MS = 90000
+const myNames = () => [process.env.ADAL_PC_NAME, os.hostname()].filter(Boolean).map(s => String(s).toLowerCase())
+/** Pressed at another PC and still its turn there (a row of the queue). Pure but for the clock and the names. */
+export function pressedElsewhere(row, now = Date.now(), names = myNames()) {
+  const r = String(row?.pause_reason || '')
+  if (!runWherePressed() || !r.startsWith(PRESSED)) return false
+  if (names.includes(r.slice(PRESSED.length).trim().toLowerCase())) return false
+  return now - new Date(row.created_at || row.updated_at || 0).getTime() < HAND_MS
+}
+export const pressedHereTag = () => `${PRESSED}${process.env.ADAL_PC_NAME || os.hostname()}`
+let _pressedOnly = false
+/** A Companion while the main PC is on: only the runs pressed on it (adal-robots.mjs hereGate). */
+export function setPressedOnly(v) { _pressedOnly = !!v }
+
 // The columns of a run in line, its log cut to its start (where "Auto-discovered by scanner" stands): the polls look at
 // up to 50 runs every few seconds (lightLoops above). → [cols] for .select(), or null (off / not known: '*').
 // (The table's columns are read each time: a small PRAGMA, and a migration may add one.)
@@ -1011,13 +1031,19 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
     if (exclude.length) q.whereNotIn('id', exclude)
     // A Companion's robots (startWorker queueOnly): only the runs put in line on this PC — the last three digits of
     // a row's id are the slot of the PC that made it (sync/ids.js). Another PC's runs are never taken here.
-    if (_ownSlot !== null) q.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot])
+    if (_ownSlot !== null) {
+      // (Its own queue — or, the main PC on, only what was pressed on this PC: its own robots do that.)
+      const here = runWherePressed() ? pressedHereTag() : null
+      if (_pressedOnly && here) q.where('pause_reason', here)
+      else if (here) q.where(function () { this.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot]).orWhere('pause_reason', here) })
+      else q.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot])
+    }
     // The highest priority first (a person moved it up, Robot history → Waiting), then the oldest.
     if (await queueHasPriority(db)) q.orderBy('priority', 'desc')
     const light = await lightJobColumns(db)
     if (light) q.select(light)
-    const rows = await q.orderBy('id', 'asc').limit(lanes.size ? 50 : 1)
-    let row = rows.find(r => !lanes.has(laneOf(r)))
+    const rows = await q.orderBy('id', 'asc').limit(lanes.size || runWherePressed() ? 50 : 1)
+    let row = rows.find(r => !lanes.has(laneOf(r)) && !pressedElsewhere(r))
     if (!row) return null
     // A run only the scanner asked for, the robot browser closed: it waits in line, it is not started and put back
     // (2026-11-25, Main: two such runs "started — 1/1 working" in the same second, again and again).
@@ -1026,9 +1052,12 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
     const updated = await db('automation_queue')
       .where('id', row.id)
       .andWhere('status', 'pending')
-      .update({ status: 'running', started_at: now, updated_at: now })
+      .update({ status: 'running', started_at: now, updated_at: now, ...(String(row.pause_reason || '').startsWith(PRESSED) ? { pause_reason: null } : {}) })
     if (updated === 1) {
+      const pressedHere = _ownSlot !== null && String(row.pause_reason || '') === pressedHereTag()
       if (light) row = (await db('automation_queue').where('id', row.id).first()) || row   // the whole run, its log too
+      // Pressed on this PC, done by its own robots: in its own browser, here (never driven from afar, never moved).
+      if (pressedHere) { let c = {}; try { c = JSON.parse(row.context || '{}') } catch {} delete c.on_device; c.placed = 1; row = { ...row, context: JSON.stringify(c) }; console.log(`[worker] run #${row.id} was pressed on this PC: its own robots do it here`) }
       return { ...row, status: 'running' }
     }
   }

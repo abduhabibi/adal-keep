@@ -155,13 +155,17 @@ async function main() {
   const cpuGate = makeGate({ busy: async () => load.over(CPU_LIMIT), pressed, waiting, working: () => worker.queueSnapshot().running.filter(r => !isWaiting(r.runId)).length, say, limit: CPU_LIMIT })
   // A Companion: a run only while robotsEverywhere says so (said when it changes).
   let hereWas = null
-  const hereGate = () => {
+  // (The main PC on: still the runs a person pressed on this PC — worker.PRESSED; off: ADAL_RUN_WHERE_PRESSED=0.)
+  const hereGate = async () => {
     if (mainHere) return true
     const h = E.robotsMayRunHere()
-    if (h.may !== hereWas) { hereWas = h.may; say(h.may ? `this PC's robots take runs from its own queue — ${h.why}` : `no runs here now — ${h.why}`) }
-    return h.may
+    if (h.may !== hereWas) { hereWas = h.may; say(h.may ? `this PC's robots take runs from its own queue — ${h.why}` : `the queue is the main PC's now (${h.why}) — runs pressed on this PC are done here`) }
+    worker.setPressedOnly(!h.may)
+    if (h.may) return true
+    if (!worker.runWherePressed()) return false
+    return !!(await db('automation_queue').where({ status: 'pending', pause_reason: worker.pressedHereTag() }).first('id').catch(() => null))
   }
-  worker.setClaimGate(async () => hereGate() && await cpuGate())
+  worker.setClaimGate(async () => (await hereGate()) && await cpuGate())
   worker.startWorker(db, { queueOnly: !mainHere, slot: mainHere ? null : (await import('../src/services/sync/ids.js')).currentSlot() })
   // What Adal Keep no longer runs itself (main.js, ROBOTS_HERE): it runs here.
   // (ADAL_ROBOTS_EXTRAS=0: the queue only — a scratch copy's test.)

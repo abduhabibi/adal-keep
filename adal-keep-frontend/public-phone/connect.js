@@ -95,6 +95,14 @@ async function checkUpdate() {
   } catch {}
 }
 
+async function foundHint() {
+  const plugin = window.Capacitor?.Plugins?.AdalDiscovery
+  if (!plugin?.find) return ''
+  const r = await plugin.find({ timeoutMs: 2000 }).catch(() => null)
+  const list = (r?.servers || []).slice(0, 6).map(s => `${s.pc || s.name || 'Adal Keep'} (${String(s.url || '').replace(/^https?:\/\//, '').replace(/:\d+.*$/, '')})`)
+  return list.length ? `PCs found on this Wi-Fi: ${list.join(', ')}. The number is in Adal Keep → Settings on that PC.` : ''
+}
+
 function startPair(msg = '') {
   show('pair')
   $('pairMsg').textContent = msg
@@ -130,7 +138,10 @@ function startPair(msg = '') {
     }
     catch (e) {
       boxes.forEach(b => { b.value = '' })
-      startPair(/fetch|network/i.test(e.message) ? 'No internet — connect the phone to the internet and try again.' : e.message)
+      const why = /fetch|network/i.test(e.message) ? 'No internet — connect the phone to the internet and try again.' : e.message
+      startPair(why)
+      // The PCs this phone finds on the Wi-Fi, by name — never their numbers (2026-12-01: suggestions for a number none knows).
+      if (!/fetch|network/i.test(e.message)) foundHint().then(h => { if (h) $('pairMsg').textContent = `${why} ${h}` }).catch(() => {})
     }
   }
 }

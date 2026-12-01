@@ -226,7 +226,11 @@ func foundPCs(wait time.Duration) []map[string]string {
 		if len(parts) > 3 && strings.TrimSpace(parts[3]) != "" {
 			name = strings.TrimSpace(parts[3])
 		}
-		out = append(out, map[string]string{"url": u, "name": name})
+		pc := "" // the PC's own name (servers since 2026-12-01; never its number)
+		if len(parts) > 6 {
+			pc = strings.TrimSpace(parts[6])
+		}
+		out = append(out, map[string]string{"url": u, "name": name, "pc": pc})
 	}
 }
 

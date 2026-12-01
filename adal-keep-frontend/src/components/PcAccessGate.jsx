@@ -27,7 +27,8 @@ export default function PcAccessGate({ onIn, onOut }) {
   const [number, setNumber] = useState('')
   // Coming back by itself (a Companion that joined before): no form, just a moment.
   const [quiet, setQuiet] = useState(() => !!joinInfo().number)
-  const [away, setAway] = useState(false)   // came in before, the other PC does not let it in now
+  const [away, setAway] = useState(false)
+  const [found, setFound] = useState(null)   // { pcs: [{ pc, name, host }], here }   // came in before, the other PC does not let it in now
 
   const send = async (n, { auto = false } = {}) => {
     setBusy(true); setError('')
@@ -53,6 +54,8 @@ export default function PcAccessGate({ onIn, onOut }) {
       // A number that is not this main PC's any more: typed again.
       if (er.response?.status === 403) forgetJoin()
       setQuiet(false); setNumber(n); setError(er.response?.data?.error || er.message); setBusy(false)
+      // A number none here knows: the PCs found on this network, by name — never a number (2026-12-01).
+      if (er.response?.status === 403) api.get('/pc-access/nearby').then(r => setFound(r.data)).catch(() => {})
     }
   }
   useEffect(() => {
@@ -87,6 +90,12 @@ export default function PcAccessGate({ onIn, onOut }) {
             inputMode="numeric" placeholder="••••••"
             className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-3 text-center font-mono text-2xl tracking-[0.4em]" />
           {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && found && (
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              {found.pcs?.length ? <>PCs found on this network: {found.pcs.map(p => `${p.pc || p.name} (${p.host})`).join(', ')}. The number is in Adal Keep → Settings on that PC.</> : 'No other Adal Keep PC answers on this network.'}
+              {found.here ? <> This one is {found.here}.</> : null}
+            </p>
+          )}
           <button disabled={busy || number.length < 5} className="w-full rounded-xl bg-teal-600 hover:bg-teal-700 py-3 font-bold text-white disabled:opacity-50">
             {busy ? 'Opening…' : 'Open Adal Keep'}
           </button>

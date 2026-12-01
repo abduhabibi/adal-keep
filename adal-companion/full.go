@@ -264,6 +264,7 @@ func (s *standbyRunner) startFull() error {
 		return nil
 	}
 	fullStopping = false
+	stopOrphanCopies(s.root, 0) // an own copy an earlier start left running (orphans.go)
 	cmd := exec.Command(serverNode(s.root), "server.js")
 	hideWindow(cmd)
 	cmd.Dir = serverBackend(s.root)

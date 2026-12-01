@@ -200,6 +200,8 @@ const BROWSER_ARGS = [
   // Windows / Mac: drawing pages on the graphics chip leaves the processor
   // free (low-end PCs slowed down with everything drawn by the processor).
   ...(process.platform === 'linux' ? ['--disable-gpu'] : []),
+  // Linux with the robot window on the screen: Wayland when the desktop is Wayland (else X), a normal window.
+  ...(process.platform === 'linux' && !noWindows() ? ['--ozone-platform-hint=auto'] : []),
   '--disable-dev-shm-usage',
   '--disable-background-networking',
   // A run's window out of sight keeps its full speed. Tabs behind are slowed as in any browser (once a second,

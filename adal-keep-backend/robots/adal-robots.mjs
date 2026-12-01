@@ -107,6 +107,14 @@ async function main() {
   // The robot window on the screen, on the taskbar (Windows; the owner, 2026-12-01: "every running robot should be in
   // another available to see browser"). Linux stays headless (noWindows.js). Off: ADAL_ROBOT_WINDOW_VISIBLE=0.
   if (process.platform === 'win32' && process.env.ADAL_ROBOT_WINDOW_VISIBLE !== '0' && !process.env.ADAL_ROBOTS_WINDOW) process.env.ADAL_ROBOTS_WINDOW = '1'
+  // Linux too (2026-12-01, the owner on the MacBook Pro: "everything to work on this" — with no browser inside Adal Keep
+  // a Musaned run waited at the tick with nobody able to tick it): a normal window on the desktop's display (Wayland,
+  // else X), found even when started as a service; no display → headless as before. Off: ADAL_ROBOT_WINDOW_VISIBLE=0.
+  if (process.platform === 'linux' && process.env.ADAL_ROBOT_WINDOW_VISIBLE !== '0' && !process.env.ADAL_ROBOTS_WINDOW) {
+    const d = (await import('../src/services/noWindows.js')).findDisplay()
+    if (d) { Object.assign(process.env, d.env); process.env.ADAL_ROBOTS_WINDOW = '1'; say(`the robot window on this PC's screen (${d.what})`) }
+    else say('no screen found (no Wayland or X display): the robot browser stays headless')
+  }
   process.env.ADAL_ROBOTS_IN_APP = '1'            // the robot code runs here (Adal Keep itself runs none: services/robotsInApp.js)
   // The main PC's robots, and since 2026-11-27 a Companion's too (robotsEverywhere.js): a Companion takes runs from its
   // own queue only while the main PC is off (or it holds the main role); otherwise the main PC drives its browser.

@@ -1269,7 +1269,16 @@ cron.schedule('0 2 * * *', async () => {
 initSystem().then(() => {
   // A Companion standing in for the main PC listens on this PC only (127.0.0.1): the
   // office comes through adal-companion.exe (services/standby, ADAL_LISTEN_HOST).
-  app.listen(PORT, process.env.ADAL_LISTEN_HOST || undefined, () => {
+  // Another copy of this server holds its port (2026-12-01, DESKTOP-RPFQ8LN: an own copy an earlier start left running
+  // held 4140 and the database; the new one fought it — "SQLITE_BUSY" — and started no robots): said in one line, and
+  // this one stops at once — no robots, no database work beside it (its program starts it again; adal-companion stops
+  // an own copy whose program is gone first). Off: ADAL_STOP_ON_PORT_TAKEN=0.
+  const portTaken = (e) => {
+    if (e?.code !== 'EADDRINUSE' || process.env.ADAL_STOP_ON_PORT_TAKEN === '0') throw e
+    console.error(`[server] another Adal Keep already holds port ${PORT} on this PC — this one stops (no robots, no database work beside it)`)
+    process.exit(1)
+  }
+  const listening = app.listen(PORT, process.env.ADAL_LISTEN_HOST || undefined, () => {
     console.log(`🚀 Backend running on http://localhost:${PORT}`)
     // ADAL_ISOLATED=1: pages and data only — no robots, no scanner, no online copy, no
     // backups, no discovery, no updates (checking a copy of an agency on another PC).
@@ -1356,6 +1365,7 @@ initSystem().then(() => {
     if (notMainPC()) Promise.all([import('./src/services/robotsEverywhere.js'), import('./src/services/sync/index.js')]).then(([E, S]) => E.startRobotsHere({ main: () => !notMainPC(), full: () => S.companionFullOn(), node: () => S.syncNode() })).catch(e => console.warn('[robots-here]', e.message))
 
   })
+  listening.on('error', portTaken)
 })
 
 // The old Brave agent (its own Brave, its own profile, the same control port

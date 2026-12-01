@@ -36,7 +36,7 @@ const TasksPage = lazyPage(() => import('./pages/TasksPage'))
 const LockScreen = lazyPage(() => import('./components/LockScreen'))
 import PcAccessGate, { SuspendedScreen } from './components/PcAccessGate'
 import UserSignIn from './components/UserSignIn'
-import { userLoginOn, savedLogin } from './lib/userLogin'
+import { userLoginOn, savedLogin, signedOutBy } from './lib/userLogin'
 import api, { joinInfo } from './services/api'
 const IntroWizard = lazyPage(() => import('./pages/SignUpAgency'))   // first-run sign-up (flag), then the first-start wizard
 const SignupBanner = lazyPage(() => import('./pages/SignUpAgency'), m => m.SignupBanner)
@@ -92,8 +92,12 @@ function Shell() {
     Promise.all([api.get('/login/state'), api.get('/pc-access/status').catch(() => null)]).then(([r, st]) => {
       if (!r.data?.on || !r.data.accounts) return
       setAgencyLogin(true)
+      if (signedOutBy(r.data.epoch)) return setSignin(true)   // Admin's "Sign out every device"
       if (!savedLogin() && !r.data.here && st?.data?.state !== 'approved') setSignin(true)
     }).catch(() => {})
+    // A window that stays open sees Admin's "Sign out every device" within a minute (no answer: nothing happens).
+    const t = setInterval(() => api.get('/login/state').then(r => { if (r.data?.on && r.data.accounts && signedOutBy(r.data.epoch)) { setAgencyLogin(true); setSignin(true) } }).catch(() => {}), 60000)
+    return () => clearInterval(t)
   }, [])
   useEffect(() => {
     const on = () => { forgetOpen(); import('./lib/pics').then(p => p.clearPics()).catch(() => {}); setSuspended(true) }

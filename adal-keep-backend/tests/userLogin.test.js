@@ -78,7 +78,7 @@ async function adminSet(agency, { username, password, disabled }) {
   if (typeof disabled === 'boolean') r.disabled = disabled
 }
 const callAs = (agency) => async (method, p) => {
-  if (method === 'GET' && p.startsWith('/rest/v1/keep_agency_accounts?')) return accounts.filter(a => a.agency_id === agency).map(({ username, pass_hash, disabled }) => ({ username, pass_hash, disabled }))
+  if (method === 'GET' && p.startsWith('/rest/v1/keep_agency_accounts?')) return accounts.filter(a => a.agency_id === agency).map(({ username, pass_hash, disabled, signout_epoch = 0 }) => ({ username, pass_hash, disabled, signout_epoch }))
   if (method === 'GET' && p.startsWith('/rest/v1/keep_users?')) return []
   throw new Error('not here: ' + p)
 }
@@ -187,6 +187,48 @@ test('Admin resets the password: the new one signs in, the old one not, the kept
   await adminSet(NUZLA, { disabled: false })
   await takeAgencyAccount(db, callAs(NUZLA), NUZLA)
   assert.equal((await pc.call('POST', '/api/login/token', { token }, { ip: '192.168.1.53' })).status, 200)
+})
+
+// Admin's "Sign out every device", as keep-sign-out.sql does it: refused without an agency sign-in, else the epoch goes up.
+function adminSignOutAll(agency) {
+  const r = accounts.find(a => a.agency_id === agency && !a.disabled)
+  if (!r) throw new Error('Create the agency sign-in first')
+  r.signout_epoch = (r.signout_epoch || 0) + 1
+  return r.signout_epoch
+}
+
+test('Sign out every device: refused without an agency sign-in; then every window asks again, the right account signs back in, the employee sign-in still works, nothing is locked', async () => {
+  assert.throws(() => adminSignOutAll('33333333-3333-3333-3333-333333333333'), /Create the agency sign-in first/)
+  mem.clear()
+  const before = await win.signIn(postOf(pc, { ip: '192.168.1.60' }), { username: 'nuzla', password: 'nuzla-new-22', name: 'Desk 4' })
+  const oldToken = win.savedLogin().token
+  assert.equal((await pc.call('GET', '/api/profiles', null, { key: before.key, ip: '192.168.1.60' })).status, 200)
+  const girlsBefore = await db('users').count({ n: '*' }).first()
+
+  assert.equal(adminSignOutAll(NUZLA), 1)
+  await takeAgencyAccount(db, callAs(NUZLA), NUZLA)
+  assert.equal((await pc.call('GET', '/api/login/state')).data.epoch, 1)
+  // The window's door key is off the list (not suspended), and its kept sign-in is refused as signed out.
+  assert.equal((await pc.call('GET', '/api/profiles', null, { key: before.key, ip: '192.168.1.60' })).status, 401)
+  const tok = await pc.call('POST', '/api/login/token', { token: oldToken }, { ip: '192.168.1.60' })
+  assert.deepEqual([tok.status, tok.data.signed_out, tok.data.suspended], [401, true, undefined])
+  assert.deepEqual((await pc.call('POST', '/api/login/check', { token: oldToken }, { ip: '192.168.1.60' })).data, { ok: false, signed_out: true })
+  // The window forgets it (the one time besides Log out) and shows the sign-in page; one that never signed in too.
+  assert.deepEqual(await win.resume(postOf(pc, { ip: '192.168.1.60' })), { signedOut: true })
+  assert.equal(win.savedLogin(), null)
+  assert.equal(win.signedOutBy(1), true)
+
+  // The right account signs back in; the kept sign-in works again; another window's check stays quiet.
+  const again = await win.signIn(postOf(pc, { ip: '192.168.1.60' }), { username: 'nuzla', password: 'nuzla-new-22', name: 'Desk 4' })
+  assert.equal(win.savedLogin().epoch, 1)
+  assert.equal(win.signedOutBy(1), false)
+  assert.equal((await pc.call('POST', '/api/login/token', { token: win.savedLogin().token }, { ip: '192.168.1.60' })).status, 200)
+  // Inside, the employee sign-in still works.
+  const emp = await pc.call('POST', '/api/employees/device-login', { employeeId: 7, deviceSerial: 'desk-4', password: 'hana-pass-1' }, { key: again.key, ip: '192.168.1.60' })
+  assert.equal(emp.status, 200, JSON.stringify(emp.data))
+  // Nothing was locked or deleted on the PC.
+  assert.deepEqual(await db('users').count({ n: '*' }).first(), girlsBefore)
+  assert.equal((await pc.call('GET', '/api/login/state')).data.accounts, true)
 })
 
 test('off: ADAL_USER_LOGIN=0 — the old 5-digit page', async () => {

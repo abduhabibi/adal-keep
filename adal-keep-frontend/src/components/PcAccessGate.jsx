@@ -67,6 +67,7 @@ export default function PcAccessGate({ onIn, onOut, onAsk }) {
     const r = await resume(api.post, name || 'Office PC')
     if (r.key || r.user) { if (r.key) rememberJoin(joinInfo(), r.key); return inNow() }
     if (r.suspended) return window.dispatchEvent(new Event('adal-suspended'))
+    if (r.signedOut) return onAsk?.()   // Admin signed every device out: the agency's sign-in page
     setAway(true)
     if (r.status === 403 || r.status === 409 || r.status === 401) ownCopy()
     setTimeout(again, 20000)

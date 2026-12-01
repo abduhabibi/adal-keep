@@ -20,8 +20,8 @@ export function userLoginOn() {
 export function savedLogin() {
   try { const s = JSON.parse(store()?.getItem(KEY) || 'null'); return s?.username ? s : null } catch { return null }
 }
-export function saveLogin(user, token) {
-  const s = { username: user.username, name: user.name || user.username, ...(token ? { token } : {}), at: Date.now() }
+export function saveLogin(user, token, epoch = 0) {
+  const s = { username: user.username, name: user.name || user.username, ...(token ? { token } : {}), epoch: Number(epoch) || 0, at: Date.now() }
   try { store()?.setItem(KEY, JSON.stringify(s)) } catch {}
   return s
 }
@@ -32,7 +32,7 @@ export function saveLogin(user, token) {
  */
 export async function signIn(post, { username, password, name }) {
   const { data } = await post('/login', { username, password, name })
-  saveLogin(data.user, data.token)
+  saveLogin(data.user, data.token, data.epoch)
   return { user: data.user, key: data.key || null }
 }
 
@@ -47,8 +47,23 @@ export async function resume(post, name) {
     const { data } = await post('/login/token', { token: s.token, name })
     return { key: data.key || null, user: data.user }
   } catch (e) {
+    // Adal Keep Admin's "Sign out every device" (the PC says so itself): the one time the window forgets it.
+    if (e?.response?.status === 401 && e.response.data?.signed_out) { forget(); return { signedOut: true } }
     return { away: true, status: e?.response?.status || 0, suspended: !!e?.response?.data?.suspended }
   }
+}
+
+const forget = () => { try { store()?.removeItem(KEY) } catch {} }
+/**
+ * Signed out by Adal Keep Admin ("Sign out every device"): the agency's epoch (GET /login/state) is newer than the one
+ * this window signed in under — or it never signed in and a sign-out was pressed. Then the sign-in is forgotten.
+ */
+export function signedOutBy(epoch) {
+  if (!(Number(epoch) > 0)) return false
+  const s = savedLogin()
+  if (s && (Number(s.epoch) || 0) >= Number(epoch)) return false
+  forget()
+  return true
 }
 
 /** Log out — the one thing that signs a person out. */

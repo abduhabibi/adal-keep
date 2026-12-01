@@ -977,6 +977,8 @@ async function adalCommand(db, method, p, body) {
     if (p === '/_adal/agents/limit') return { agents: await W.agentList(db), limit: await W.setAgentLimit(db, body.limit) }
     if (p === '/_adal/agents/template') return { id: await W.giveTemplate(db, body.template) }
   }
+  // Admin changed the agency's sign-in (set, reset, "Sign out every device"): taken in now, not in 5 minutes.
+  if (p === '/_adal/login/round' && method === 'POST') { await (await import('./userLogin.js')).loginRound(db); return { ok: true } }
   const B = await import('./telegramBackup.js')
   if (p === '/_adal/backup' && method === 'GET') return { ...B.getConfig(), progress: B.progress, job: adalJob }
   if (adalJob.running || B.progress.running) {

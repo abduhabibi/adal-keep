@@ -862,7 +862,20 @@ const api = {
     if (username && !/^[^\s]{2,60}$/.test(username)) throw new Error('Type a username (no spaces)')
     await rest('POST', 'rpc/keep_admin_set_agency_account', { p_agency: agency, p_username: username || null,
       p_password: b.password ? String(b.password) : null, p_disabled: typeof b.disabled === 'boolean' ? b.disabled : null })
+    agencyCall(agency, 'POST', '/_adal/login/round', {}).catch(() => {})   // its PC takes it in now when it is on
     return { ok: true }
+  },
+  // "Sign out every device" (supabase/keep-sign-out.sql): every window and phone of the agency asks for its agency
+  // sign-in again — not a lock, not a suspend; its PCs go on. Only once the agency has a sign-in (nobody locked out).
+  'POST /api/agency-login/sign-out-all': async (q, b) => {
+    const agency = String(b.agency || '')
+    if (!isAgency(agency)) throw new Error('bad agency')
+    const [acc] = await rest('GET', `keep_agency_accounts?agency_id=eq.${agency}&select=username,disabled`).catch(() => [])
+    if (!acc || acc.disabled) throw new Error('Create the agency sign-in first')
+    const epoch = await rest('POST', 'rpc/keep_admin_sign_out_all', { p_agency: agency })
+    // Its PC takes it in now when it is on (else within 5 minutes of being on).
+    const now = await agencyCall(agency, 'POST', '/_adal/login/round', {}).then(() => true).catch(() => false)
+    return { ok: true, epoch, pc_now: now }
   },
   // Sign-ins (supabase/keep-users.sql): an agency's usernames; make one, a new password, off / on.
   'GET /api/logins': async (q) => {

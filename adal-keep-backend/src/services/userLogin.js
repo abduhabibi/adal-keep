@@ -27,10 +27,11 @@ export async function agencyAccount(db) {
   try { const a = JSON.parse(row?.value || 'null'); return a?.username && a?.pass_hash ? a : null } catch { return null }
 }
 /** Admin's account in (username, hash, on/off): the signing key stays (a new password never signs anyone out). */
-export async function saveAgencyAccount(db, { username, pass_hash, disabled = false }) {
+export async function saveAgencyAccount(db, { username, pass_hash, disabled = false, signout_epoch = 0 }) {
   const old = await agencyAccount(db)
-  const a = { username: norm(username), pass_hash, disabled: !!disabled, secret: old?.secret || crypto.randomBytes(32).toString('base64url'), updated_at: new Date().toISOString() }
-  if (old && old.username === a.username && old.pass_hash === a.pass_hash && !!old.disabled === a.disabled) return old
+  const epoch = Math.max(Number(signout_epoch) || 0, Number(old?.epoch) || 0)
+  const a = { username: norm(username), pass_hash, disabled: !!disabled, epoch, secret: old?.secret || crypto.randomBytes(32).toString('base64url'), updated_at: new Date().toISOString() }
+  if (old && old.username === a.username && old.pass_hash === a.pass_hash && !!old.disabled === a.disabled && (Number(old.epoch) || 0) === epoch) return old
   const now = new Date().toISOString()
   if (await db('settings').where({ key: ACCOUNT_KEY }).first()) await db('settings').where({ key: ACCOUNT_KEY }).update({ value: JSON.stringify(a), updated_at: now })
   else await db('settings').insert({ key: ACCOUNT_KEY, value: JSON.stringify(a), created_at: now, updated_at: now })
@@ -55,28 +56,55 @@ export async function findUser(db, username) {
 const sign = (secret, body) => crypto.createHmac('sha256', secret).update(body).digest('base64url')
 /** The long-lived sign-in (kept on the device until Log out). */
 export function issueToken(a) {
-  const body = Buffer.from(JSON.stringify({ a: a.username, i: Date.now() })).toString('base64url')
+  const body = Buffer.from(JSON.stringify({ a: a.username, e: Number(a.epoch) || 0, i: Date.now() })).toString('base64url')
   return `${body}.${sign(a.secret, body)}`
 }
 /** A sign-in made by any PC of this agency, the account still on: the account; else null. */
-export async function checkToken(db, token) {
+export async function checkToken(db, token) { return (await readToken(db, token)).account }
+/**
+ * { account } for a good sign-in; { signedOut: true } for one of this agency made before Adal Keep Admin's "Sign out
+ * every device" (the window then asks for the agency's sign-in again — the only time it is forgotten besides Log out).
+ */
+export async function readToken(db, token) {
   const [body, mac] = String(token || '').split('.')
-  if (!body || !mac) return null
-  let u = ''
-  try { u = JSON.parse(Buffer.from(body, 'base64url').toString()).a } catch { return null }
+  if (!body || !mac) return {}
+  let t = {}
+  try { t = JSON.parse(Buffer.from(body, 'base64url').toString()) } catch { return {} }
   const a = await agencyAccount(db)
-  if (!a?.secret || a.disabled || u !== a.username) return null
+  if (!a?.secret || a.disabled || t.a !== a.username) return {}
   const want = Buffer.from(sign(a.secret, body)), got = Buffer.from(mac)
-  return want.length === got.length && crypto.timingSafeEqual(want, got) ? a : null
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return {}
+  if ((Number(t.e) || 0) < (Number(a.epoch) || 0)) return { signedOut: true }
+  return { account: a }
 }
 
 // --------------------------------------------------------------- online
 /** The agency's account as Adal Keep Admin set it (keep_agency_accounts) into this PC. True when there is one. */
 export async function takeAgencyAccount(db, call, agency) {
-  const [r] = await call('GET', `/rest/v1/keep_agency_accounts?agency_id=eq.${agency}&select=username,pass_hash,disabled`) || []
+  let rows
+  try { rows = await call('GET', `/rest/v1/keep_agency_accounts?agency_id=eq.${agency}&select=username,pass_hash,disabled,signout_epoch`) }
+  catch (e) { if (!/signout_epoch/.test(e.message)) throw e; rows = await call('GET', `/rest/v1/keep_agency_accounts?agency_id=eq.${agency}&select=username,pass_hash,disabled`) }   // (keep-sign-out.sql not run yet)
+  const [r] = rows || []
   if (!r?.username || !r?.pass_hash) return false
-  await saveAgencyAccount(db, r)
+  const before = Number((await agencyAccount(db))?.epoch) || 0
+  const a = await saveAgencyAccount(db, r)
+  if ((Number(a.epoch) || 0) > before) await signOutWindows()
   return true
+}
+
+/**
+ * Admin's "Sign out every device": the windows' door keys that came with the agency sign-in off this PC's list (not
+ * suspended: they come back with the sign-in). Every window, these and the ones from before, sees the newer epoch
+ * (GET /login/state) and asks for the agency's sign-in. The Companion programs' own keys stay (their sync, own copy and
+ * robots go on), and so do this PC's data, robots, sync and backups. Off: ADAL_SIGN_OUT_ALL=0.
+ */
+export async function signOutWindows() {
+  if (process.env.ADAL_SIGN_OUT_ALL === '0') return 0
+  const G = await import('./networkGate.js')
+  let n = 0
+  for (const p of G.list()) if (!p.suspended && p.by_account === 'agency sign-in') { G.remove(p.id); n++ }
+  console.log(`[login] Adal Keep Admin signed every device of the agency out: ${n} computer(s) off this PC's list; windows and phones ask for the agency sign-in`)
+  return n
 }
 
 /** Adal Keep Admin's changes to employees (a new password, off/on) into this PC's users. */

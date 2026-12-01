@@ -9,7 +9,7 @@
  */
 import express from 'express'
 import { isLocal, admitSignedIn, setKeyCookie, keyOf, remove } from '../services/networkGate.js'
-import { userLoginOn, checkAgency, checkToken, issueToken, hasAgencyAccount, loginRound } from '../services/userLogin.js'
+import { userLoginOn, checkAgency, readToken, issueToken, hasAgencyAccount, agencyAccount, loginRound } from '../services/userLogin.js'
 
 const router = express.Router()
 const off = (req, res, next) => userLoginOn() ? next() : res.status(404).json({ error: 'Signing in with a username is off on this PC' })
@@ -37,7 +37,7 @@ function door(req, res, user) {
 
 router.get('/login/state', async (req, res) => {
   if (!userLoginOn()) return res.json({ on: false })
-  res.json({ on: true, accounts: await hasAgencyAccount(req.app.locals.db), here: isLocal(req) })
+  res.json({ on: true, accounts: await hasAgencyAccount(req.app.locals.db), epoch: Number((await agencyAccount(req.app.locals.db))?.epoch) || 0, here: isLocal(req) })
 })
 
 router.post('/login', off, async (req, res) => {
@@ -51,14 +51,15 @@ router.post('/login', off, async (req, res) => {
     const key = door(req, res, a)
     if (key === false) return
     console.log(`[login] the agency signed in${key ? ` on ${String(req.body?.name || 'another computer').slice(0, 60)}` : ''}`)
-    res.json({ ok: true, user: await who(db, a), token: issueToken(a), ...(key ? { key } : {}) })
+    res.json({ ok: true, user: await who(db, a), token: issueToken(a), epoch: Number(a.epoch) || 0, ...(key ? { key } : {}) })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
 router.post('/login/token', off, async (req, res) => {
   if (tooMany(req)) return res.status(429).json({ error: 'Too many tries — wait 10 minutes' })
   try {
-    const a = await checkToken(req.app.locals.db, req.body?.token)
+    const { account: a, signedOut } = await readToken(req.app.locals.db, req.body?.token)
+    if (signedOut) return res.status(401).json({ error: 'Adal signed every device of the agency out: sign in again with the agency account', again: true, signed_out: true })
     if (!a) { missed(req); return res.status(401).json({ error: "Sign in again with the agency's username and password", again: true }) }
     const key = door(req, res, a)
     if (key === false) return
@@ -71,9 +72,9 @@ router.post('/login/token', off, async (req, res) => {
 router.post('/login/check', off, async (req, res) => {
   if (tooMany(req)) return res.status(429).json({ ok: false })
   try {
-    const ok = !!(await checkToken(req.app.locals.db, req.body?.token))
-    if (!ok) missed(req)
-    res.json({ ok })
+    const { account, signedOut } = await readToken(req.app.locals.db, req.body?.token)
+    if (!account && !signedOut) missed(req)
+    res.json({ ok: !!account, ...(signedOut ? { signed_out: true } : {}) })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 

@@ -77,8 +77,21 @@ export async function deviceSuspended() {
     return r.ok && (await r.json().catch(() => []))?.[0]?.revoked === true
   } catch { return false }
 }
+/** Adal Keep Admin's "Sign out every device": this phone's own row says signed_out — not a suspend. */
+export async function deviceSignedOut() {
+  const c = cloudCreds()
+  if (!c?.device || window.__ADAL_CREDS) return false
+  try {
+    const r = await fetch(`${c.url}/rest/v1/keep_devices?user_id=eq.${c.device}&select=signed_out`, { headers: { apikey: c.anon, Authorization: `Bearer ${await token()}` } })
+    return r.ok && (await r.json().catch(() => []))?.[0]?.signed_out === true
+  } catch { return false }
+}
 export function watchSuspended() {
-  const look = async () => { if (await deviceSuspended()) window.dispatchEvent(new Event('adal-suspended')) }
+  const look = async () => {
+    // Signed out by Adal: the agency's sign-in page again (connect.html), its data untouched on the PCs.
+    if (await deviceSignedOut()) { try { localStorage.removeItem(SAVED) } catch {} location.replace('/connect.html'); return }
+    if (await deviceSuspended()) window.dispatchEvent(new Event('adal-suspended'))
+  }
   look.__always = true
   setTimeout(look, 1500)
   setInterval(look, 20000)

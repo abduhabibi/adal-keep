@@ -637,6 +637,7 @@ async function agencySignIn(A, el) {
       : '<span class="num warn">Not set yet</span> — its PCs and windows that are in stay in; new devices cannot sign in until it is set.'}</p>
     <form class="addform" id="agLogin"><input id="agUser" placeholder="Username" value="${has ? esc(r.username) : ''}" autocomplete="off"><input id="agPass" type="password" placeholder="${has ? 'New password' : 'Password'}" autocomplete="new-password"><button class="go">${has ? 'Save' : 'Set the sign-in'}</button>
     ${has ? `<button type="button" class="${r.disabled ? 'go' : 'danger'}" id="agOff">${r.disabled ? 'Turn on' : 'Turn off'}</button>` : ''}</form>
+    <div style="margin-top:8px"><button type="button" class="ghost" id="agSignOut" ${has && !r.disabled ? '' : 'disabled title="Create the agency sign-in first"'}>Sign out every device</button></div>
     <p class="muted" style="font-size:12px">Every PC and phone of the agency signs in with it once and stays signed in. Tell the password to the agency yourself: it is not shown again.</p>`
   const set = async (b) => { try { await api('/api/agency-login/set', { agency: A.id, ...b }); toast('Saved — its PCs take it within 5 minutes'); agencySignIn(A, el) } catch (e) { tell('Not saved', e.message) } }
   $('#agLogin').onsubmit = (e) => {
@@ -644,6 +645,14 @@ async function agencySignIn(A, el) {
     const u = $('#agUser').value.trim(), p = $('#agPass').value
     if (!has && !p) return tell('A password is needed', 'Type the password the agency will use.')
     set({ username: u, ...(p ? { password: p } : {}) })
+  }
+  $('#agSignOut').onclick = async () => {
+    if (!has || r.disabled) return tell('Not now', 'Create the agency sign-in first')
+    if (!(await ask({ title: `Sign out every device of ${A.name}?`, text: `Every PC window and phone of ${A.name} shows the sign-in page and needs "${r.username}" and its password again. Nothing is locked: its PCs keep their data, robots, sync and backups.`, ok: 'Sign out every device', danger: true }))) return
+    try {
+      const out = await api('/api/agency-login/sign-out-all', { agency: A.id })
+      toast(out.pc_now ? 'Signed out — the windows ask for the sign-in within a minute' : 'Signed out — its PC takes it in as soon as it is on')
+    } catch (e) { tell('Not signed out', e.message) }
   }
   if ($('#agOff')) $('#agOff').onclick = async () => {
     if (!r.disabled && !(await ask({ title: `Turn ${A.name}'s sign-in off?`, text: 'New devices cannot sign in, and the devices that signed in with it are suspended.', ok: 'Turn off', danger: true }))) return

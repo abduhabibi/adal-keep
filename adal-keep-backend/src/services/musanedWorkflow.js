@@ -2999,6 +2999,10 @@ async function passOtp(page, ctx) {
   await ctx.notify(`🖐 ${ctx.profileName}: type the Musaned code`,
     'Type the code from the authenticator app here. Adal Keep puts it in, signs in and continues by itself.', 'info', { login: page })
   log(ctx, '🖐 waiting for the Musaned authenticator code (up to 10 min)')
+  // Musaned sent its code by SMS instead (its page says so): that text shows on this agency's PCs and phones (codeRouter.js).
+  if (await page.evaluate(() => /sms|text message|sent to|رسالة نصية|الجوال/i.test(document.body?.innerText || '')).catch(() => false)) {
+    if (await (await import('./codeRouter.js')).noteCodeWait(page, ctx, 'musaned', ctx.musaned_username || ctx.account_name || '')) log(ctx, '📱 Musaned sent the code by SMS — it shows on this agency\'s PCs and phones when it comes to the codes phone')
+  }
   // The code goes in from the notification; the tab is never needed.
   let sentAt = 0
   const ask = (title) => ctx.askCaptcha?.(null, async (text) => {

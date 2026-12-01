@@ -122,11 +122,11 @@ begin
     insert into adal_code_loose (code, site, sender, sim, why) values (v_code, '', left(coalesce(p_sender, ''), 40), coalesce(p_sim, 0), 'the site is not known');
     return 'loose: the site is not known';
   end if;
-  -- The waiting sign-ins of that site (all agencies), from before the text (30 s of slack), within 5 minutes.
+  -- The waiting sign-ins of that site (all agencies), from before the text (30 s of slack), within 10 minutes.
   create temporary table if not exists adal_cand on commit drop as select * from adal_code_waits limit 0;
   delete from adal_cand;
   insert into adal_cand select * from adal_code_waits
-    where site = v_site and since <= greatest(coalesce(p_received, now()), now()) + interval '30 seconds' and since >= now() - interval '5 minutes';
+    where site = v_site and since <= greatest(coalesce(p_received, now()), now()) + interval '30 seconds' and since >= now() - interval '10 minutes';
   -- The SIM's number against the number the site showed (its last 3 digits), when it tells them apart.
   if v_tail <> '' and exists (select 1 from adal_cand where right(regexp_replace(masked, '\D', '', 'g'), 3) = v_tail) then
     delete from adal_cand where right(regexp_replace(masked, '\D', '', 'g'), 3) is distinct from v_tail;

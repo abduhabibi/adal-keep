@@ -68,7 +68,7 @@ test('two of the same site waiting: never guessed; the next sign-in is held whil
 test('a late text (no sign-in waits any more) is kept 10 minutes as "code with no waiting sign-in", sent to nobody', async () => {
   R._reset()
   const now = Date.now()
-  await R.requestCode(null, { account: 'nuzla', site: 'lmis', now: now - 6 * 60e3 })   // past the 5-minute window
+  await R.requestCode(null, { account: 'nuzla', site: 'lmis', now: now - 11 * 60e3 })   // past the 10-minute window
   const r = await R.routeText(null, { from: 'LMIS', text: 'code 777777' }, { now })
   assert.equal(r.to, 'loose')
   const l = R.looseCodes(now)
@@ -89,6 +89,7 @@ test('through the PC: the request is a settings row the robots\' program writes;
   await S.settled()
   const task = await db('tasks').first()
   assert.equal(task.title, '🔑 LMIS · nuzla · code 482913')
+  assert.match(task.description, /^chosen\|0\|CODE lmis /, 'in the notice feed every PC\'s window and phone reads')
   assert.equal(typed, 0, 'no robot typed the code')
   assert.equal(await db('settings').where('key', key).first(), undefined, 'the request is given back')
   assert.deepEqual(S.listSmsCodes(), [])

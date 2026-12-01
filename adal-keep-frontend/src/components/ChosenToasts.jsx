@@ -26,8 +26,9 @@ export default function ChosenToasts() {
           else if (data.items?.length) {
             for (const n of data.items) {
               toast((t) => (
-                <button type="button" className="text-left text-sm font-semibold" onClick={() => { toast.dismiss(t.id); navigate(`/profiles/${n.profile_id}`) }}>{n.title}</button>
-              ), { id: `chosen-${n.id}`, duration: 3000 })
+                <button type="button" className="text-left text-sm font-semibold" onClick={() => { toast.dismiss(t.id); if (n.profile_id) navigate(`/profiles/${n.profile_id}`) }}>{n.title}</button>
+              // (A sign-in code from the codes phone — no girl: a minute on the screen, to read and type it.)
+              ), { id: `chosen-${n.id}`, duration: n.profile_id ? 3000 : 60000 })
             }
             beep()
             write(Math.max(...data.items.map(n => n.id)))

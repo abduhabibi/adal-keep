@@ -257,6 +257,8 @@ async function runWafidBooking$raw(page, ctx) {
     problems.length ? 'warn' : 'info'
   )
   log(ctx, '🔔 Filled. Waiting for a person to press "Save And Continue" (never pressed by Adal Keep)')
+  // Wafid's SMS code (after "Save And Continue") shows on this agency's PCs and phones (codeRouter.js); a person types it.
+  if (await (await import('./codeRouter.js')).noteCodeWait(page, ctx, 'wafid', ctx.profileName)) log(ctx, '📱 Wafid\'s SMS code, when it comes to the codes phone, shows on this agency\'s PCs and phones')
   return { ok: true, pauseReason: 'awaiting-human-save', seconds: secs() }
 }
 

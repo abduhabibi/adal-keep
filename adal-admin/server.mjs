@@ -1241,6 +1241,8 @@ async function sbProxy(req, res, u) {
 Object.assign(api, (await import('./tower.mjs')).towerApi({ rest, sb }))
 // Problems: every PC's own report (problems.mjs); when it fails, Admin opens without it.
 await import('./problems.mjs').then(m => Object.assign(api, m.problemsApi({ rest }))).catch(e => console.error('[problems] not working:', e.message))
+// Sign-in codes: the one Adal number's waiting sign-ins and loose codes (codes.mjs); when it fails, Admin opens without it.
+await import('./codes.mjs').then(m => Object.assign(api, m.codesApi({ rest }))).catch(e => console.error('[codes] not working:', e.message))
 // Overview, search, one agency's page, Releases, the live stream (home.mjs: read-only).
 const HOME = (await import('./home.mjs')).homeApi({ api, rest, sb, url: URL_, key: KEY })
 Object.assign(api, HOME.routes)

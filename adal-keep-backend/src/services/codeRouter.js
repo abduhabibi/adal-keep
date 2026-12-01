@@ -16,7 +16,8 @@
  */
 export const routerOn = (env = process.env) => env.ADAL_CODE_ROUTER !== '0'
 export const TTL = 10 * 60e3
-export const WINDOW_MS = () => (Number(process.env.ADAL_CODE_WINDOW_MIN) || 5) * 60e3
+// (10 minutes: Wafid's code comes after a person pressed "Save And Continue", minutes after the robot handed over.)
+export const WINDOW_MS = () => (Number(process.env.ADAL_CODE_WINDOW_MIN) || 10) * 60e3
 
 export const SITE_NAME = { lmis: 'LMIS', musaned: 'Musaned', tasheer: 'Tasheer', mofa: 'Enjaz', wafid: 'Wafid' }
 const SITE_RX = [
@@ -65,6 +66,18 @@ export async function requestCode(db, { agency = '', account = '', site = 'lmis'
   return key
 }
 export const codeDone = (db, key) => dropRequest(db, key)
+/**
+ * A run at a page that sends a code by SMS (a person types it): its wait, the masked number read from the page.
+ * → the key, or null (router off, any trouble). The wait ends by itself after 10 minutes.
+ */
+export async function noteCodeWait(page, ctx, site, account = '') {
+  if (!routerOn()) return null
+  try {
+    const masked = await page.evaluate(() => (/\+?[0-9][0-9*•xX ]{5,}[0-9]/.exec(document.body?.innerText || '') || [''])[0]).catch(() => '')
+    return await requestCode(ctx.db || null, { site, account: account || ctx.account_name || ctx.profileName || '', masked, run: ctx.runId || null })
+  } catch { return null }
+}
+
 /** Another request of this site waits (the next sign-in waits for it). */
 export const siteBusy = async (db, site, except = '', now = Date.now()) => (await allRequests(db)).some(r => r.site === site && r.key !== except && now - r.since <= TTL) || await centralBusy(db, site, except)
 export const waiting = (db) => allRequests(db)
@@ -110,10 +123,16 @@ export async function sendToAgency(db, r, code, { deliver = null, ownAgency = nu
   if (deliver) return deliver(r.agency, line, r)
   const mine = ownAgency ?? r.agency
   if (String(r.agency) !== String(mine)) { console.warn(`[codes] a code for another agency (${r.agency}) is not shown here`); return false }
+  // The notice feed every PC's window and phone reads (chosenNotify.js 'chosen|…' rows: the toast on every PC's window,
+  // the 🔔 list, a phone push) — the tasks row is copied to this agency's PCs only (sync), never another agency's.
+  const title = `🔑 ${line}`
+  let id = 0
   try {
-    await db('tasks').insert({ type: 'automation', title: `🔑 ${line}`, description: 'Type it into the page yourself — the robot waits and carries on.', status: 'pending', assigned_to: 1, is_ai_created: true, created_at: new Date().toISOString(), payload: JSON.stringify({ run: r.run, code: true }) })
+    const [t] = await db('tasks').insert({ type: 'automation', title, description: `chosen|0|CODE ${r.site} ${Date.now()}`, status: 'pending', assigned_to: 1, is_ai_created: true, created_at: new Date().toISOString(), payload: JSON.stringify({ run: r.run, code: true }) })
+    id = Number(t?.id ?? t) || 0
   } catch (e) { console.warn('[codes] notice:', e.message) }
-  import('./liveChannel.js').then(L => L.broadcast({ t: 'ring', id: Date.now(), title: `🔑 ${line}`, description: 'Type it into the page.', run: r.run, at: Date.now() })).catch(() => {})
+  import('./liveChannel.js').then(L => L.broadcast({ t: 'chosen', id, profile_id: 0, name: r.account || '', stage: 'code', title })).catch(() => {})
+  import('./fcmPush.js').then(F => F.pushToPhones(db, { type: 'chosen', profile_id: 0, name: r.account || '', stage: 'code', title })).catch(() => {})
   console.log(`[codes] ${SITE_NAME[r.site] || r.site} code → ${r.account || 'its account'} (agency ${r.agency}), every PC and phone of it`)
   return true
 }

@@ -92,3 +92,29 @@ test('off: ADAL_CODE_CENTRAL=0 — nothing goes to Adal', async () => {
   assert.equal(called, 0)
   delete process.env.ADAL_CODE_CENTRAL
 })
+
+test('a text for agency A: shown on A\'s two PCs and its phone, never on B', { skip: !PG && 'no Postgres (ADAL_TEST_PG)' }, async (t) => {
+  psql('drop database if exists tc', 'postgres'); psql('create database tc', 'postgres')
+  execFileSync('psql', [...PG.split(' '), '-d', 'tc', '-q', '-v', 'ON_ERROR_STOP=1', '-f', path.join(SQL_DIR, 'code-router.setup.sql')], { encoding: 'utf8' })
+  R._reset(); R._resetCentral(); R._setCloudForTest(cloud)
+  const { LOCAL } = await import('../src/services/sync/tables.js')
+  // A has two PCs (A1, A2: one agency copy each, the same agency) and a phone; B one PC.
+  const a1 = await pcDb(A), a2 = await pcDb(A), b1 = await pcDb(B)
+  t.after(() => Promise.all([a1.destroy(), a2.destroy(), b1.destroy()]))
+  await R.requestCode(a1, { account: 'nuzla', site: 'lmis', masked: '+2519****0111', run: 7, pc: 'A1' })
+  await R.centralRound(a1, { pc: 'A1' })
+  assert.equal(phone({ code: '424242', site: 'lmis', sender: 'LMIS' }), 'delivered')
+  // A's phone (keep_agency → A) reads it while it waits; B's PC and B reads nothing.
+  assert.equal(as('a0a0a0a0-0000-0000-0000-000000000000', 'select count(*) from adal_code_deliveries'), '1', 'A\'s phone sees A\'s code')
+  assert.equal(as(B, 'select count(*) from adal_code_deliveries'), '0', 'B never')
+  assert.equal((await R.centralRound(b1, { pc: 'PC-B' })).shown, 0)
+  // A1 shows it (the notice feed: the toast on every PC's window of A, the 🔔 list, the phone push) …
+  assert.equal((await R.centralRound(a1, { pc: 'A1' })).shown, 1)
+  const notice = await a1('tasks').first()
+  assert.equal(notice.title, '🔑 LMIS · nuzla · code 424242'); assert.match(notice.description, /^chosen\|0\|CODE lmis /)
+  // … and A2 gets the same row by the agency's copying (tasks is copied between an agency's PCs, never across agencies).
+  assert.equal(LOCAL.has('tasks'), false, 'the notice row is copied to the agency\'s PCs')
+  await a2('tasks').insert(notice)   // (what the sync engine does with A1's new row)
+  assert.equal((await a2('tasks').where('description', 'like', 'chosen|%').first()).title, '🔑 LMIS · nuzla · code 424242')
+  assert.equal(await b1('tasks').count({ c: '*' }).first().then(r => Number(r.c)), 0, 'B\'s PC: nothing')
+})

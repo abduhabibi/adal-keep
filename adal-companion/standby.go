@@ -207,33 +207,85 @@ func (s *standbyRunner) bundleLoop() {
 	}
 }
 
-// swapServer: the new server in place; this PC's own data folder kept.
+// swapServer: a server.new left by an older program (before 2026-11-25 Main's whole server came
+// unsigned into server.new; now every server comes file by file from Main's signed release,
+// lanupdate.go) is set aside, never put in place and never deleted: DESKTOP-10RD4GN, 2026-12-01 —
+// its 23 Nov server.new could not go in for a week ("Access is denied" on backend\data) and the
+// old swap deleted server.new\backend\data before moving, which could be this PC's only copy of
+// what was done there. Set aside as server.new-aside-<time> (what is in it stays, data too).
+// The old swap again: ADAL_LEGACY_SWAP=1.
 func (s *standbyRunner) swapServer() error {
-	cur, nw, old := serverDir(s.root), serverDir(s.root)+".new", serverDir(s.root)+".old"
-	if _, err := os.Stat(nw); err != nil {
+	nw := serverDir(s.root) + ".new"
+	if !dirExists(nw) {
 		return nil
 	}
-	// (uploads: what people uploaded on this PC's own copy, full.go — kept like the data)
+	if os.Getenv("ADAL_LEGACY_SWAP") == "1" {
+		return legacySwap(serverDir(s.root), nw, serverDir(s.root)+".old")
+	}
+	return setAsideNew(nw)
+}
+
+func setAsideNew(nw string) error {
+	to := nw + "-aside-" + time.Now().Format("20060102-150405")
+	if err := renameRetry(nw, to); err != nil {
+		return fmt.Errorf("an older unsigned server.new could not be set aside: %v", err)
+	}
+	held := ""
+	for _, keep := range []string{"data", "uploads"} {
+		if dirExists(filepath.Join(to, "backend", keep)) {
+			held += " " + keep
+		}
+	}
+	if held != "" {
+		log.Printf("🏢 an older unsigned server.new set aside as %s (it holds%s — kept, look before removing it)", filepath.Base(to), held)
+	} else {
+		log.Printf("🏢 an older unsigned server.new set aside as %s", filepath.Base(to))
+	}
+	return nil
+}
+
+// legacySwap: the swap as it was, except that nothing in server.new is deleted (a data or uploads
+// folder already there is set aside next to it first).
+func legacySwap(cur, nw, old string) error {
 	for _, keep := range []string{"data", "uploads"} {
 		if d := filepath.Join(cur, "backend", keep); dirExists(d) {
-			os.RemoveAll(filepath.Join(nw, "backend", keep))
-			if err := os.Rename(d, filepath.Join(nw, "backend", keep)); err != nil {
+			dst := filepath.Join(nw, "backend", keep)
+			if dirExists(dst) {
+				if err := renameRetry(dst, dst+"-aside-"+time.Now().Format("20060102-150405")); err != nil {
+					return err
+				}
+			}
+			if err := renameRetry(d, dst); err != nil {
 				return err
 			}
 		}
 	}
 	os.RemoveAll(old)
 	if dirExists(cur) {
-		if err := os.Rename(cur, old); err != nil {
+		if err := renameRetry(cur, old); err != nil {
 			return err
 		}
 	}
-	if err := os.Rename(nw, cur); err != nil {
+	if err := renameRetry(nw, cur); err != nil {
 		os.Rename(old, cur)
 		return err
 	}
 	os.RemoveAll(old)
 	return nil
+}
+
+// renameRetry: a rename, tried again for a few seconds (an antivirus or the indexer reading a file for a moment).
+func renameRetry(from, to string) error {
+	var err error
+	for i := 0; i < 4; i++ {
+		if i > 0 {
+			time.Sleep(time.Duration(i) * time.Second)
+		}
+		if err = os.Rename(from, to); err == nil {
+			return nil
+		}
+	}
+	return err
 }
 
 func dirExists(p string) bool { fi, err := os.Stat(p); return err == nil && fi.IsDir() }

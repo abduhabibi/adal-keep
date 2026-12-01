@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +52,7 @@ func TestSwapServerKeepsDataAndUploads(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(nw, "backend"), 0o755)
 	os.WriteFile(filepath.Join(nw, "backend", "server.js"), []byte("new"), 0o644)
+	t.Setenv("ADAL_LEGACY_SWAP", "1") // (the old swap, kept behind its switch)
 	if err := s.swapServer(); err != nil {
 		t.Fatal(err)
 	}
@@ -58,6 +60,104 @@ func TestSwapServerKeepsDataAndUploads(t *testing.T) {
 		if b, _ := os.ReadFile(filepath.Join(cur, p)); string(b) != want {
 			t.Fatalf("%s: %q", p, b)
 		}
+	}
+}
+
+// DESKTOP-10RD4GN, 2026-12-01: an older unsigned server.new is set aside, never put in place and
+// never deleted — what it holds (a data folder from a swap cut off half-way) stays; server\ is
+// untouched (the signed release brings it up to date, lanupdate.go).
+func TestOldServerNewSetAsideNothingDeleted(t *testing.T) {
+	root := t.TempDir()
+	s := &standbyRunner{root: root, peers: map[string]standbyPeer{}}
+	cur, nw := serverDir(root), serverDir(root)+".new"
+	files := map[string]string{
+		filepath.Join(cur, "backend", "data", "data.sqlite"): "here",
+		filepath.Join(cur, "backend", "server.js"):           "current",
+		filepath.Join(nw, "backend", "data", "data.sqlite"):  "the half-way one",
+		filepath.Join(nw, "backend", "server.js"):            "23 Nov",
+	}
+	for p, b := range files {
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(b), 0o644)
+	}
+	if err := s.swapServer(); err != nil {
+		t.Fatal(err)
+	}
+	if dirExists(nw) {
+		t.Fatal("server.new still there")
+	}
+	aside, _ := filepath.Glob(nw + "-aside-*")
+	if len(aside) != 1 {
+		t.Fatalf("set aside: %v", aside)
+	}
+	for p, want := range map[string]string{
+		filepath.Join(cur, "backend", "data", "data.sqlite"):      "here",
+		filepath.Join(cur, "backend", "server.js"):                "current",
+		filepath.Join(aside[0], "backend", "data", "data.sqlite"): "the half-way one",
+		filepath.Join(aside[0], "backend", "server.js"):           "23 Nov",
+	} {
+		if b, _ := os.ReadFile(p); string(b) != want {
+			t.Fatalf("%s: %q, want %q", p, b, want)
+		}
+	}
+}
+
+// The old swap (ADAL_LEGACY_SWAP=1) never deletes a data folder already in server.new: set aside next to it.
+func TestLegacySwapDeletesNoData(t *testing.T) {
+	t.Setenv("ADAL_LEGACY_SWAP", "1")
+	root := t.TempDir()
+	s := &standbyRunner{root: root, peers: map[string]standbyPeer{}}
+	cur, nw := serverDir(root), serverDir(root)+".new"
+	for p, b := range map[string]string{
+		filepath.Join(cur, "backend", "data", "data.sqlite"): "here",
+		filepath.Join(nw, "backend", "data", "data.sqlite"):  "the half-way one",
+		filepath.Join(nw, "backend", "server.js"):            "new",
+	} {
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(b), 0o644)
+	}
+	if err := s.swapServer(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(cur, "backend", "data", "data.sqlite")); string(b) != "here" {
+		t.Fatalf("data: %q", b)
+	}
+	kept, _ := filepath.Glob(filepath.Join(cur, "backend", "data-aside-*", "data.sqlite"))
+	if len(kept) != 1 {
+		t.Fatalf("the half-way data was not kept: %v", kept)
+	}
+}
+
+// Why the own copy does not run is said; a copy that joined runs without the main PC's number
+// (DESKTOP-10RD4GN ran none for a week, saying nothing).
+func TestOwnCopyWhyNot(t *testing.T) {
+	root := t.TempDir()
+	s := &standbyRunner{root: root, peers: map[string]standbyPeer{}}
+	t.Setenv("ADAL_PC_NUMBER", "")
+	old := identityPath
+	identityPath = func() string { return filepath.Join(root, "main-pc.json") }
+	t.Cleanup(func() { identityPath = old })
+	if why := s.fullWhyNot(); why == "" || !strings.Contains(why, "no server here") {
+		t.Fatalf("no server: %q", why)
+	}
+	for _, p := range []string{serverNode(root), filepath.Join(serverBackend(root), "server.js")} {
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte("x"), 0o644)
+	}
+	if mainNumber() != "" {
+		t.Skip("a companion.conf next to the test program gives a number")
+	}
+	if why := s.fullWhyNot(); !strings.Contains(why, "number") {
+		t.Fatalf("not joined, no number: %q", why)
+	}
+	os.MkdirAll(fullData(root), 0o755)
+	os.WriteFile(filepath.Join(fullData(root), "sync-id.json"), []byte(`{"pc_id":"aaaaaaaaaaaa","slot":2,"joined_main":"bbbbbbbbbbbb"}`), 0o600)
+	if why := s.fullWhyNot(); why != "" {
+		t.Fatalf("joined, no number: it runs — got %q", why)
+	}
+	t.Setenv("ADAL_OWN_COPY_NEEDS_NUMBER", "1")
+	if why := s.fullWhyNot(); !strings.Contains(why, "number") {
+		t.Fatalf("switch back: %q", why)
 	}
 }
 

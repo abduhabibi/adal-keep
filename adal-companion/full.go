@@ -93,11 +93,44 @@ func windowHost() string {
 	return strings.TrimRight(hostServer, "/")
 }
 
-func (s *standbyRunner) fullWanted() bool {
+func (s *standbyRunner) fullWanted() bool { return s.fullWhyNot() == "" }
+
+// fullWhyNot: why this PC's own copy does not run ("" = it should). Said in the log each time it
+// changes (2026-12-01, DESKTOP-10RD4GN: no own copy for a week and not one line saying why).
+// The main PC's number is needed only to join: a copy that joined runs without it (a Companion that
+// picked its main PC from the list, or signed in with a username, has none — off: ADAL_OWN_COPY_NEEDS_NUMBER=1).
+func (s *standbyRunner) fullWhyNot() string {
 	s.mu.Lock()
 	acting := s.st.Acting
 	s.mu.Unlock()
-	return fullCopyAllowed(s.root) && !acting && hasServer(s.root) && mainNumber() != "" && !signedOut()
+	switch {
+	case !fullCopyAllowed(s.root):
+		return "turned off (full-copy.json, or ADAL_FULL_COPY=0)"
+	case acting:
+		return "this PC stands in with its older copy (standby.json acting)"
+	case !hasServer(s.root):
+		return "no server here (" + serverNode(s.root) + " or server.js missing)"
+	case signedOut():
+		return "logged out of the main PC (companion.signed-out)"
+	case mainNumber() == "" && (os.Getenv("ADAL_OWN_COPY_NEEDS_NUMBER") == "1" || !fullJoined(s.root)) && learnNumberOnline(s.root) == "":
+		return "the main PC's number is not known here (companion.conf ADAL_PC_NUMBER, main-pc.json) and this copy has not joined yet"
+	}
+	return ""
+}
+
+var lastWhyNot = "?"
+
+func sayWhyNot(why string) {
+	fullMu.Lock()
+	changed := why != lastWhyNot
+	lastWhyNot = why
+	fullMu.Unlock()
+	if !changed {
+		return
+	}
+	if why != "" {
+		log.Printf("🗂 This PC's own copy does not run: %s", why)
+	}
 }
 
 // fullCopyAllowed: ON for every agency and every PC (the owner, 2026-11-23: "you turn it on for
@@ -155,7 +188,9 @@ func (s *standbyRunner) fullLoop() {
 		if tick%6 == 0 { // about every minute
 			learnFullCopy(s.root, s.realMainAt([]string{hostServer}))
 		}
-		if !s.fullWanted() {
+		why := s.fullWhyNot()
+		sayWhyNot(why)
+		if why != "" {
 			s.stopFull()
 			time.Sleep(20 * time.Second)
 			continue
@@ -210,6 +245,9 @@ func (s *standbyRunner) startFull() error {
 	swapMu.Lock()
 	defer swapMu.Unlock()
 	if dirExists(serverDir(s.root) + ".new") {
+		// An older unsigned server.new is set aside (standby.go swapServer); an own copy an earlier
+		// start left running is stopped first, as it may hold files there.
+		stopOrphanCopies(s.root, 0)
 		if err := s.swapServer(); err != nil {
 			log.Printf("🗂 newer server not put in place: %v", err)
 		}
@@ -273,6 +311,11 @@ func (s *standbyRunner) startFull() error {
 		cmd.Stdout, cmd.Stderr = logf, logf
 	}
 	if err := cmd.Start(); err != nil {
+		// Its log closed again: left open, this program held server\backend\data for good and the
+		// newer server could never move in ("Access is denied").
+		if f, ok := cmd.Stdout.(*os.File); ok {
+			f.Close()
+		}
 		fullMu.Unlock()
 		return fmt.Errorf("the server did not start: %v", err)
 	}

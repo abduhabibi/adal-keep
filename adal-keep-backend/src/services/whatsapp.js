@@ -949,6 +949,9 @@ const ready = (key) => {
   return s.client
 }
 
+/** The connected WhatsApp, ready to send (services/waProfile.js); throws in plain words when it is not connected. */
+export async function clientFor(key) { const c = ready(key); await shim(c); return c }
+
 /** Chats to pick an agent from (newest first) — names only, read straight from WhatsApp's list. */
 export async function listChats(key) {
   const rows = await ready(key).pupPage.evaluate(() => window.require('WAWebCollections').Chat.getModelsArray().map(c => ({

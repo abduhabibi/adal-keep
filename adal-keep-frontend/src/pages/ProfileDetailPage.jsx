@@ -18,6 +18,7 @@ import CropReview from '../components/CropReview'
 import PrioritizeButton from '../components/PrioritizeButton'
 import ProfileAutomations from '../components/ProfileAutomations'
 import ProfileJourney from '../components/ProfileJourney'
+import SendProfileButton from '../components/SendProfileWhatsApp'
 import ProfileDays from '../components/ProfileDays'
 import WhatsAppSend from '../components/WhatsAppSend'
 import EmbassyPrintButton from '../components/EmbassyPrintButton'
@@ -313,6 +314,7 @@ export default function ProfileDetailPage() {
             >
               ✏️ Edit
             </Button>
+            {import.meta.env.VITE_DEMO !== '1' && <SendProfileButton ids={[Number(id)]} />}
             {canDelete && (
               <Button
                 className="bg-red-600 hover:bg-red-700 text-white"

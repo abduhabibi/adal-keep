@@ -663,7 +663,17 @@ router.get('/profiles/:profileId/days', async (req, res) => {
     const d = await import('../services/profileDays.js')
     if (!(await db('profile_days').where({ profile_id: id, day: new Date().toLocaleDateString('en-CA') }).first('id').catch(() => null))) await d.snapshotDays(db).catch(() => {})
     const p = await db('profiles').where('id', id).first('musaned_stage', 'contract_checked_at')
-    res.json({ fmol: d.fmolOf(p?.musaned_stage), musaned_stage: p?.musaned_stage || '', checked_at: p?.contract_checked_at || null, days: await d.daysOf(db, id) })
+    const days = await d.daysOf(db, id)
+    // What went on WhatsApp that day (services/waProfile.js): "CV sent to <chat> on WhatsApp, 14:20".
+    try {
+      for (const s of await (await import('../services/waProfile.js')).sendsFor(db, id)) {
+        let day = days.find(x => x.day === s.day)
+        if (!day) { day = { day: s.day, at: s.at, steps: {}, changes: [], first: false, whatsapp_only: true }; days.push(day) }
+        day.changes = [...(day.changes || []), s.line]
+      }
+      days.sort((a, b) => String(b.day).localeCompare(String(a.day)))
+    } catch {}
+    res.json({ fmol: d.fmolOf(p?.musaned_stage), musaned_stage: p?.musaned_stage || '', checked_at: p?.contract_checked_at || null, days })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 router.get('/tasheer/session', async (req, res) => {

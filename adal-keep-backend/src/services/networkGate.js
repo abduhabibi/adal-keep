@@ -139,6 +139,7 @@ const OPEN = [
   ['POST', /^\/api\/pc-access\/number$/],
   ['POST', /^\/api\/pc-access\/check-number$/],
   ['GET', /^\/api\/pc-access\/status$/],
+  ['GET', /^\/api\/pc-access\/nearby$/],
 ]
 
 /** Only Adal Keep's own pages may call it: the same address, or its own app windows. */

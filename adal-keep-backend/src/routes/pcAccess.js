@@ -224,6 +224,18 @@ router.post('/pc-access/resume', (req, res) => {
   setKeyCookie(res, keyOf(req))
   res.json({ ok: true })
 })
+// The Adal Keep PCs that answer on this network, for a person whose typed number matches none: names and addresses,
+// never a number (the number is what lets a computer in). Off: ADAL_NUMBER_HINTS=0.
+let nearbySeen = { at: 0, list: [] }
+router.get('/pc-access/nearby', async (req, res) => {
+  if (process.env.ADAL_NUMBER_HINTS === '0') return res.json({ pcs: [] })
+  if (Date.now() - nearbySeen.at > 15000) {
+    const { discoverAll } = await import('../services/discovery.js')
+    nearbySeen = { at: Date.now(), list: await discoverAll({ timeoutMs: 1500 }).catch(() => []) }
+  }
+  const { hostname } = await import('os')
+  res.json({ pcs: nearbySeen.list, here: hostname() })
+})
 router.get('/pc-access/status', (req, res) => res.json(isLocal(req) ? { state: 'approved', here: true } : statusOf(req)))
 router.get('/pc-access/pending', here, (req, res) => res.json(pending()))
 router.post('/pc-access/answer', here, (req, res) => { try { answer(String(req.body?.id || ''), !!req.body?.yes); res.json({ ok: true }) } catch (e) { res.status(404).json({ error: e.message }) } })

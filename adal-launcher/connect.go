@@ -140,7 +140,7 @@ func joinByNumber(root, number, typed string) (string, string) {
 	}
 	u := mainByNumber(root, number, typed)
 	if u == "" {
-		return "", "No main PC with that number answers. Is it on, with Adal Keep open, and this PC on the same network? From another branch type its address too."
+		return "", "No main PC with that number answers. Is it on, with Adal Keep open, and this PC on the same network? From another branch type its address too." + foundHint(foundPCs(2500*time.Millisecond))
 	}
 	// Found by its number: the number is saved with it (its identity), and the
 	// Companion may move the address when the router hands out new ones —

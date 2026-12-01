@@ -96,6 +96,8 @@ public class AdalDiscoveryPlugin extends Plugin {
                             JSObject s = new JSObject();
                             s.put("url", url);
                             s.put("name", parts.length > 3 ? parts[3] : "Adal Keep");
+                            // The PC's own name (servers since 2026-12-01), shown when a typed number matches none. Never a number.
+                            if (parts.length > 6) s.put("pc", parts[6]);
                             servers.put(s);
                         }
                     } catch (SocketTimeoutException ignored) {

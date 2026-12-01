@@ -14,7 +14,7 @@
  * Protocol (keep in sync with adal-companion/discovery.go)
  * -------------------------------------------------------
  *   request  -> "ADAL_KEEP_DISCOVER_V1"                (UTF-8, UDP 45454)
- *   response -> "ADAL_KEEP_SERVER_V1|<port>|<lan-ip>|<name>|<lan-ip>,<lan-ip>,...|<mac>,<mac>,..."
+ *   response -> "ADAL_KEEP_SERVER_V1|<port>|<lan-ip>|<name>|<lan-ip>,<lan-ip>,...|<mac>,<mac>,...|<pc name>"
  *
  * <mac> are this PC's network cards (the one of <lan-ip> first). A Companion
  * remembers the main PC's card and its number, and finds it again by the card
@@ -204,6 +204,8 @@ export function startDiscoveryResponder(opts = {}) {
         String(companyName || 'Adal Keep').replace(/\|/g, ' '),
         ips.join(','),
         macsOf(ips).join(','),
+        // This PC's own name (2026-12-01): a PC that types a number none answers is shown the PCs found by name. Never its number.
+        String(os.hostname() || '').replace(/[|\s]+/g, ' ').trim().slice(0, 60),
       ].join('|')
       sock.send(Buffer.from(payload, 'utf8'), rinfo.port, rinfo.address, () => {})
       log.info?.(`[discovery] answered ${rinfo.address} with ${payload}`)
@@ -282,6 +284,43 @@ export function discoverServer(opts = {}) {
       for (const ip of getLanAddresses()) {
         const bcast = ip.split('.').slice(0, 3).join('.') + '.255'
         try { sock.send(buf, 0, buf.length, port, bcast, () => {}) } catch {}
+      }
+    })
+  })
+}
+
+/**
+ * Every Adal Keep PC that answers on this network within timeoutMs (2026-12-01: shown to a person whose typed number
+ * matches none): [{ pc, name, host }] — the PC's own name, the agency's name and its address; never a number.
+ */
+/** One reply → { pc, name, host }, or null (not Adal Keep's, or this PC itself). No number is in a reply. */
+export function nearbyOf(text, from, own = new Set()) {
+  const parts = String(text || '').trim().split('|')
+  if (parts[0] !== DISCOVERY_RESPONSE) return null
+  const host = from || parts[2]
+  if (!host || own.has(host)) return null
+  return { pc: String(parts[6] || '').slice(0, 60), name: String(parts[3] || 'Adal Keep').slice(0, 80), host }
+}
+export function discoverAll(opts = {}) {
+  const port = Number(opts.port) || DISCOVERY_PORT
+  const timeoutMs = Number(opts.timeoutMs) || 2000
+  const own = new Set(getLanAddresses())
+  return new Promise((resolve) => {
+    const out = new Map()
+    const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true })
+    const finish = () => { try { sock.close() } catch {} resolve([...out.values()]) }
+    setTimeout(finish, timeoutMs)
+    sock.on('error', finish)
+    sock.on('message', (msg, rinfo = {}) => {
+      const pc = nearbyOf(msg.toString('utf8'), rinfo.address, own)
+      if (pc && !out.has(pc.host)) out.set(pc.host, pc)
+    })
+    sock.bind(() => {
+      try { sock.setBroadcast(true) } catch {}
+      const buf = Buffer.from(DISCOVERY_REQUEST, 'utf8')
+      sock.send(buf, 0, buf.length, port, '255.255.255.255', () => {})
+      for (const ip of getLanAddresses()) {
+        try { sock.send(buf, 0, buf.length, port, ip.split('.').slice(0, 3).join('.') + '.255', () => {}) } catch {}
       }
     })
   })

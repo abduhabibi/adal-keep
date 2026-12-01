@@ -1216,6 +1216,11 @@ export async function runAgencyManager(db) {
       p.last_status = lastPolice ? lastPolice.status : 'never'
     }
 
+    // Her CVs, told to JEV (it was never filled in: every girl looked like she had none) — agencyTasks.js.
+    const AT = await import('./agencyTasks.js')
+    if (AT.realTasksOn() && profiles.length) { const n = await AT.cvCounts(db, profiles.map(p => p.id)); for (const p of profiles) p.cv_count = n[p.id] || 0 }
+    const byId = new Map(profiles.map(p => [p.id, p]))
+
     if (profiles.length === 0) {
       console.log('[agency] no profiles to evaluate')
       return
@@ -1236,6 +1241,7 @@ export async function runAgencyManager(db) {
         case 'make_cv': {
           // The manager runs every 30 min: never pile up the same open task.
           if (await openTaskExists(db, 'cv', d.profileId)) { skipped++; break }
+          if (!AT.agencyTaskNeeded(d, byId.get(d.profileId))) { skipped++; break }
           await db('tasks').insert({
             type: 'cv',
             title: `Generate CV for profile #${d.profileId}`,
@@ -1281,6 +1287,7 @@ export async function runAgencyManager(db) {
 
         case 'send_message': {
           if (await openTaskExists(db, 'message', d.profileId)) { skipped++; break }
+          if (!AT.agencyTaskNeeded(d, byId.get(d.profileId))) { skipped++; break }
           await db('tasks').insert({
             type: 'message',
             title: d.title || `Message for profile #${d.profileId}`,

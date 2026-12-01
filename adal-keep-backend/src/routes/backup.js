@@ -7,7 +7,7 @@
  */
 import express from 'express'
 import multer from 'multer'
-import { getConfig, saveConfig, testConnection, findChats, botInfo, runBackup, progress, restoreFrom, newestBackup, backupSoon } from '../services/telegramBackup.js'
+import { getConfig, saveConfig, testConnection, findChats, botInfo, runBackup, progress, restoreFrom, newestBackup, backupSoon, setChannel } from '../services/telegramBackup.js'
 import { onThisPC, fromCompanion } from './trash.js'
 import { notMainPC as isFollower, mainURL, mainKey } from '../services/mainPC.js'   // (backups: the main PC's role)
 
@@ -45,6 +45,13 @@ router.get('/backup', async (req, res) => {
 router.post('/backup/settings', here, (req, res) => { try { res.json(saveConfig(req.body || {})) } catch (e) { fail(res, e) } })
 router.get('/backup/bot', here, async (req, res) => { try { res.json(await botInfo()) } catch (e) { fail(res, e) } })
 router.post('/backup/find-chats', here, async (req, res) => { try { res.json(await findChats(req.body?.agency)) } catch (e) { fail(res, e) } })
+// The agency's own channel: proven by a test message, then used (and never Adal's shared chat again).
+router.post('/backup/channel', here, async (req, res) => {
+  try {
+    const agency = (await req.app.locals.db('companies').first().catch(() => null))?.name || ''
+    res.json(await setChannel(req.body?.channel, { agency }))
+  } catch (e) { fail(res, e) }
+})
 router.post('/backup/test', here, async (req, res) => { try { res.json(await testConnection()) } catch (e) { fail(res, e) } })
 router.post('/backup/run', async (req, res) => {
   if (isFollower()) {

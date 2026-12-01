@@ -7,9 +7,10 @@
  * A test agency only, on this PC, no internet: two throwaway Adal Keep servers made from this checkout (the old PC
  * and a brand-new one, nothing shared) and a stand-in for Telegram.
  *   1. the old PC: girls, their Photo / Full Body Photo / a PDF, two site passwords in the account vault;
- *   2. its backup to "Telegram" (database, every document and photo, the index with the vault key);
- *   3. the new PC: started once empty (its own vault key), then the restore as Adal Keep Admin sends it
- *      (restoreFrom with the backup key), then started again (the restored database goes in);
+ *   2. its own Telegram channel, proven by a test message; its backup there (database, every document and photo, the
+ *      index with the vault key) — every piece in that channel, none in Adal's shared chat; Admin's backups list has it;
+ *   3. the new PC: started once empty (its own vault key), then the restore as Adal Keep Admin sends it (the backup
+ *      picked from the list, with the agency's key), then started again (the restored database goes in);
  *   4. checked: the same girls, every file byte for byte, the passwords open, still locked on disk, the backup key kept.
  * ADAL_KEEP_TEST_DIR=1 keeps the folders (their server.log) for a look.
  */
@@ -35,6 +36,8 @@ const check = (ok, what) => { console.log(`${ok ? '  ✓' : '  ✗'} ${what}`); 
 // Telegram, in a folder.
 const tgDir = path.join(T, 'telegram'); fs.mkdirSync(tgDir)
 let tgN = 0
+const OWN = '-1005550001', SHARED = '-1001'
+const pieceChats = [], tests = []   // the chat each piece went to; the test messages
 const tg = http.createServer(async (q, r) => {
   const chunks = []; for await (const c of q) chunks.push(c); const body = Buffer.concat(chunks)
   const u = new URL(q.url, 'http://x'); const ok = (result) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: true, result })) }
@@ -43,13 +46,18 @@ const tg = http.createServer(async (q, r) => {
   const m = u.pathname.match(/^\/bot[^/]+\/(\w+)$/); if (!m) { r.statusCode = 404; return r.end() }
   if (m[1] === 'sendDocument') {
     const fd = await new Request('http://x', { method: 'POST', headers: q.headers, body }).formData()
+    pieceChats.push(String(fd.get('chat_id')))
     const id = `f${++tgN}_${crypto.randomBytes(4).toString('hex')}`
     fs.writeFileSync(path.join(tgDir, id), Buffer.from(await fd.get('document').arrayBuffer()))
     return ok({ message_id: tgN, document: { file_id: id } })
   }
   let j = {}; try { j = JSON.parse(body.toString() || '{}') } catch {}
   if (m[1] === 'getFile') return ok({ file_id: j.file_id, file_path: 'documents/' + j.file_id })
-  if (m[1] === 'getChat') return ok({ id: j.chat_id, title: 'test backups', type: 'channel' })
+  if (m[1] === 'getChat') return ['@test_agency_backups', OWN].includes(String(j.chat_id)) ? ok({ id: Number(OWN), title: 'Test agency backups', type: 'channel' })
+    : String(j.chat_id) === SHARED ? ok({ id: Number(SHARED), title: 'Adal storage', type: 'channel' }) : (r.setHeader('content-type', 'application/json'), r.end(JSON.stringify({ ok: false, description: 'Bad Request: chat not found' })))
+  if (m[1] === 'getMe') return ok({ id: 77, username: 'adal_test_bot' })
+  if (m[1] === 'getChatMember') return ok({ status: 'administrator' })
+  if (m[1] === 'sendMessage') { tests.push(String(j.chat_id)); return ok({ message_id: ++tgN }) }
   return ok(true)
 })
 const tgPort = await freePort(); await new Promise(ok => tg.listen(tgPort, '127.0.0.1', ok))
@@ -70,7 +78,7 @@ async function makePC(name) {
     PATH: process.env.PATH, HOME: path.join(R, 'home'), LANG: 'C.UTF-8', TZ: 'Africa/Addis_Ababa', PORT: String(port),
     SQLITE_PATH: path.join(B, 'data.sqlite'), ADAL_KEYS_OUTSIDE: path.join(R, 'home', 'keys'), ADAL_ISOLATED: '1', ADAL_WHATSAPP: '0',
     ADAL_LISTEN_HOST: '127.0.0.1', ADAL_LICENSE_KEY: 'test-licence-key', JWT_SECRET: 'test',
-    TELEGRAM_BOT_TOKEN: '1000:test-bot', TELEGRAM_STORAGE_CHAT: '-1001', ADAL_TELEGRAM_API: `http://127.0.0.1:${tgPort}`,
+    TELEGRAM_BOT_TOKEN: '1000:test-bot', TELEGRAM_STORAGE_CHAT: SHARED, ADAL_TELEGRAM_API: `http://127.0.0.1:${tgPort}`,
     SUPABASE_URL: '', SUPABASE_ANON_KEY: '',
   }
   fs.mkdirSync(env.HOME, { recursive: true })
@@ -127,26 +135,36 @@ try {
   })
   check(want.files.length >= N * 2, `${want.files.length} files made (Photo and Full Body Photo for every girl)`)
 
-  console.log('2. its backup to Telegram')
+  console.log("2. its own channel (proven by a test message), then its backup there")
   const bk = await inPC(A, `
     const knex = (await import('knex')).default
     const db = knex({ client: 'sqlite3', connection: { filename: process.env.SQLITE_PATH }, useNullAsDefault: true })
     const T = await import('./src/services/telegramBackup.js'); const { getSecret } = await import('./src/services/secretStore.js')
     T.ensureBackupKey()
+    const ch = await T.setChannel('https://t.me/test_agency_backups', { agency: 'Test agency' })
     const r = await T.runBackup(db, { force: true })
     const st = JSON.parse((await import('fs')).readFileSync('data/backup-state.json', 'utf8'))
+    const c = T.getConfig()
     await db.destroy()
-    console.log(JSON.stringify({ ok: r.ok, index: st.index_file_id, key: getSecret('backup_password'), sent: Object.keys(st.sent || {}).length }))
+    console.log(JSON.stringify({ ok: r.ok, index: st.index_file_id, key: getSecret('backup_password'), sent: Object.keys(st.sent || {}).length, channel: ch, history: c.history, line_chat: c.chat_id, own: c.own_channel }))
     process.exit(0)`)
-  check(bk.ok && !!bk.index, `the backup ran (${bk.sent} documents, ${tgN} pieces to Telegram)`)
+  check(bk.channel?.ok && bk.channel.id === OWN && tests.includes(OWN), `its own channel set after a test message there ("${bk.channel?.title}")`)
+  check(bk.ok && !!bk.index, `the backup ran (${bk.sent} documents, ${pieceChats.length} pieces to Telegram)`)
+  check(pieceChats.length > 0 && pieceChats.every(c => c === OWN), `every piece went to the agency's own channel, none to Adal's shared chat (${pieceChats.filter(c => c === SHARED).length} there)`)
   check(bk.sent >= want.files.length, `every document and photo is in it (${bk.sent} of ${want.files.length})`)
+  const entry = (bk.history || []).at(-1)
+  check(!!entry && entry.file_id === bk.index && entry.bytes > 0 && entry.profiles === N && entry.documents >= want.files.length && !!entry.pc,
+    `Admin's backups list has it: ${entry ? `${Math.round(entry.bytes / 1024)} KB, ${entry.profiles} girls, ${entry.documents} documents, PC ${entry.pc}, ${entry.channel}` : 'nothing'}`)
+  check(!JSON.stringify(bk.history || []).includes(bk.key), 'the list never carries the backup key')
 
   console.log('3. the brand-new PC: empty, then the restore, then started again')
   await serve(B, async () => check(listOf((await api(B)('/profiles?limit=10000')).d).length === 0, 'the new PC starts empty'))
+  // As Adal Keep Admin does it: the backup picked from the agency's list, sent to the new PC with the agency's key
+  // (POST /_adal/backup/restore {file_id, key} → newestBackup → restoreFrom), read with Adal's bot from the own channel.
   const rs = await inPC(B, `
     const T = await import('./src/services/telegramBackup.js')
-    const index = Buffer.from(await (await fetch(process.env.ADAL_TELEGRAM_API + '/file/botx/' + ${JSON.stringify(bk.index)})).arrayBuffer())
-    const r = await T.restoreFrom(index, { password: ${JSON.stringify(bk.key)} })
+    const b = await T.newestBackup(null, { file_id: ${JSON.stringify(entry?.file_id || bk.index)}, key: ${JSON.stringify(bk.key)} })
+    const r = await T.restoreFrom(b.index, { password: b.key })
     console.log(JSON.stringify({ ok: r.ok, files: r.files, database: r.database, key_carried: r.key_carried }))
     process.exit(0)`)
   check(rs.ok && rs.database, `the restore fetched the backup (${rs.files} files, database staged)`)

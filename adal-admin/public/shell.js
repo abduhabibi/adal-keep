@@ -363,6 +363,7 @@ async function agencyMore(A, pc) {
   const el = $('#aMore')
   if (!el) return
   signIns(A, el).catch(() => {})
+  backupsList(A, el).catch(() => {})
   const head = document.querySelector('.apage')
   if (head && !$('#aHead')) {
     const best = (moreOf[pc]?.pcs || []).map(p => p.light).sort((x, y) => ({ red: 0, amber: 1, green: 2 })[x] - ({ red: 0, amber: 1, green: 2 })[y])[0] || (A.pcOnline ? 'green' : 'red')
@@ -574,5 +575,49 @@ async function signIns(A, el) {
     const off = b.dataset.now !== '1'
     if (off && !(await ask({ title: `Turn ${b.dataset.off} off?`, text: 'It can no longer sign in, and the phones and PCs it signed in on are suspended.', ok: 'Turn off', danger: true }))) return
     set({ username: b.dataset.off, disabled: off })
+  })
+}
+
+// Backups (2026-12-01): this agency's own Telegram channel and its backups list — any one restored onto a new PC
+// or downloaded here. Read from its own rows (keep_meta /_backup), never another agency's; the key is never shown.
+const mbOf = (b) => b ? (b >= 1 << 30 ? (b / (1 << 30)).toFixed(1) + ' GB' : Math.max(0.1, b / (1 << 20)).toFixed(1) + ' MB') : '—'
+async function backupsList(A, el) {
+  let box = $('#aBackups')
+  if (!box) { el.insertAdjacentHTML('afterend', '<div class="g pad" id="aBackups" style="margin-top:14px"></div>'); box = $('#aBackups') }
+  let B
+  try { B = await api('/api/backups?agency=' + encodeURIComponent(A.id)) } catch (e) { box.innerHTML = `<h4>Backups</h4><p class="muted">${esc(e.message)}</p>`; return }
+  const ch = B.channel
+  box.innerHTML = `<h4>Backups (${B.list.length})</h4>
+    <p>${ch ? `Its own Telegram channel: <b>${esc(ch.title || ch.id)}</b>` : `<span class="num warn">No own channel yet</span> — backups go to Adal's shared chat until one is set.`}</p>
+    <form class="addform" id="bkChan"><input id="bkChanIn" placeholder="${ch ? 'Another channel: t.me/… or -100…' : 'Its channel: t.me/… or -100…'}" autocomplete="off"><button class="${ch ? 'ghost' : 'go'}">Set and send a test message</button></form>
+    <p class="muted" style="font-size:12px">First add Adal's bot to that channel as an admin. The agency's PC (it must be on) sends the test message, and from then on every backup goes only there.</p>
+    ${B.error ? `<p class="num bad" style="font-size:12px">Last try failed ${esc(ago(B.error_at))} ago: ${esc(B.error)}</p>` : ''}
+    ${B.list.length ? `<table><tr><th>When</th><th>Size</th><th>In it</th><th>PC</th><th>Where</th><th></th></tr>${B.list.map(h => `<tr>
+      <td>${esc(new Date(h.at).toLocaleString())}<div class="muted" style="font-size:12px">${esc(ago(h.at))} ago</div></td><td>${mbOf(h.bytes)}</td>
+      <td>${h.profiles != null ? `${h.profiles} girls · ` : ''}${h.documents ?? '?'} documents</td><td>${esc(h.pc || '—')}</td><td>${esc(h.channel || '—')}</td>
+      <td style="white-space:nowrap"><button class="ghost" data-bkto="${esc(h.file_id)}">Restore onto a new PC…</button> <button class="ghost" data-bkdl="${esc(h.file_id)}">Download</button></td></tr>`).join('')}</table>`
+      : '<p class="muted">No backup yet: it runs by itself every day, or press Back up now.</p>'}`
+  $('#bkChan').onsubmit = async (e) => {
+    e.preventDefault()
+    try { const r = await api('/api/backup-channel', { agency: A.id, channel: $('#bkChanIn').value }); toast(`Test message sent to ${r.title} — backups go there now`); backupsList(A, el) }
+    catch (err) { tell('Channel not set', err.message) }
+  }
+  box.querySelectorAll('[data-bkto]').forEach(b => b.onclick = async () => {
+    const pick = await ask({ title: `Put this backup of ${A.name} on a new PC`, text: 'Install Adal Keep there first (it shows up here as an agency). Type its PC number:', ok: 'Restore there', danger: true, input: '' })
+    if (!pick) return
+    const to = (typeof work !== 'undefined' ? work : []).find(x => x.id !== A.id && String(x.pc_number) === String(pick).trim())
+    if (!to) return tell('Not found', `No agency PC with number ${pick}.`)
+    try { await api('/api/backup-restore', { from: A.id, to: to.id, file_id: b.dataset.bkto }); tell('Restoring', `This backup goes onto PC ${to.pc_number} now; it restarts when done.`) }
+    catch (err) { tell('Not done', err.message) }
+  })
+  box.querySelectorAll('[data-bkdl]').forEach(b => b.onclick = async () => {
+    try {
+      let d = await api('/api/backup-download', { agency: A.id, file_id: b.dataset.bkdl })
+      toast('Downloading to this PC…')
+      const poll = setInterval(async () => {
+        d = await api(`/api/backup-download?agency=${A.id}`, null, 'GET').catch(() => d)
+        if (!d?.running) { clearInterval(poll); d?.error ? tell('Download failed', d.error) : tell('Downloaded', `Saved ${d.files} documents + the database in ${d.dir}`) }
+      }, 2000)
+    } catch (err) { tell('Not done', err.message) }
   })
 }

@@ -988,6 +988,11 @@ async function adalCommand(db, method, p, body) {
     fn().then(r => { adalJob.result = r }).catch(e => { adalJob.error = e.message }).finally(() => { adalJob.running = false })
     return { started: true }
   }
+  // Adal Keep Admin sets the agency's own channel (the bot added there as an admin first): a test message proves it.
+  if (p === '/_adal/backup/channel' && method === 'POST') {
+    const agency = (await db('companies').first().catch(() => null))?.name || ''
+    return B.setChannel(body?.channel, { agency })
+  }
   if (p === '/_adal/backup/run' && method === 'POST') {
     B.ensureBackupKey()
     return go('backup', () => B.runBackup(db, { force: true }))

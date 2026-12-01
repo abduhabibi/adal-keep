@@ -97,19 +97,30 @@ function writeState(s) {
   fs.writeFileSync(STATE, JSON.stringify(s, null, 1))
 }
 
-// Adal's own bot and storage channel (.env) serve every agency; an agency's
-// own bot / channel, when one was set before, still wins.
+// Each agency's backups go into its own Telegram channel (2026-12-01, the owner: "each agency's backups only into its own
+// Telegram; Adal Keep Admin sees and restores every agency's"). The bot is Adal's (TELEGRAM_BOT_TOKEN, an admin of every
+// agency's channel, so Admin reads and restores them all; an agency never sees another's) — or the agency's own bot,
+// when it set one. Once the agency's own channel is set and proven (setChannel: a test message), nothing goes to Adal's
+// shared storage chat (TELEGRAM_STORAGE_CHAT). With no own channel yet: the shared chat as before — never with
+// ADAL_OWN_TELEGRAM_ONLY=1 (then the online storage, locked with the backup key, until the channel is set).
+export const ownTelegramOnly = () => process.env.ADAL_OWN_TELEGRAM_ONLY === '1'
+const sharedChat = () => process.env.TELEGRAM_STORAGE_CHAT || ''
 const botToken = () => getSecret('telegram_bot_token') || process.env.TELEGRAM_BOT_TOKEN || ''
-const chatOf = (s) => s.chat_id || process.env.TELEGRAM_STORAGE_CHAT || ''
+const ownChat = (s) => s.chat_id && String(s.chat_id) !== sharedChat() ? String(s.chat_id) : ''
+const chatOf = (s) => ownChat(s) || (ownTelegramOnly() ? '' : s.chat_id || sharedChat())
 
 export function getConfig() {
   const s = peekState()
   return {
     chat_id: chatOf(s),
-    shared: !getSecret('telegram_bot_token') && !!process.env.TELEGRAM_BOT_TOKEN,
+    shared: !ownChat(s) && !ownTelegramOnly() && !!process.env.TELEGRAM_BOT_TOKEN,
+    own_only: ownTelegramOnly(),
     shared_ready: !!(process.env.TELEGRAM_BOT_TOKEN && (s.chat_id || process.env.TELEGRAM_STORAGE_CHAT)),
     // This agency's own channel (not the one Adal's storage shares between agencies).
-    own_channel: !!s.chat_id && s.chat_id !== (process.env.TELEGRAM_STORAGE_CHAT || ''),
+    own_channel: !!ownChat(s),
+    channel_title: ownChat(s) ? s.channel_title || null : null,
+    channel_ok_at: ownChat(s) ? s.channel_ok_at || null : null,
+    history: (s.history || []).slice(-30),
     window_start: s.window_start || '12:30',
     window_end: s.window_end || '13:30',
     enabled: s.enabled !== false,
@@ -200,6 +211,39 @@ export async function testConnection() {
   const chat = await tg(token, 'getChat', JSON.stringify({ chat_id }))
   await tg(token, 'sendMessage', JSON.stringify({ chat_id, text: '✅ Adal Keep backup is connected. Locked backups will arrive here every day.' }))
   return { title: chat.title || chat.username || String(chat_id) }
+}
+
+/**
+ * The agency's own channel (Settings → Backup, or Adal Keep Admin): "@name", "t.me/name" or "-100…". The bot must be
+ * an admin there (it posts the backups); a test message proves it, and only then is the channel used — from then on
+ * nothing goes to Adal's shared chat. The whole backup is sent there again (the channel alone holds a whole one).
+ */
+export function channelRef(input) {
+  const t = String(input || '').trim()
+  const m = t.match(/(?:https?:\/\/)?(?:t|telegram)\.me\/(?:s\/)?([A-Za-z0-9_]{4,})\/?$/)
+  if (m) return '@' + m[1]
+  if (/^@?[A-Za-z][A-Za-z0-9_]{3,}$/.test(t)) return t.startsWith('@') ? t : '@' + t
+  if (/^-?\d{5,}$/.test(t)) return t
+  return ''
+}
+export async function setChannel(input, { agency = '' } = {}) {
+  const token = botToken()
+  if (!token) throw new Error('No Telegram bot on this PC (TELEGRAM_BOT_TOKEN).')
+  const ref = channelRef(input)
+  if (!ref) throw new Error('Paste the channel: its link (t.me/…), @name or number (-100…).')
+  let chat
+  try { chat = await tg(token, 'getChat', JSON.stringify({ chat_id: ref }), 30000, 0, 1) }
+  catch { throw new Error(`The bot cannot see that channel. Add @${(await botInfo().catch(() => ({})))?.username || 'the bot'} to the channel as an admin, then try again.`) }
+  const id = String(chat.id)
+  if (id === sharedChat()) throw new Error("That is Adal's shared storage chat, not the agency's own channel.")
+  const me = await tg(token, 'getMe', JSON.stringify({}), 30000, 0, 1)
+  const member = await tg(token, 'getChatMember', JSON.stringify({ chat_id: id, user_id: me.id }), 30000, 0, 1).catch(() => null)
+  if (member && !['administrator', 'creator'].includes(member.status)) throw new Error(`@${me.username} is in the channel but not an admin: make it an admin (it posts the backups).`)
+  await tg(token, 'sendMessage', JSON.stringify({ chat_id: id, text: `✅ Adal Keep backups${agency ? ` of ${agency}` : ''} go here from now on (locked). Keep this channel.` }), 30000, 0, 1)
+  saveConfig({ chat_id: id })
+  const st = readState(); st.channel_title = chat.title || chat.username || id; st.channel_ok_at = new Date().toISOString(); writeState(st)
+  backupSoon()   // the whole backup into the new channel, now
+  return { ok: true, id, title: st.channel_title }
 }
 
 /** The bot's @name, to add as the admin of the agency's own channel. */
@@ -535,7 +579,7 @@ async function sendDatabase(s, token, chat_id, password) {
       progress.bytes_total += z.length
       const parts = await sendSet(token, chat_id, password, z, `database-changes-${today()}`)
       s.sets = s.sets.filter(x => x.type !== 'dbz-delta')
-      s.sets.push({ type: 'dbz-delta', date: new Date().toISOString(), base_date: full.date, parts, pages, sum })
+      s.sets.push({ type: 'dbz-delta', date: new Date().toISOString(), base_date: full.date, parts, pages, sum, bytes: z.length })
       writeState(s)
       return false
     }
@@ -548,6 +592,20 @@ async function sendDatabase(s, token, chat_id, password) {
   fs.writeFileSync(BASE_HASHES, await pageHashesSlow(raw, ps))
   writeState(s)
   return true
+}
+
+/** One line of the backups list: when, how big, what is in it, which PC, which channel. Never the key. */
+export function backupEntry(s, { at, file_id, profiles = null, chat_id = '' }) {
+  const sets = s.sets || []
+  const db = sets.find(x => x.type === 'dbz' || x.type === 'db')
+  return {
+    at, file_id, pc: os.hostname(),
+    bytes: sets.reduce((n, x) => n + (Number(x.bytes) || 0), 0),
+    database_bytes: Number(db?.bytes) || null,
+    profiles, documents: sets.filter(x => x.type === 'files' || x.type === 'rfile').reduce((n, x) => n + (x.files?.length || 0), 0),
+    pieces: sets.reduce((n, x) => n + (x.parts?.length || 0), 0),
+    channel: !chat_id ? 'online storage' : String(chat_id) === sharedChat() ? "Adal's shared chat" : (s.channel_title || 'own channel'),
+  }
 }
 
 /**
@@ -595,8 +653,9 @@ export async function runBackup(db, { force = false, docsOnly = false, light = f
     let group = [], size = 0
     const flush = async () => {
       if (!group.length) return
-      const ids = await sendSet(token, chat_id, password, pack(group), `documents-${today()}-${s.sets.length}`)
-      s.sets.push({ type: 'files', date: new Date().toISOString(), parts: ids, files: group })
+      const packed = pack(group)
+      const ids = await sendSet(token, chat_id, password, packed, `documents-${today()}-${s.sets.length}`)
+      s.sets.push({ type: 'files', date: new Date().toISOString(), parts: ids, files: group, bytes: packed.length })
       for (const n of group) s.sent[n] = true
       progress.files_done += group.length
       writeState(s)
@@ -633,8 +692,10 @@ export async function runBackup(db, { force = false, docsOnly = false, light = f
       `🗂 Adal Keep backup index · ${(await db('companies').first().catch(() => null))?.name || 'agency'} · ${new Date().toLocaleString()} · keep the NEWEST one — it is what a restore needs`)
     s.index_file_id = indexId
     s.index_hash = whatHash
+    // The backups list (Adal Keep Admin: date, size, what is in it, which PC — any one restores onto a new PC).
+    s.history = [...(s.history || []), backupEntry(s, { at: new Date().toISOString(), file_id: indexId, profiles: profilesAtSnap, chat_id })].slice(-30)
     const done = listDocuments()
-    await publishBackup(db, { file_id: indexId, key: password, at: new Date().toISOString(), files_sent: Object.keys(s.sent).length, files_total: done.length, error: null }).catch(() => {})
+    await publishBackup(db, { file_id: indexId, key: password, at: new Date().toISOString(), files_sent: Object.keys(s.sent).length, files_total: done.length, error: null, history: s.history, channel: ownChat(s) ? { id: ownChat(s), title: s.channel_title || null } : null }).catch(() => {})
 
     const left = listDocuments().filter(n => !s.sent[n]).length
     s.last_ok = new Date().toISOString(); s.last_error = null

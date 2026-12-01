@@ -1,6 +1,7 @@
 /**
  * Settings → Backup to Telegram (main PC only).
  */
+import { backupLine } from '../lib/backupLine'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -57,6 +58,7 @@ function BackupCardHere() {
   return (
     <Card>
       <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2" translate="no">Backup to Telegram</h2>
+      {(() => { const l = backupLine(c); return l && <p data-backup-line="" className={`mb-3 text-sm font-semibold ${l.ok === false ? 'text-red-600' : l.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`} translate="no">{l.text}</p> })()}
 
       {c.shared && (
         <p className="mb-4 rounded-lg bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 px-3 py-2 text-sm" translate="no">

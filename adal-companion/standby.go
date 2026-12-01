@@ -161,6 +161,7 @@ func myScore() int { return runtime.NumCPU() }
 
 func startStandby(root string) {
 	if os.Getenv("ADAL_STANDBY") == "0" {
+		log.Printf("🏢 ADAL_STANDBY=0: no copy in waiting and no own copy on this PC")
 		return
 	}
 	s := &standbyRunner{root: root, peers: map[string]standbyPeer{}, mainSeen: time.Now(), myID: companionOwnID(root)}

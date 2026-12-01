@@ -658,6 +658,7 @@ async function testRun(db, job) {
 }
 
 // A run that did not start (runPrecheck.js): a notice (the 🔔 list) and the live ring (the 3-s toast on every window).
+const busyTold = new Set()   // runs told once that this PC is busy
 async function notNow(db, job, line) {
   try {
     const name = (await db('profiles').where('id', job.profile_id).first('full_name').catch(() => null))?.full_name || 'A girl'
@@ -682,7 +683,7 @@ async function runJob(db, job) {
     // (A person's press counts from then on, through restarts: services/personPress.js.)
     const nobodyAsked = isNobodys(job)
     // Nobody pressed it and this PC's browser is closed: a free, strong Companion does it.
-    if (LAN_ROBOTS && nobodyAsked && !onDevice(job) && !(await openBrowserIfAny())) await sendToFreeCompanion(db, job)
+    if (chooserOn() && LAN_ROBOTS && nobodyAsked && !onDevice(job) && !(await openBrowserIfAny())) await sendToFreeCompanion(db, job)
     if (nobodyAsked && !onDevice(job) && !(await openBrowserIfAny())) {
       const at = new Date(Date.now() + 2 * 60000).toISOString()
       await db('automation_queue').where('id', job.id).update({
@@ -694,7 +695,7 @@ async function runJob(db, job) {
     }
     // The best PC of the office, chosen by itself at the start (services/selfAssign.js, under a second). Any trouble: here.
     let alone = true
-    try {
+    if (chooserOn()) try {
       const { selfAssign } = await import('./selfAssign.js')
       const line = await selfAssign(db, job, { log: (m) => { alone = m === 'one PC'; if (!alone) console.log(`[share] run #${job.id}: ${m}`) } })
       if (line) { alone = false; await appendLog(db, job.id, line); console.log(`[share] run #${job.id}: ${line}`) }
@@ -703,7 +704,7 @@ async function runJob(db, job) {
     try {
       const H = await import('./hardware.js')
       const hw = H.hardwareNow()
-      if (!onDevice(job) && hw.cores < H.MIN_CORES && process.env.ADAL_HW_GATE !== '0') {
+      if (chooserOn() && !onDevice(job) && hw.cores < H.MIN_CORES && process.env.ADAL_HW_GATE !== '0') {
         const note = `This PC has ${hw.cores} core${hw.cores === 1 ? '' : 's'} and no stronger office PC ${alone ? 'answers' : 'is free'} now: it runs here, slower`
         await appendLog(db, job.id, note)
         console.warn(`[hardware] run #${job.id}: ${note}`)
@@ -733,8 +734,22 @@ async function runJob(db, job) {
     if (!onDevice(job)) {
       const P = await import('./runPrecheck.js')
       const c = await P.precheck(db, job, { pc: process.env.ADAL_PC_NAME || (await import('os')).default.hostname() })
+      // Too busy now (processor, memory): it waits in line on this PC, said once on this PC and the phones — never
+      // moved, never "press Start again" (2026-12-01). (The old choosing: ADAL_RUN_CHOOSER=1.)
+      if (!c.ok && !chooserOn() && ['cpu', 'memory'].includes(c.reason)) {
+        // (Its "Pressed on <this PC>" back — taken off when it was claimed — so no other PC takes it meanwhile.)
+        await db('automation_queue').where('id', job.id).update({ status: 'pending', updated_at: new Date().toISOString(), ...(_ownSlot !== null && runWherePressed() ? { pause_reason: pressedHereTag() } : {}) })
+        if (!busyTold.has(job.id)) {
+          busyTold.add(job.id)
+          const line = `${c.line.replace(/ — wait or use another PC| — close programs you don't need, or use another PC/, '')} — this one starts when it is free`
+          await appendLog(db, job.id, `⏳ ${line}`, 'warn')
+          await notNow(db, job, line)
+          console.warn(`[precheck] run #${job.id} waits in line here: ${line}`)
+        }
+        return
+      }
       if (!c.ok) {
-        const other = ['cpu', 'memory', 'robots'].includes(c.reason) ? await P.otherAble() : ''
+        const other = chooserOn() && ['cpu', 'memory', 'robots'].includes(c.reason) ? await P.otherAble() : ''
         const line = `${c.line}${other ? ` — ${other} can do it now` : ''}`
         await db('automation_queue').where('id', job.id).update({ status: 'paused', pause_reason: `Not started: ${line}`.slice(0, 250), updated_at: new Date().toISOString() })
         await appendLog(db, job.id, `⛔ Not started: ${line}`, 'warn')
@@ -997,12 +1012,17 @@ export async function workingLanes(db, mine = [], now = Date.now()) {
 export const PRESSED = 'Pressed on '
 export const runWherePressed = (env = process.env) => env.ADAL_RUN_WHERE_PRESSED !== '0'
 export const HAND_MS = 90000
+// No choosing of a PC (the owner, 2026-12-01: "remove the brain that chooses for the intelligent PC"): a run works on
+// the PC whose window pressed it, in its own robot window — never moved to a stronger or free PC, never handed on after
+// 90 s. ADAL_RUN_CHOOSER=1: the old choosing (selfAssign, a free Companion, the 90-s hand-over).
+export const chooserOn = (env = process.env) => env.ADAL_RUN_CHOOSER === '1'
 const myNames = () => [process.env.ADAL_PC_NAME, os.hostname()].filter(Boolean).map(s => String(s).toLowerCase())
 /** Pressed at another PC and still its turn there (a row of the queue). Pure but for the clock and the names. */
 export function pressedElsewhere(row, now = Date.now(), names = myNames()) {
   const r = String(row?.pause_reason || '')
   if (!runWherePressed() || !r.startsWith(PRESSED)) return false
   if (names.includes(r.slice(PRESSED.length).trim().toLowerCase())) return false
+  if (!chooserOn()) return true   // that PC's, for as long as it waits (no hand-over)
   // (From when it was pressed: a Continue on an old run sets updated_at — its created_at is long past.)
   return now - new Date(row.updated_at || row.created_at || 0).getTime() < HAND_MS
 }

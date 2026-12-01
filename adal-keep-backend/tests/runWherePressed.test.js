@@ -47,7 +47,8 @@ test('pressed at RPFQ8LN, the main PC on: RPFQ8LN\'s own robots do it, DESKTOP-1
   await db.destroy()
 })
 
-test('pressed elsewhere and not taken in 90 s: the main PC takes it; RPFQ8LN never takes the main PC\'s queue', async () => {
+test('(the old choosing, ADAL_RUN_CHOOSER=1) pressed elsewhere and not taken in 90 s: the main PC takes it; RPFQ8LN never takes the main PC\'s queue', async (t) => {
+  process.env.ADAL_RUN_CHOOSER = '1'; t.after(() => { delete process.env.ADAL_RUN_CHOOSER })
   let db = await queue(0)
   let w = await as('DESKTOP-RPFQ8LN', 3, true)()
   await db('automation_queue').where('id', 1796000000000001).update({ pause_reason: 'Pressed on DESKTOP-U5UO9NM' })
@@ -71,5 +72,8 @@ test('Continue on an old run in another PC\'s window: it is that PC\'s for 90 s 
   const row = { pause_reason: 'Pressed on DESKTOP-RPFQ8LN', created_at: new Date(now - 5 * 3600e3).toISOString(), updated_at: new Date(now - 10e3).toISOString() }
   assert.equal(W.pressedElsewhere(row, now, ['desktop-1acao6s']), true, 'the other PCs leave it')
   assert.equal(W.pressedElsewhere(row, now, ['desktop-rpfq8ln']), false, 'RPFQ8LN takes it')
-  assert.equal(W.pressedElsewhere(row, now + 95e3, ['desktop-1acao6s']), false, 'after 90 s, as before')
+  assert.equal(W.pressedElsewhere(row, now + 95e3, ['desktop-1acao6s']), true, 'no hand-over: still RPFQ8LN\'s after 90 s (no choosing)')
+  process.env.ADAL_RUN_CHOOSER = '1'
+  assert.equal(W.pressedElsewhere(row, now + 95e3, ['desktop-1acao6s']), false, 'the old choosing (ADAL_RUN_CHOOSER=1): handed on after 90 s')
+  delete process.env.ADAL_RUN_CHOOSER
 })

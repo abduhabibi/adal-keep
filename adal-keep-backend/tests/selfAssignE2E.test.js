@@ -5,6 +5,8 @@
  * Chrome stays empty); the next run's PC is "switched off" while it works — nothing closes, nothing answers — and the
  * run ends, said plainly, and is not started again. Skipped without Chrome.
  */
+// (The old choosing of a PC: ADAL_RUN_CHOOSER=1 — off since 2026-12-01, a run works where it was pressed.)
+process.env.ADAL_RUN_CHOOSER = '1'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'fs'

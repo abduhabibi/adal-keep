@@ -92,6 +92,12 @@ export async function precheck(db, job, { pc = os.hostname(), probes = {} } = {}
     const { notNeeded } = await import('./taskGate.js')
     const why = notNeeded({ workflowId: job.workflow_id, profile, open: [], done: [] })
     if (why) return fail('girl', `${profile?.full_name || 'She'}: ${why} — fix her profile, then press Start`)
+    // Google said "Try again later" on Musaned's tick box in this office: its runs wait (signInGate.js).
+    if (key === 'musaned') {
+      const G = await import('./signInGate.js')
+      const until = probes.googleUntil !== undefined ? probes.googleUntil : await G.googleBlockedUntil(db, 'musaned')
+      if (until) return fail('google', `${G.BLOCKED_LINE} (Musaned runs wait until ${new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}) — then press Start`)
+    }
     if (SITE_URL[key]) {
       const r = await (probes.reach || reach)(SITE_URL[key])
       if (!r.ok) return fail('internet', `${site} can't be reached from ${pc} (${r.why}) — check the internet, then press Start`)

@@ -84,7 +84,7 @@ export async function waitForTick(page, opts = {}) {
 
 async function tickWait(page, { onForm, submit, refill = null, restart = null, again = null, isCancelled = null, timeoutMs = 10 * 60000, freshMs = 60000, log = () => {}, pollMs = 300 } = {}, rest) {
   const deadline = Date.now() + timeoutMs
-  let pressed = false, formSince = Date.now(), lastLook = page.__adalLookedAt || 0, errAt = 0
+  let pressed = false, formSince = Date.now(), lastLook = page.__adalLookedAt || 0, errAt = 0, gAt = 0
   const readError = () => page.evaluate(SIGN_IN_ERROR).catch(() => '')
   const startAgain = async (why, tell) => {
     if (!restart) return false
@@ -127,6 +127,9 @@ async function tickWait(page, { onForm, submit, refill = null, restart = null, a
       // The page emptied its own boxes: filled again (never while the person is at it).
       if (refill && Date.now() - (page.__adalInputAt || 0) > 30000) await refill().catch(() => {})
     }
+    // Google says "Try again later" in its box (2026-12-01): nothing a tick can do — the run stops, no retry.
+    const { gateOn, googleBlockOn, BLOCKED_LINE } = await import('./signInGate.js')
+    if (gateOn() && Date.now() - gAt > 3000 && (gAt = Date.now()) && await googleBlockOn(page)) throw Object.assign(new Error(BLOCKED_LINE), { googleBlocked: true })
     const rc = await robotCheck(page)
     if (rc.ticked) {
       // The box says ticked a moment before its token is in the page.

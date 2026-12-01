@@ -2874,6 +2874,35 @@ async function boxDrawn(page, ms) {
  * carries on: the authenticator code and the rest of the work follow.
  */
 async function waitForPersonCaptcha(page, ctx) {
+  // One Musaned sign-in at a time in the office; Google's "Try again later" stops the run and holds the others
+  // (signInGate.js; off: ADAL_SIGNIN_GATE=0).
+  const G = await import('./signInGate.js')
+  const db = ctx.db || null
+  const until = await G.googleBlockedUntil(db, 'musaned')
+  if (until) throw Object.assign(new Error(`${G.BLOCKED_LINE} (until ${new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`), { googleBlocked: true })
+  try {
+    return await G.oneSignIn('musaned', async (waited) => {
+      if (waited) {
+        // Another sign-in went first: this browser may be signed in now — looked at again, no new tick if so.
+        await openPage(page, ctx, MUSANED_ROOT).catch(() => {})
+        const o = await stepOpenMusaned(page, ctx).catch(() => null)
+        if (o && o.onKeycloak === false) { log(ctx, '✓ signed in by the sign-in before — no tick needed'); return 'left' }
+        await stepFillMusanedLogin(page, ctx).catch(() => {})
+      }
+      return await tickNow(page, ctx)
+    }, { db, log: (m) => log(ctx, m), isCancelled: ctx.isCancelled })
+  } catch (e) {
+    if (!e?.googleBlocked) throw e
+    if (!until) {
+      const t = await G.noteGoogleBlock(db, 'musaned')
+      log(ctx, `⛔ Google says "Try again later" on the tick box — the run stops (no retry); Musaned sign-ins in this office wait until ${new Date(t).toLocaleTimeString()}`, 'error')
+      await ctx.notify(`⛔ ${ctx.profileName}: Musaned sign-in blocked by Google`, G.BLOCKED_LINE + '. The other Musaned runs of this office wait until then.', 'warn')
+    }
+    throw e
+  }
+}
+
+async function tickNow(page, ctx) {
   // The person is called when Google's box is drawn, not before (2026-11-23, this PC: the box took ~40 s
   // on a slow line; the person saw an empty space, pressed Sign In, and Musaned said "Invalid Recaptcha").
   const t0 = Date.now()

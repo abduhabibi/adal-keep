@@ -961,6 +961,49 @@ export async function listChats(key) {
     .map(c => ({ id: c.id, name: c.name, group: c.server === 'g.us', at: c.at }))
 }
 
+// ── Messages, from this PC or the phone (2026-12-01, the owner: "send, edit and delete messages from the phone") ──
+// The phone reaches these through its live link to the PC (the same routes as the PC's own page). Off: ADAL_WA_MESSAGES=0.
+const messagesOn = () => process.env.ADAL_WA_MESSAGES !== '0'
+const needMessages = () => { if (!messagesOn()) throw Object.assign(new Error('Messages are switched off on this PC (ADAL_WA_MESSAGES=0)'), { status: 404 }) }
+const chatId = (id) => { const v = String(id || ''); if (!/^[\w.+-]+@(c|g)\.us$/.test(v)) throw Object.assign(new Error('Not a chat'), { status: 400 }); return v }
+const msgView = (m) => ({ id: msgIdOf(m), text: m.body || '', mine: !!m.fromMe, at: Number(m.timestamp) || 0, type: m.type || 'chat', media: !!m.hasMedia })
+async function ownMessage(key, id) {
+  const m = await ready(key).getMessageById(String(id || ''))
+  if (!m) throw Object.assign(new Error('That message is not on this WhatsApp any more'), { status: 404 })
+  if (!m.fromMe) throw Object.assign(new Error('Only your own messages can be changed'), { status: 403 })
+  return m
+}
+/** One chat's newest messages, oldest first. */
+export async function chatMessages(key, id, limit = 40) {
+  needMessages()
+  const chat = await ready(key).getChatById(chatId(id))
+  const list = await chat.fetchMessages({ limit: Math.min(Math.max(Number(limit) || 40, 1), 200) })
+  return { id: chatId(id), name: chat.name || '', messages: list.map(msgView) }
+}
+/** A text message to a chat. */
+export async function sendText(key, id, text) {
+  needMessages()
+  const t = String(text ?? '').trim()
+  if (!t) throw Object.assign(new Error('Type a message first'), { status: 400 })
+  if (t.length > 4000) throw Object.assign(new Error('That message is too long (4,000 letters at most)'), { status: 400 })
+  return msgView(await ready(key).sendMessage(chatId(id), t))
+}
+/** Your own message changed (WhatsApp allows it for about 15 minutes after sending). */
+export async function editText(key, id, text) {
+  needMessages()
+  const t = String(text ?? '').trim()
+  if (!t) throw Object.assign(new Error('Type the new text'), { status: 400 })
+  const done = await (await ownMessage(key, id)).edit(t)
+  if (!done) throw Object.assign(new Error('WhatsApp did not change it — a message can be edited only for about 15 minutes after it was sent'), { status: 409 })
+  return msgView(done)
+}
+/** Your own message deleted — for everyone, or only on this WhatsApp. */
+export async function deleteText(key, id, { everyone = true } = {}) {
+  needMessages()
+  await (await ownMessage(key, id)).delete(!!everyone)
+  return { ok: true, everyone: !!everyone }
+}
+
 /** One number → its chat id (when the agent is not in the chat list yet). */
 export async function chatForNumber(key, number) {
   const digits = String(number || '').replace(/\D/g, '')

@@ -13,6 +13,13 @@ import { byItself } from '../lib/windowNote'
  * what was typed stays; only when the number must be typed does it cover the page.
  */
 let lastIn = 0   // came in, and the PC says no again: not asked over and over
+// Never signed out by itself (2026-12-01, the owner: "no PC ever signs a person out unless they press Log out"): a window
+// that came in before keeps its number and its person, whatever the other PC answers (off, moved, another PC keeps the data
+// now); it says so in a small line, tries again every 20 s, and an Adal Companion's window works on its own copy meanwhile.
+// Only a window that never came in, or one taken off the list on purpose, is asked for the number.
+// Off: localStorage adal_keep_signed_in=0 or VITE_ADAL_KEEP_SIGNED_IN=0 (as before: a refused number is typed again).
+const keepSignedIn = () => { try { if (localStorage.getItem('adal_keep_signed_in') === '0') return false } catch {} return import.meta.env.VITE_ADAL_KEEP_SIGNED_IN !== '0' }
+const ownCopy = () => { if (location.host !== '127.0.0.1:47801') { import('../lib/companionOnline').then(m => { if (m.inCompanion()) location.replace(m.ownCopyAt(location.pathname)) }).catch(() => {}) } }
 export default function PcAccessGate({ onIn, onOut }) {
   const inNow = () => { lastIn = Date.now(); if (byItself() || !onIn) location.reload(); else onIn() }
   const [busy, setBusy] = useState(false)
@@ -20,6 +27,7 @@ export default function PcAccessGate({ onIn, onOut }) {
   const [number, setNumber] = useState('')
   // Coming back by itself (a Companion that joined before): no form, just a moment.
   const [quiet, setQuiet] = useState(() => !!joinInfo().number)
+  const [away, setAway] = useState(false)   // came in before, the other PC does not let it in now
 
   const send = async (n, { auto = false } = {}) => {
     setBusy(true); setError('')
@@ -35,6 +43,13 @@ export default function PcAccessGate({ onIn, onOut }) {
       if (er.response?.data?.suspended) { window.dispatchEvent(new Event('adal-suspended')); return }
       // The main PC not answering for a moment (restarting, an update): tried again, nothing typed.
       if (auto && (!er.response || er.response.status >= 500)) { setTimeout(() => send(n, { auto: true }), 5000); return }
+      // Came in before: never typed again by itself — the person stays, the number stays, tried again in 20 s.
+      if (auto && keepSignedIn()) {
+        setAway(true)
+        if (er.response?.status === 403 || er.response?.status === 409) ownCopy()
+        setTimeout(() => send(n, { auto: true }), 20000)
+        return
+      }
       // A number that is not this main PC's any more: typed again.
       if (er.response?.status === 403) forgetJoin()
       setQuiet(false); setNumber(n); setError(er.response?.data?.error || er.message); setBusy(false)
@@ -58,7 +73,7 @@ export default function PcAccessGate({ onIn, onOut }) {
   useEffect(() => { if (!quiet) onOut?.() }, [quiet])   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (quiet) return (
-    <div role="status" data-reconnecting="" className="fixed left-1/2 top-2 z-[9997] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-lg">Connecting to the other office PC again…</div>
+    <div role="status" data-reconnecting="" className="fixed left-1/2 top-2 z-[9997] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-lg">{away ? 'Office PC not reachable — working on this PC' : 'Connecting to the other office PC again…'}</div>
   )
   const signIn = (e) => { e.preventDefault(); send(number) }
   return (

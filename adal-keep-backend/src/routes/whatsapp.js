@@ -7,6 +7,7 @@
 import express from 'express'
 import os from 'os'
 import { linkLog, sendLinkLog } from '../services/waLinkCode.js'
+import * as W from '../services/whatsapp.js'
 import { lastNumber, keyOf, stateOf, allStates, connect, linkByCode, cancelLink, prepare, openWeb, logout, listChats, chatForNumber, agentRow, agentsOf, sendCV, sendMany, bulk, notifyMany, notices, sendsOf, onChosen, available, agentLimit, roomForAgent, waitingOnly } from '../services/whatsapp.js'
 
 const router = express.Router()
@@ -17,6 +18,7 @@ router.use(async (req, res, next) => {
   requireFeature('whatsapp')(req, res, next)
 })
 const fail = (res, e) => res.status(400).json({ error: e.message })
+const failAs = (res, e) => res.status(e.status || 400).json({ error: e.message })
 const now = () => new Date().toISOString()
 const who = (req) => keyOf(req.query.u ?? req.body?.u)
 const from = (req) => String(req.pcAccess?.name || (req.headers['x-adal-cloud'] ? 'phone' : os.hostname())).slice(0, 80)
@@ -37,6 +39,11 @@ router.post('/whatsapp/prepare', (req, res) => { try { res.json(prepare(req.app.
 router.post('/whatsapp/logout', async (req, res) => { try { await logout(who(req)); res.json(stateOf(who(req))) } catch (e) { fail(res, e) } })
 router.get('/whatsapp/chats', async (req, res) => { try { res.json(await listChats(who(req))) } catch (e) { fail(res, e) } })
 
+// Messages (the PC's page and the phone): one chat, send, edit and delete your own.
+router.get('/whatsapp/chats/:id/messages', async (req, res) => { try { res.json(await W.chatMessages(who(req), req.params.id, req.query.limit)) } catch (e) { failAs(res, e) } })
+router.post('/whatsapp/chats/:id/send', async (req, res) => { try { res.json(await W.sendText(who(req), req.params.id, req.body?.text)) } catch (e) { failAs(res, e) } })
+router.post('/whatsapp/messages/:id/edit', async (req, res) => { try { res.json(await W.editText(who(req), req.params.id, req.body?.text)) } catch (e) { failAs(res, e) } })
+router.post('/whatsapp/messages/:id/delete', async (req, res) => { try { res.json(await W.deleteText(who(req), req.params.id, { everyone: req.body?.everyone !== false })) } catch (e) { failAs(res, e) } })
 router.get('/whatsapp/agents', async (req, res) => {
   const db = req.app.locals.db
   const agents = (await agentsOf(db, who(req)).orderBy('name')).map(agentRow)

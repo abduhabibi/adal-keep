@@ -36,6 +36,8 @@ const TasksPage = lazyPage(() => import('./pages/TasksPage'))
 // fetched only when one is shown (a smaller first download on every start).
 const LockScreen = lazyPage(() => import('./components/LockScreen'))
 import PcAccessGate, { SuspendedScreen } from './components/PcAccessGate'
+import UserSignIn from './components/UserSignIn'
+import { userLoginOn, savedLogin } from './lib/userLogin'
 import api, { joinInfo } from './services/api'
 const IntroWizard = lazyPage(() => import('./pages/SignUpAgency'))   // first-run sign-up (flag), then the first-start wizard
 const SignupBanner = lazyPage(() => import('./pages/SignUpAgency'), m => m.SignupBanner)
@@ -95,6 +97,15 @@ function Shell() {
   const { state, refresh, forgetOpen } = useAuth()
   const [pcGate, setPcGate] = useState(false)
   const [suspended, setSuspended] = useState(false)
+  // Username and password (lib/userLogin.js): the page at the first start only, then kept until Log out.
+  const [signin, setSignin] = useState(null)   // null · 'ask' · 'first' (a window in already: its username and password once)
+  useEffect(() => {
+    if (!GATED || !userLoginOn() || savedLogin()) return
+    // A window that is in already (this PC, or let in before the update) sets its username and password once — nobody locked out.
+    Promise.all([api.get('/login/state'), api.get('/pc-access/status').catch(() => null)]).then(([r, st]) => {
+      if (r.data?.on) setSignin(r.data.here || st?.data?.state === 'approved' || !r.data.accounts ? 'first' : 'ask')
+    }).catch(() => {})
+  }, [])
   useEffect(() => {
     const on = () => { forgetOpen(); import('./lib/pics').then(p => p.clearPics()).catch(() => {}); setSuspended(true) }
     window.addEventListener('adal-suspended', on)
@@ -115,7 +126,8 @@ function Shell() {
   // In again: the pages stay as they are and ask again for what they show.
   const inAgain = () => { setPcGate(false); if (state !== 'ready') refresh(); tellChanged(['*']) }
   if (suspended) return <>{toaster}<SuspendedScreen /></>
-  return <>{pcGate && <PcAccessGate onIn={inAgain} onOut={forgetOpen} />}<Inside /></>
+  if (signin) return <>{toaster}<UserSignIn first={signin === 'first'} onIn={() => { setSignin(null); setPcGate(false); inAgain() }} /></>
+  return <>{pcGate && <PcAccessGate onIn={inAgain} onOut={forgetOpen} onAsk={() => { setPcGate(false); setSignin('ask') }} />}<Inside /></>
 }
 
 function Inside() {

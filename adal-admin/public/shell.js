@@ -362,6 +362,7 @@ function paintReleases(R) {
 async function agencyMore(A, pc) {
   const el = $('#aMore')
   if (!el) return
+  signIns(A, el).catch(() => {})
   const head = document.querySelector('.apage')
   if (head && !$('#aHead')) {
     const best = (moreOf[pc]?.pcs || []).map(p => p.light).sort((x, y) => ({ red: 0, amber: 1, green: 2 })[x] - ({ red: 0, amber: 1, green: 2 })[y])[0] || (A.pcOnline ? 'green' : 'red')
@@ -547,3 +548,31 @@ document.addEventListener('DOMContentLoaded', () => {
   live()
 })
 })()
+
+// Sign-ins (2026-12-01: username and password, no 5-digit number): this agency's users in
+// Supabase keep_users — make one, a new password, off and on again. Its PCs take it in within 5 minutes.
+async function signIns(A, el) {
+  let box = $('#aSignins')
+  if (!box) { el.insertAdjacentHTML('afterend', '<div class="g pad" id="aSignins" style="margin-top:14px"></div>'); box = $('#aSignins') }
+  let rows
+  try { rows = await api('/api/logins?agency=' + encodeURIComponent(A.id)) } catch (e) { box.innerHTML = `<h4>Sign-ins</h4><p class="muted">${esc(e.message)}</p>`; return }
+  if (rows?.missing) { box.innerHTML = '<h4>Sign-ins</h4><p class="muted">Run <b>supabase/keep-users.sql</b> once in Supabase (SQL Editor) first.</p>'; return }
+  box.innerHTML = `<h4>Sign-ins (${rows.length})</h4>
+    <table><tr><th>Username</th><th>Name</th><th>State</th><th>Changed</th><th></th></tr>${rows.map(r => `<tr>
+      <td class="code">${esc(r.username)}</td><td>${esc(r.name || '')}</td>
+      <td>${r.disabled ? '<span class="pill rejected">off</span>' : '<span class="pill approved">on</span>'}</td><td>${esc(ago(r.updated_at))} ago</td>
+      <td style="white-space:nowrap"><button class="ghost" data-reset="${esc(r.username)}">New password</button>
+        <button class="${r.disabled ? 'go' : 'danger'}" data-off="${esc(r.username)}" data-now="${r.disabled ? 1 : 0}">${r.disabled ? 'Turn on' : 'Turn off'}</button></td></tr>`).join('')}</table>
+    <form class="addform" id="signAdd" style="margin-top:8px"><input id="signUser" placeholder="Username" autocomplete="off"><input id="signName" placeholder="Name" autocomplete="off"><input id="signPass" placeholder="Password" type="password" autocomplete="new-password"><button class="go">Add sign-in</button></form>`
+  const set = async (b) => { try { await api('/api/logins/set', { agency: A.id, ...b }); toast('Saved — its PCs take it in within 5 minutes'); signIns(A, el) } catch (e) { tell('Not saved', e.message) } }
+  $('#signAdd').onsubmit = (e) => { e.preventDefault(); set({ username: $('#signUser').value, name: $('#signName').value, password: $('#signPass').value }) }
+  box.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => {
+    const pw = await ask({ title: `New password for ${b.dataset.reset}`, text: 'At least 6 characters. Tell it to the person yourself.', ok: 'Save', input: '' })
+    if (pw) set({ username: b.dataset.reset, password: pw })
+  })
+  box.querySelectorAll('[data-off]').forEach(b => b.onclick = async () => {
+    const off = b.dataset.now !== '1'
+    if (off && !(await ask({ title: `Turn ${b.dataset.off} off?`, text: 'It can no longer sign in, and the phones and PCs it signed in on are suspended.', ok: 'Turn off', danger: true }))) return
+    set({ username: b.dataset.off, disabled: off })
+  })
+}

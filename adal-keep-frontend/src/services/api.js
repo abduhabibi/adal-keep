@@ -149,12 +149,14 @@ if (typeof location !== 'undefined' && !isMainItself() && import.meta.env.VITE_P
 // The person signed in, handed over when this PC's window moves to its own copy (127.0.0.1:47801 is another address, with
 // its own storage): she stays signed in there (2026-12-01, "never signed out by itself"). Never sent to a server; kept
 // only when no one is signed in here yet, then taken out of the address.
-if (typeof location !== 'undefined' && location.hash.includes('adal_staff=')) {
+if (typeof location !== 'undefined' && /adal_(staff|login)=/.test(location.hash)) {
   try {
     const h = new URLSearchParams(location.hash.slice(1))
     const e = JSON.parse(h.get('adal_staff') || 'null')
     if (e?.id && !localStorage.getItem('adal_active_employee')) localStorage.setItem('adal_active_employee', JSON.stringify(e))
-    h.delete('adal_staff')
+    const l = JSON.parse(h.get('adal_login') || 'null')
+    if (l?.username && !localStorage.getItem('adal_login')) localStorage.setItem('adal_login', JSON.stringify(l))
+    h.delete('adal_staff'); h.delete('adal_login')
     history.replaceState(history.state, '', location.pathname + location.search + (h.toString() ? '#' + h.toString() : ''))
   } catch {}
 }

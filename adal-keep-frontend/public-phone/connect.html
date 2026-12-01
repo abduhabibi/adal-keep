@@ -49,6 +49,16 @@
       <div class="msg" id="pairMsg"></div>
     </section>
 
+    <!-- Username and password (2026-12-01: the 5-digit number is gone); off: adal_user_login=0. -->
+    <section id="login" class="hidden">
+      <form id="loginForm" autocomplete="on">
+        <input class="field" id="lUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Username" aria-label="Username">
+        <input class="field" id="lPass" name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+        <button id="lGo" type="submit">Sign in</button>
+      </form>
+      <div class="msg" id="loginMsg"></div>
+    </section>
+
     <section id="wait" class="hidden">
       <div class="spin"></div>
       <p id="waitMsg">Connecting…</p>

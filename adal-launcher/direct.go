@@ -111,7 +111,14 @@ func isOurMain(root, u string, wait time.Duration) bool {
 	}
 	number := savedNumber(root)
 	if number == "" {
-		return strings.TrimRight(u, "/") == mainPCURL(root)
+		if strings.TrimRight(u, "/") == mainPCURL(root) {
+			return true
+		}
+		// Signed in with a username (userjoin.go): our PC at a new address says the sign-in is its agency's.
+		if k := savedLogin(root); k != nil && userLoginOn(root) {
+			return tokenCheck(&http.Client{Timeout: wait}, u, k.Token)
+		}
+		return false
 	}
 	return numberCheck(u, number)
 }

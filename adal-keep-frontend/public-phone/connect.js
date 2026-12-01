@@ -189,7 +189,19 @@ function startLogin(msg = '') {
     if (!CFG.url) return startLogin('This app was built without the online address — ask Adal for a new app.')
     $('lGo').disabled = true
     $('loginMsg').className = 'msg'; $('loginMsg').textContent = 'Signing in…'
-    try { await signIn(u, p); open() }
+    try {
+      // An Adal Companion PC: the agency's PC on this network opens directly (fast, no internet) —
+      // AdalKeep.exe asks them (adal-launcher userjoin.go); with internet, the agency's PC list too.
+      if (ON_COMPANION) {
+        const lan = async (pcs) => (await tellLauncher('/lan-login', { username: u, password: p, pcs }).then(r => r.json()).catch(() => ({})))?.url
+        let url = await lan([])
+        let why = null
+        if (!url) { const pc = await signIn(u, p).catch(e => { why = e; return null }); url = await lan(pc?.pcs || []); if (!url && pc) return open() }
+        if (url) return location.replace(url)
+        throw why || new Error('Wrong username or password, or no office PC answers.')
+      }
+      await signIn(u, p); open()
+    }
     catch (er) {
       $('lPass').value = ''; $('lGo').disabled = false
       startLogin(/fetch|network/i.test(er.message) ? 'No internet — connect to the internet and try again.' : er.message)

@@ -3,6 +3,7 @@
  *   GET  /login/state           { on, accounts, here } — on: the username page (off: the 5-digit one)
  *   POST /login {username, password, name}  right: { user, token, key } (key: this PC's door, for another computer)
  *   POST /login/token {token, name}         the long-lived sign-in again (any PC of the agency): { user, key }
+ *   POST /login/check {token}               is the sign-in this agency's? { ok } (lets nothing in)
  *   POST /login/first {username, password}  (a window let in already, asked once after the update) a sign-in of the agency, or a new one
  *   POST /login/logout                       Log out: this window's key off the list
  * Off: ADAL_USER_LOGIN=0.
@@ -62,6 +63,17 @@ router.post('/login/token', off, async (req, res) => {
     const key = door(req, res, user)
     if (key === false) return
     res.json({ ok: true, user: who(user), ...(key ? { key } : {}) })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// Is this a PC of the agency this sign-in belongs to? (AdalKeep.exe looking for its PC at a new
+// address.) Lets nothing in, gives no key.
+router.post('/login/check', off, async (req, res) => {
+  if (tooMany(req)) return res.status(429).json({ ok: false })
+  try {
+    const ok = !!(await checkToken(req.app.locals.db, req.body?.token))
+    if (!ok) missed(req)
+    res.json({ ok })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 

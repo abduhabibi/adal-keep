@@ -166,6 +166,64 @@ func joinByNumber(root, number, typed string) (string, string) {
 	return strings.TrimRight(u, "/") + "/?adal_companion=1&adal_repair=1#" + hand, ""
 }
 
+// joinByLogin: the agency's PC that takes this username and password (the saved address, a typed
+// one, the agency's PC list, the PCs on this network), saved; the address the window opens, with
+// the door key and the kept sign-in after # (userjoin.go).
+func joinByLogin(root, username, password, typed string, pcs []agencyPC) (string, string) {
+	username = strings.TrimSpace(username)
+	if username == "" || password == "" {
+		return "", "Type the username and password."
+	}
+	saveAgencyPCs(root, pcs)
+	var list []string
+	seen := map[string]bool{}
+	add := func(u string) {
+		u = strings.TrimRight(u, "/")
+		if u != "" && !seen[u] {
+			seen[u] = true
+			list = append(list, u)
+		}
+	}
+	add(normalizeMainURL(typed))
+	add(mainPCURL(root))
+	for _, u := range pcAddresses(append(pcs, agencyPCs(root)...)) {
+		add(u)
+	}
+	for _, p := range foundPCs(2500 * time.Millisecond) {
+		add(p["url"])
+	}
+	host, _ := os.Hostname()
+	cid := companionID(root)
+	c := &http.Client{Timeout: 8 * time.Second}
+	u, a, status := firstLogin(list, func(u string) (int, loginAnswer) { return loginAt(c, u, username, password, host, cid) })
+	if u == "" {
+		switch status {
+		case 401:
+			return "", "Wrong username or password."
+		case 429:
+			return "", "Too many tries — wait 10 minutes."
+		}
+		return "", words("Not found. Is the office PC on, with Adal Keep open?", "No office PC answers. Is it on, with Adal Keep open, and this PC on the same network? From another branch type its address too.")
+	}
+	save := func(root, u string) error { return saveTypedMainURLWith(root, u, "") }
+	if strings.TrimRight(normalizeMainURL(typed), "/") != u {
+		save = func(root, u string) error { return saveFoundMainURL(root, u, "") }
+	}
+	if err := save(root, u); err != nil {
+		return "", "Could not save it: " + err.Error()
+	}
+	if err := saveLogin(root, a); err != nil {
+		logf("could not keep the sign-in: %v", err)
+	}
+	logf("signed in as %s on %s", a.User.Username, u)
+	chosenMainPC(root)
+	hand := loginHand(savedLogin(root), a.Key, cid)
+	if !hasOnlinePages(root) {
+		return u + "/#" + hand, ""
+	}
+	return strings.TrimRight(u, "/") + "/?adal_companion=1&adal_repair=1#" + hand, ""
+}
+
 // saveFoundMainURL: written the way the Companion writes it (so it may
 // update it), with the main PC's number.
 func saveFoundMainURL(root, u, number string) error {
@@ -199,7 +257,9 @@ func startConnectPage(root string) bool {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if shortWordsOn() {
+		if userLoginOn(root) {
+			fmt.Fprint(w, loginPage)
+		} else if shortWordsOn() {
 			fmt.Fprint(w, connectPageShort)
 		} else {
 			fmt.Fprint(w, connectPage)
@@ -226,7 +286,13 @@ func startConnectPage(root string) bool {
 			return
 		}
 		res := map[string]any{}
-		if u, msg := joinByNumber(root, cleanNumber(r.FormValue("number")), r.FormValue("address")); u != "" {
+		join := func() (string, string) {
+			if userLoginOn(root) {
+				return joinByLogin(root, r.FormValue("username"), r.FormValue("password"), r.FormValue("address"), nil)
+			}
+			return joinByNumber(root, cleanNumber(r.FormValue("number")), r.FormValue("address"))
+		}
+		if u, msg := join(); u != "" {
 			res["url"] = u
 		} else {
 			res["error"] = msg
@@ -277,4 +343,33 @@ const n=document.getElementById('number');n.oninput=()=>{n.value=n.value.replace
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();err.textContent='Looking for the main PC with that number…';
 try{const r=await (await fetch('/set',{method:'POST',headers:{'X-Adal':'1'},body:new URLSearchParams(new FormData(e.target))})).json();
 if(r.url){err.textContent='';location.href=r.url}else err.textContent=r.error}catch(x){err.textContent=String(x)}};
+</script></body></html>`
+
+// loginPage: Username and Password, nothing else (the address only for another branch).
+const loginPage = `<!doctype html><html><head><meta charset="utf-8"><title>Adal Keep</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#cbd5e1;--brand:#0d9488;--bad:#dc2626;--ok:#047857}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--ink:#f1f5f9;--mute:#94a3b8;--line:#475569;--bad:#f87171;--ok:#6ee7b7}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh}
+.c{background:var(--card);width:min(380px,calc(100vw - 32px));padding:28px;border-radius:16px;box-shadow:0 4px 24px #0002;text-align:center}
+h1{font-size:22px;margin:0 0 8px}
+form{display:grid;gap:10px;margin-top:16px}input{min-width:0;padding:12px;border:2px solid var(--line);border-radius:12px;font:inherit;background:transparent;color:inherit}
+input:focus{outline:none;border-color:var(--brand)}
+button{padding:12px 16px;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
+#err{color:var(--bad);min-height:1.5em}#left{color:var(--ok)}details{color:var(--mute);font-size:14px;text-align:left}
+</style></head><body><div class="c">
+<p id="left" hidden></p>
+<h1>Adal Keep</h1>
+<form id="f" autocomplete="on"><input name="username" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required>
+<input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+<details><summary>Office PC in another branch?</summary><input name="address" placeholder="Its address" style="width:100%;margin-top:6px;box-sizing:border-box"></details>
+<button id="go">Sign in</button></form>
+<p id="err"></p>
+</div><script>
+const q=new URLSearchParams(location.search), err=document.getElementById('err'), go=document.getElementById('go');
+if(q.has('left')){const l=document.getElementById('left');l.hidden=false;l.textContent='Logged out'+(q.get('left')?' of '+q.get('left'):'')+'.'}
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();err.textContent='Signing in…';go.disabled=true;
+try{const r=await (await fetch('/set',{method:'POST',headers:{'X-Adal':'1'},body:new URLSearchParams(new FormData(e.target))})).json();
+if(r.url){err.textContent='';location.href=r.url}else{err.textContent=r.error;e.target.password.value='';go.disabled=false}}catch(x){err.textContent=String(x);go.disabled=false}};
 </script></body></html>`

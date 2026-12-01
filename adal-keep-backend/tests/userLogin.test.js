@@ -101,6 +101,9 @@ test('still signed in after a restart with no internet: the kept sign-in opens a
   const db2 = await agencyDb()
   await db2('users').insert(await db('users').select('*'))
   const pc2 = await pcServer(db2)
+  // AdalKeep.exe finding its PC at a new address: the check says yes and lets nothing in.
+  const chk = await pc2.call('POST', '/api/login/check', { token: JSON.parse(kept).token }, { ip: '192.168.1.40' })
+  assert.deepEqual(chk.data, { ok: true }); assert.equal(chk.data.key, undefined)
   const r = await win.resume(postOf(pc2, { ip: '192.168.1.40' }), 'Desk 3')
   assert.ok(r.key)
   assert.equal((await pc2.call('GET', '/api/profiles', null, { key: r.key, ip: '192.168.1.40' })).status, 200)
@@ -157,6 +160,7 @@ test('Adal Keep Admin turns a user off: no sign-in, no kept sign-in; a new passw
   assert.equal((await pc.call('POST', '/api/login', { username: 'hana', password: 'hana-pass-1' }, { ip: '192.168.1.50' })).status, 401)
   assert.equal((await pc.call('POST', '/api/login/token', { token: win.savedLogin().token }, { ip: '192.168.1.50' })).status, 401)
   assert.equal(win.savedLogin().username, 'Hana')   // the window itself keeps it (it only shows "not reachable")
+  assert.equal((await pc.call('POST', '/api/login/check', { token: win.savedLogin().token }, { ip: '192.168.1.50' })).data.ok, false)
 
   await adminSet({ username: 'hana', password: 'new-pass-22', disabled: false })
   await takeAdminChanges(db, call, AG)

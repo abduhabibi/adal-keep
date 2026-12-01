@@ -6,6 +6,8 @@ import { lazyPart } from '../lib/pageCode'
 import toast from 'react-hot-toast'
 
 const BrowserView = lazyPart(() => import('./BrowserView'))
+import { openRobotWindow } from './RobotWindow'
+import { noInnerBrowser } from '../lib/noInnerBrowser'
 
 /**
  * The sidebar's Browsers ("Adal Browser", asked on 2026-11-21): every robot
@@ -43,7 +45,7 @@ export default function BrowsersSection({ collapsed = false }) {
     <div className={`pt-3 mt-3 border-t ak-side-sep ${collapsed ? 'px-0' : ''}`}>
       <div className={`flex items-center gap-2 px-3 pb-1 text-[11px] font-bold uppercase tracking-wide opacity-70 ${collapsed ? 'justify-center px-0' : ''}`} title="Browsers">
         <Icon name="monitor" size={14} />
-        {!collapsed && <span className="truncate">Browsers</span>}
+        {!collapsed && <span className="truncate">{noInnerBrowser() ? 'Robots' : 'Browsers'}</span>}
         {need > 0 && <span className="ml-auto rounded-full bg-amber-500 px-1.5 text-[10px] text-white">{need}</span>}
       </div>
       {watch?.on && watch.can && (
@@ -57,7 +59,7 @@ export default function BrowsersSection({ collapsed = false }) {
       <ul className="space-y-0.5">
         {list.map(b => (
           <li key={b.key}>
-            <button type="button" onClick={() => setOpen(b.key)}
+            <button type="button" onClick={() => (noInnerBrowser() ? openRobotWindow(b.key) : setOpen(b.key))}
               title={`${b.site} · ${b.girl || ''} · ${b.pc} · ${b.task || b.status}`}
               className={`ak-side-link w-full text-left ${collapsed ? 'justify-center px-0' : ''}`}>
               <span className={`h-2 w-2 shrink-0 rounded-full ${b.needs_you ? 'bg-amber-500 animate-pulse' : b.status === 'Working' || b.status === 'Copying' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
@@ -71,7 +73,7 @@ export default function BrowsersSection({ collapsed = false }) {
           </li>
         ))}
       </ul>
-      {open && createPortal(<Suspense fallback={null}><BrowserView runId={open} title={list.find(b => b.key === open)?.site} onClose={() => setOpen(null)} /></Suspense>, document.body)}
+      {open && !noInnerBrowser() && createPortal(<Suspense fallback={null}><BrowserView runId={open} title={list.find(b => b.key === open)?.site} onClose={() => setOpen(null)} /></Suspense>, document.body)}
     </div>
   )
 }

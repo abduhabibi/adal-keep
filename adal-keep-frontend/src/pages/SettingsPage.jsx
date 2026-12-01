@@ -13,6 +13,7 @@ import { getTheme, applyTheme } from '../lib/theme'
 import { getLang, setLang } from '../lib/i18n'
 import { whoAmI } from '../lib/tutor'
 import TutorCard from '../components/TutorCard'
+import RobotCapacity from '../components/RobotCapacity'
 import ThisPcCard from '../components/ThisPcCard'
 import MainPCCard from '../components/MainPCCard'
 import AgencyPCsCard from '../components/AgencyPCsCard'
@@ -285,7 +286,7 @@ export default function SettingsPage() {
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Insurance"><InsuranceCard /></ErrorBoundary>}
       </>}
       {tab === 'health' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Health"><AutomationHealthCard /></ErrorBoundary>}
-      {tab === 'thispc' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="This PC"><ThisPcCard /></ErrorBoundary>}
+      {tab === 'thispc' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="This PC"><RobotCapacity /><ThisPcCard /></ErrorBoundary>}
       {tab === 'integrations' && <>
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned code"><MusanedCodesCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="EPRO signature"><EproSignatureCard /></ErrorBoundary>}

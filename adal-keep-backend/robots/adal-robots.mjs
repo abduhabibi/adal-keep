@@ -36,6 +36,7 @@ const BACK = path.resolve(HERE, '..')
 const PORT = Number(process.env.ADAL_ROBOTS_PORT) || 4010
 const CPU_LIMIT = Number(process.env.ADAL_ROBOTS_CPU) || 0.8
 
+let CAP = null
 const say = (...a) => console.log(new Date().toISOString().slice(11, 19), '[robots]', ...a)
 
 /** The token Adal Keep sends with each call (data/robots-token, made once, this PC only). */
@@ -126,7 +127,7 @@ async function main() {
   let runningNow = () => 0
   const { codeStamp } = await import('../src/services/robotsLink.js')
   const code = codeStamp(BACK)   // its code when it started: Adal Keep starts it again after an install (robotsLink.restartOnNewCode)
-  app.get('/health', (req, res) => res.json({ ok: true, program: 'Adal Robots', pid: process.pid, up_s: Math.round(process.uptime()), here: E.robotsMayRunHere({ main: mainHere }), running: runningNow(), code }))
+  app.get('/health', (req, res) => res.json({ ok: true, program: 'Adal Robots', pid: process.pid, up_s: Math.round(process.uptime()), here: E.robotsMayRunHere({ main: mainHere }), running: runningNow(), code, capacity: (() => { try { const c = CAP?.capacityNow(); return c ? { n: c.n, threads: c.threads, total_mb: c.totalMB, free_mb: c.freeMB, robot_mb: c.tabMB, measured: c.measured, why: c.why } : null } catch { return null } })() }))
   // Everything else: Adal Keep only (its token), never another program or PC.
   app.use((req, res, next) => (req.get('x-adal-robots') === token ? next() : res.status(403).json({ error: 'Adal Robots answers Adal Keep only' })))
   // Adal Keep: new code is installed — stops when no run works (started again by the launcher / the service / Adal Keep).
@@ -147,6 +148,9 @@ async function main() {
   say(`working (pid ${process.pid}), this PC only on 127.0.0.1:${PORT}`)
 
   const worker = await import('../src/services/worker.js')
+  // How many robots at once on this PC (capacity.js; off: ADAL_PARALLEL_RUNS=0): measured now and every 2 minutes.
+  CAP = await import('../src/services/capacity.js')
+  CAP.startCapacity({ runs: () => { try { return worker.queueSnapshot().running.length } catch { return 0 } }, log: (m) => say(m) })
   runningNow = () => { try { return worker.queueSnapshot().running.length } catch { return 0 } }
   const ended = (await import('./lastEnd.mjs')).watchLastEnd(process.env.ADAL_ROBOTS_DATA || path.join(BACK, 'data'), { say, running: () => worker.queueSnapshot().running.length })
   // A weak PC: no new run while one of ours works and the processor is over 80 % busy (robots/gate.mjs).

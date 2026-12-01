@@ -12,7 +12,8 @@
  */
 
 export function createRunQueue({ max = 3, claimNext, runJob, isIdle = () => false, laneOf = () => '', log = console.log, warn = console.error } = {}) {
-  const limit = Math.max(1, Number(max) || 1)
+  // max: a number, or a function read at each start (capacity.js: this PC's number, looked at again live).
+  const limit = () => Math.max(1, Number(typeof max === 'function' ? max() : max) || 1)
 
   // runId -> { runId, workflowId, profileId, startedAt } for runs working now
   const running = new Map()
@@ -32,7 +33,7 @@ export function createRunQueue({ max = 3, claimNext, runJob, isIdle = () => fals
       lane: laneOf(job) || '',
       startedAt: new Date().toISOString(),
     })
-    log(`[runs] run #${runId} ${job.workflow_id} (profile ${job.profile_id}) started — ${running.size}/${limit} working`)
+    log(`[runs] run #${runId} ${job.workflow_id} (profile ${job.profile_id}) started — ${running.size}/${limit()} working`)
     Promise.resolve()
       .then(() => runJob(job))
       .catch(e => warn(`[runs] run #${runId} crashed: ${e?.message || e}`))
@@ -46,13 +47,15 @@ export function createRunQueue({ max = 3, claimNext, runJob, isIdle = () => fals
   // not hold a slot, so the next click starts at once (asked on 2026-11-17).
   const working = () => [...running.keys()].filter(id => !isIdle(id)).length
   async function fill() {
-    while (working() < limit) {
+    while (working() < limit()) {
       // Runs still finishing here are skipped even if their row already says
       // pending again (a resume clicked a moment early): one row, one run.
       // One run at a time on each site and account (its one tab): a run of a site and account another run
       // still holds — working, or waiting there for a code or a captcha — waits for it (lanes).
       const lanes = new Set([...running.values()].map(r => r.lane).filter(Boolean))
-      const job = await claimNext([...running.keys()], lanes)
+      // (Never two runs on the same girl at once.)
+      const profiles = new Set([...running.values()].map(r => r.profileId).filter(x => x != null).map(Number))
+      const job = await claimNext([...running.keys()], lanes, profiles, working())
       if (!job) break
       start(job)
     }
@@ -71,6 +74,6 @@ export function createRunQueue({ max = 3, claimNext, runJob, isIdle = () => fals
   return {
     drain,
     isRunning: (runId) => running.has(Number(runId)),
-    snapshot: () => ({ max: limit, running: [...running.values()] }),
+    snapshot: () => ({ max: limit(), running: [...running.values()] }),
   }
 }

@@ -190,6 +190,7 @@ export async function beatData(db, { agencyName = null } = {}) {
     net: net ? { rtt_ms: net.rtt_ms, mbps: net.mbps, ok: net.ok } : null,
     net_type: netType(),
     robots: await robots(db),
+    capacity: await import('./capacity.js').then(C => { const c = C.readCapacity(); return { n: c.n, threads: c.threads, total_mb: c.totalMB, robot_mb: c.tabMB, why: c.why } }).catch(() => null),
     held: st().held ? { at: st().held.at, note: st().held.note || '' } : null,
     uptime_min: Math.round(process.uptime() / 60),
     last_error: errs.length ? { at: errs[errs.length - 1].at, line: hide(errs[errs.length - 1].line).slice(0, 240) } : null,

@@ -204,6 +204,11 @@ router.get('/automations/:id/robot-window', async (req, res) => {
     res.set('Cache-Control', 'no-store').json({ pc: (await import('os')).default.hostname(), window: !noWindows() && !!tabOfRun(req.params.id) })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
+// Settings → Robots: "This PC can do N robots at once — …" (capacity.js, measured by Adal Robots).
+router.get('/automations/capacity', async (req, res) => {
+  try { res.set('Cache-Control', 'no-store').json((await import('../services/capacity.js')).readCapacity()) }
+  catch (e) { res.status(500).json({ error: e.message }) }
+})
 router.get('/companion/robot-browsers', async (req, res) => {
   const { liveDevices } = await import('../services/remoteBrowsers.js')
   res.json(liveDevices())

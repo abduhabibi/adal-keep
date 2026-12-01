@@ -21,6 +21,8 @@
  *   - The phone named no account (or none matches): the robot waiting longest,
  *     else the one waiting LMIS tab; nobody at all: every PC's tray (Copy).
  */
+import * as R from './codeRouter.js'
+const codeRouterOn = () => R.routerOn()
 const codes = []    // { code, from, account, at, got, used, forRun }
 const waiters = []  // { id, run, account, since }
 const TTL = 10 * 60000
@@ -73,9 +75,18 @@ let pending = Promise.resolve()
 /** Tests: wait until the last code found its robot, its tab (or the trays). */
 export const settled = () => pending
 
-export function addSmsCode({ code, from = '', account = '', at = Date.now(), sim = 0 } = {}, { db = null } = {}) {
+export function addSmsCode({ code, from = '', account = '', at = Date.now(), sim = 0, text = '', site = '', phone = '' } = {}, { db = null } = {}) {
   const c = String(code || '').replace(/\D/g, '')
   if (c.length < 4 || c.length > 8) throw Object.assign(new Error('Not a code'), { status: 400 })
+  // One number, many accounts (codeRouter.js): the code to its one waiting sign-in's agency, as a notice; nobody
+  // types it but a person. (The phone forwards LMIS texts: site LMIS when it names none.) Off: ADAL_CODE_ROUTER=0.
+  if (codeRouterOn()) {
+    pending = R.routeText(db, { code: c, from, text, site: site || R.siteOfText(from, text) || 'lmis', phone, at: Number(at) || Date.now() }).then(async r => {
+      if (r.to === 'request') return R.sendToAgency(db, r.request, c)
+      console.log(`[sms] a code came from the phone — code with no waiting sign-in (${r.why}), kept 10 minutes`)
+    }).catch(e => console.warn('[sms]', e.message))
+    return { ok: true, to: 'router' }
+  }
   const now = Date.now()
   while (codes.length && now - codes[0].got > TTL) codes.shift()
   // The same SMS twice (the phone tried again): once.
@@ -168,6 +179,7 @@ export function takeSmsCode(since = 0, waiter = null) {
 
 /** The codes of the last 10 minutes nothing was given, newest first (every PC's tray shows them). */
 export function listSmsCodes() {
+  if (codeRouterOn()) return R.looseCodes().map(l => ({ code: l.code, account: l.label, site: l.site, at: l.got, used: false }))
   const now = Date.now()
   return codes.filter(c => now - c.got <= TTL && c.forRun == null).map(c => ({ code: c.code, account: c.account, at: c.got, used: c.used })).reverse()
 }

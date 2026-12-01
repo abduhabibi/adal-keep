@@ -417,6 +417,7 @@ async function stepLogin$raw(page, ctx) {
   try { return await stepLoginNow(page, ctx) } finally {
     release()
     if (ctx.__smsWaiter) { const { stopWaiting } = await import('./smsCodes.js'); stopWaiting(ctx.__smsWaiter); ctx.__smsWaiter = null }
+    if (ctx.__codeWait) { const { codeDone } = await import('./codeRouter.js'); await codeDone(ctx.db, ctx.__codeWait); ctx.__codeWait = null }
   }
 }
 
@@ -530,6 +531,16 @@ async function stepLoginNow(page, ctx) {
   await pw.click({ clickCount: 3 })
   await pw.type(ctx.login_password, { delay: 30 })
 
+  // One LMIS code at a time in the agency (codeRouter.js): while another sign-in waits for its code, this one does
+  // not ask for a second — a text could then be meant for either.
+  const R = await import('./codeRouter.js')
+  if (R.routerOn()) {
+    for (const end = Date.now() + 10 * 60e3; Date.now() < end && await R.siteBusy(ctx.db, 'lmis');) {
+      if (ctx.isCancelled?.()) break
+      if (!ctx.__heldNote) { ctx.__heldNote = 1; log(ctx, '⏳ another LMIS sign-in waits for its SMS code — this one waits, so each code is meant for one sign-in') }
+      await sleep(5000)
+    }
+  }
   log(ctx, 'clicking Sign In')
   const clickRes = await clickByText(page, 'Sign In', { timeout: 15000 })
   if (!clickRes.ok) {
@@ -565,6 +576,21 @@ async function stepLoginNow(page, ctx) {
     // keeps no codes) and the run waits up to 10 minutes. Sign In is never
     // pressed again meanwhile.
     if (await asksForCode(page)) {
+      if (!codeSince && R.routerOn()) {
+        // The code's text goes to this agency's PCs and phones as a notice; a person types it into the page.
+        codeSince = Date.now()
+        const masked = await page.evaluate(() => (/\+?[0-9][0-9*•xX ]{5,}[0-9]/.exec(document.body?.innerText || '') || [''])[0]).catch(() => '')
+        ctx.__codeWait = await R.requestCode(ctx.db, { account: ctx.account_name || ctx.accountName || ctx.login_value || '', site: 'lmis', masked, run: ctx.runId || null })
+        log(ctx, '📱 LMIS asks for the SMS code — its text goes to this agency\'s PCs and phones; a person types it into the page (up to 10 min)')
+        await ctx.notify(`🖐 ${ctx.profileName}: type the LMIS SMS code into the page`,
+          'The code is shown on every PC and phone of this agency when the text comes. Type it into LMIS; Adal Keep continues by itself.', 'info', { login: page }).catch(() => {})
+      }
+      if (R.routerOn()) {
+        if (Date.now() - codeSince > 10 * 60 * 1000) throw new Error('Nobody typed the LMIS SMS code within 10 minutes')
+        lastClick = Date.now()
+        await sleep(1000)
+        continue
+      }
       if (!codeSince) {
         codeSince = Date.now()
         log(ctx, '📱 LMIS asks for the SMS code — waiting for a person to type it (up to 10 min)')

@@ -1,6 +1,8 @@
 // LMIS's SMS code from the agency's phone (asked on 2026-11-16): to the robot
 // that pressed Sign In (the same LMIS account's), typed there and shown in no
 // tray; nobody in Adal Keep asked for it — every PC's tray shows it.
+// (The off path: ADAL_CODE_ROUTER=0. One number for many accounts: tests/codeRouter.test.js.)
+process.env.ADAL_CODE_ROUTER = '0'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 

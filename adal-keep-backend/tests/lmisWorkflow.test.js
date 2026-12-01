@@ -416,7 +416,33 @@ test('LMIS police-certificate robot on a mock LMIS', { skip: (!CHROME && 'no Chr
     await page.close()
   })
 
-  await t.test('4. sign-in: the SMS code is left to a person; only the code given goes in', async () => {
+  await t.test('4a. sign-in, one number for many accounts (codeRouter.js): the robot records its waiting request, never types the code; a person types it into the page and the run carries on', async () => {
+    events.length = 0
+    const R = await import('../src/services/codeRouter.js')
+    const page = await runTab(9004)
+    const { ctx, asks, logs } = mkCtx({ runId: 9004 })
+    const p = L.stepLogin(page, ctx)
+    let err = null
+    p.catch(e => { err = e })
+    assert.ok(await waitFor(async () => (await R.waiting(ctx.db || null)).length > 0 || err, 40000), 'its waiting request\n' + logs.join('\n'))
+    assert.equal(err, null)
+    const [w] = await R.waiting(ctx.db || null)
+    assert.equal(w.site, 'lmis'); assert.equal(w.run, 9004)
+    await sleep(3000)
+    assert.equal(asks.length, 0, 'no box that the robot would type from')
+    assert.equal(of('codeInput').length, 0, 'no code typed by the robot')
+    assert.equal(of('verify').length, 0)
+    // The person, at the page: types the code and presses Verify.
+    const { typeCodeInto, pressCodeButton } = await import('../src/services/tabManager.js')
+    await typeCodeInto(page, LOGIN.code); await sleep(300); await pressCodeButton(page)
+    await p
+    assert.deepEqual(of('verify').map(e => e.code), [LOGIN.code])
+    assert.equal((await R.waiting(ctx.db || null)).length, 0, 'the request is given back')
+    await page.close()
+  })
+
+  await t.test('4. (off: ADAL_CODE_ROUTER=0) sign-in: the SMS code is left to a person; only the code given goes in', async () => {
+    process.env.ADAL_CODE_ROUTER = '0'
     events.length = 0
     const page = await runTab(9005)
     const { ctx, notes, asks, logs } = mkCtx({ runId: 9005 })

@@ -105,7 +105,7 @@ let saidAt = 0
 export function say(where, e) { if (Date.now() - saidAt > 60000) { saidAt = Date.now(); console.warn(`[licence] ${where}: ${e?.message || e} — Adal Keep stays open`) } }
 
 /**
- * What locks this PC, or null. Never throws: a part that fails counts as "no lock", but a
+ * What locks this PC, or null — only a lock Adal signed (Admin → Lock). Never throws: a part that fails counts as "no lock", but a
  * signed lock already seen stays while that part cannot be read.
  *   pc   gives this PC's number;  follow  gives {licence, cutOff} on a Companion, or null
  */
@@ -121,7 +121,11 @@ export function lockNow({ pc, follow }) {
   if (lock) return (held = lock)
   if (failed && held) return held
   held = null
-  return cut ? { at: null, note: `This PC was ${cut} by the main PC.` } : null
+  // A PC removed from the office (cut off) is not locked (the owner, 2026-12-01: "never lock any agency until
+  // you have received lock button from adal admin"): only Adal's signed Lock locks. Being cut off stops its
+  // copying with the other PCs (routes/sync.js answers it 403), not its own work.
+  void cut
+  return null
 }
 
 /** Tests only: the licence in use, without a signature / everything forgotten, as after a restart. */

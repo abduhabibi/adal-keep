@@ -243,7 +243,7 @@ func uploadToIngest(filePath, filename string) {
 	case err == nil:
 		return
 	case err == errLocked:
-		log.Printf("🔒 Not sent yet (%s is locked until it is paid for): %s", serverDisplayName, filename)
+		log.Printf("🔒 Not sent yet (%s is locked by Adal): %s", serverDisplayName, filename)
 		queueForRetry(filePath, filename)
 		return
 	case isRejected(err):

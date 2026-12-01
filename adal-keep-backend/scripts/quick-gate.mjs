@@ -26,7 +26,7 @@ export const KEY_TESTS = {
   labour_id: ['labourId.test.js', 'labourIdRule.test.js'],
   updates: ['updatesV2.test.js', 'updateSupabaseOnly.test.js', 'lanUpdate.test.js', 'peerUpdate.test.js'],
   access: ['networkGate.test.js', 'cloudGuard.test.js'],
-  admin: ['suspendEndToEnd.test.js', 'usageNumbers.test.js', 'adminLock.test.js'],
+  admin: ['suspendEndToEnd.test.js', 'lockPath.test.js', 'usageNumbers.test.js', 'adminLock.test.js'],
 }
 const LIMIT_MS = 5 * 60_000
 

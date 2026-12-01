@@ -82,7 +82,17 @@ export async function oneTabPerSite(browser, { log = (m) => console.log('[site-t
 }
 
 /** Opens the tab of each site that has none. → the keys opened. */
-export async function ensureSiteTabs(browser, { log = (m) => console.log('[site-tabs] ' + m), sites = STANDING } = {}) {
+// One round at a time (2026-12-01: on a busy PC a round still opening its tabs — each a few seconds — met the next one,
+// which opened the sites the first had not reached yet: Tasheer twice). A round that finds another still going opens
+// none. Off: ADAL_SITE_TAB_ONE_ROUND=0.
+let roundGoing = null
+export async function ensureSiteTabs(browser, opts = {}) {
+  if (process.env.ADAL_SITE_TAB_ONE_ROUND === '0') return ensureSiteTabsNow(browser, opts)
+  if (roundGoing) return []
+  roundGoing = ensureSiteTabsNow(browser, opts)
+  try { return await roundGoing } finally { roundGoing = null }
+}
+async function ensureSiteTabsNow(browser, { log = (m) => console.log('[site-tabs] ' + m), sites = STANDING } = {}) {
   if (!siteTabsOn() || !browser) return []
   const opened = []
   try {

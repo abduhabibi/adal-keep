@@ -25,9 +25,17 @@ test('standing tabs: open, adopt, one a site, sign in needed, memory', { skip: !
   const pp = (await import('puppeteer-core')).default
   const b = await pp.launch({ executablePath: CHROME, headless: true, userDataDir: tmp, args: ['--no-first-run', '--disable-gpu'] })
   try {
-    T.ensureSiteTabs(b, { log: () => {} })                       // LMIS never answers: still loading
-    await new Promise(r => setTimeout(r, 4000))
-    assert.deepEqual(await T.ensureSiteTabs(b, { log: () => {} }), [], 'a second round opens none, the loading one counted')
+    const first = T.ensureSiteTabs(b, { log: () => {} })         // LMIS answers after 8 s: still loading meanwhile
+    await new Promise(r => setTimeout(r, 300))
+    // (A busy PC: the first round is still opening its tabs — a round meanwhile opens none, never a second of a site.)
+    assert.deepEqual(await T.ensureSiteTabs(b, { log: () => {} }), [], 'a round while one is going opens none')
+    assert.deepEqual((await first).sort(), ['lmis', 'mofa', 'musaned', 'tasheer', 'wafid'])
+    assert.deepEqual(await T.ensureSiteTabs(b, { log: () => {} }), [], 'a second round opens none')
+    // A site whose standing tab is loading again (slow line, nothing shown yet) is counted: not opened twice.
+    const lmisTab = (await b.pages()).find(p => p.url().includes('127.0.0.6'))
+    lmisTab.goto(`http://127.0.0.6:${port}/slow`).catch(() => {})
+    await new Promise(r => setTimeout(r, 300))
+    assert.deepEqual(await T.ensureSiteTabs(b, { log: () => {} }), [], 'the loading one counted')
     const st = Object.fromEntries((await T.siteTabsNow({ browser: b })).map(s => [s.key, s.state]))
     assert.equal(st.musaned, 'sign-in-needed'); assert.equal(st.wafid, 'standby'); assert.equal(st.mofa, 'standby')
     // Four Wafid tabs, one with a person's typing: one stays, and the typed one.

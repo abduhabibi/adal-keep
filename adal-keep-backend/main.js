@@ -1318,7 +1318,11 @@ initSystem().then(() => {
     if (notMainPC() || isMainRole() === false) {
       // A Companion with its own copy: everything a person does happens here, at once;
       // the main PC's jobs (robots, backups, the online copy, phones, reminders) stay there.
-      console.log(`🔁 A Companion of the main PC at ${mainURL() || '(not known yet)'} — its own copy; the robots, backups and online copy are the main PC's`)
+      console.log(`🔁 A Companion of the main PC at ${mainURL() || '(not known yet)'} — its own copy; backups and the online copy are the main PC's`)
+      // Every office PC has its own Adal Robots (the owner, 2026-12-01: "update every companion to create new browser
+      // window" — all PCs equal): its own robot browser, one window, the five standing site tabs, its own runs
+      // (robots/adal-robots.mjs on a Companion: robotsEverywhere decides which runs it takes). Off: ADAL_ROBOTS_EVERY_PC=0.
+      if (!ROBOTS_HERE && process.env.ADAL_ROBOTS_EVERY_PC !== '0') import('./src/services/robotsLink.js').then(r => { r.keepRobotsRunning(); r.restartOnNewCode() }).catch(e => console.warn('[robots]', e.message))
       return
     }
     startMedicalWatcher(app.locals.db) // the medical's battery: warnings as it runs out

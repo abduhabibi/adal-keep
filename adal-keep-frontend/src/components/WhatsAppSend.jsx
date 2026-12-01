@@ -49,7 +49,7 @@ export default function WhatsAppSend({ profile }) {
   }, [profile.id, profile.chosen_at, profile.status])
 
   // WhatsApp outside this agency's plan: not offered here (Settings → Plan says so).
-  if (plan?.features?.find(f => f.key === 'whatsapp')?.state === 'off') return null
+  // (No plans any more, the owner 2026-12-01: WhatsApp is on for every agency.)
   // Where her CV went is always shown (even after she is chosen, or with
   // WhatsApp off); sending only while it can still be sent.
   const canSend = due && !isChosen(profile) && !!conn && agents.length > 0

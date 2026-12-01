@@ -66,25 +66,14 @@ test('revenue per month from the ledger', () => {
   assert.deepEqual(r, { total: 120000, byMonth: { '2026-10': 30000, '2026-11': 90000 }, thisMonth: 90000 })
 })
 
-test('flag on: signed instructions and payments are kept; unsigned or other-PC files are ignored; offline keeps the last good', async () => {
+test('no payments anywhere (the owner, 2026-12-01): even with the old "billing" flag on, nothing is fetched or shown', async () => {
   fs.writeFileSync(process.env.ADAL_FLAGS_FILE, JSON.stringify({ billing: true }))
   B.__resetForTest()
-  const ins = { price_etb: 30000, telebirr: { name: 'Adal', number: '0995668080' }, banks: [{ bank: 'CBE', account_name: 'Adal Keep', account_number: '1000709131323' }, { bank: '', account_number: '' }], note: 'Send the reference', phone: '0995668080' }
-  const files = { 'billing/instructions.json': sign(ins), 'billing/payments/123456.json': sign({ pc: '123456', payments: [{ date: '2026-11-20', method: 'telebirr', reference: 'R1', amount: 30000 }] }) }
-  assert.deepEqual(await B.refreshBilling(null, '123456', { force: true, fetcher: async (p) => files[p] || null }), { ok: true })
-  let p = B.billingPayload({ mode: 'active', paidUntil: Date.parse('2026-12-01T00:00:00Z'), serverTime: Date.parse('2026-11-23T00:00:00Z'), pcNumber: '123456' })
-  assert.equal(p.enabled, true); assert.equal(p.has_instructions, true); assert.equal(p.instructions.banks.length, 1)
-  assert.equal(p.days_left, 8); assert.equal(p.payments[0].reference, 'R1')
-  // Another PC's payments file, and a tampered file, change nothing.
-  const forged = sign({ pc: '999999', payments: [{ date: '2026-11-21', method: 'bank', reference: 'EVIL', amount: 1 }] })
-  const tampered = { ...files['billing/instructions.json'], data: { ...ins, telebirr: { name: 'Thief', number: '0900000000' } } }
-  await B.refreshBilling(null, '123456', { force: true, fetcher: async (f) => f.startsWith('billing/payments') ? forged : tampered })
-  p = B.billingPayload({ mode: 'trial' })
-  assert.equal(p.instructions.telebirr.number, '0995668080'); assert.equal(p.payments[0].reference, 'R1')
-  // The network fails: the last good copy stays, and survives a restart.
-  assert.deepEqual((await B.refreshBilling(null, '123456', { force: true, fetcher: async () => { throw new Error('offline') } })).error, 'offline')
-  B.__resetForTest()
-  assert.equal(B.billingPayload({ mode: 'trial' }).instructions.telebirr.number, '0995668080')
+  let asked = 0
+  assert.deepEqual(await B.refreshBilling(null, '123456', { force: true, fetcher: async () => { asked++; return null } }), { skipped: 'flag off' })
+  assert.equal(asked, 0)
+  assert.equal(B.billingOn(), false)
+  assert.equal(B.billingPayload({ mode: 'active', pcNumber: '123456' }).enabled, false)
 })
 
 test('the licence key and Authenticator unlock are untouched: billing never writes the licence', () => {

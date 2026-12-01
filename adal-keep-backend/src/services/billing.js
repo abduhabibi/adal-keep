@@ -34,7 +34,7 @@ export const INCLUDED_PCS = 3
 export const PERIOD_DAYS = 182        // one period = 6 months
 export const METHODS = ['telebirr', 'bank', 'cash']
 
-export const billingOn = () => localFlag('billing')
+export const billingOn = () => false   // no payments shown anywhere (the owner, 2026-12-01)
 
 const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 const digits = (v, n) => String(v ?? '').replace(/[^\d+]/g, '').slice(0, n)

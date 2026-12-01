@@ -308,7 +308,7 @@ export default function ChatPage() {
     const who = typing.map(t => t.name)
     if (who.length) return current.kind === 'direct' ? 'typing…' : `${who.join(', ')} ${who.length > 1 ? 'are' : 'is'} typing…`
     if (current.kind === 'direct') return presence(current.other_last_seen || seenOf[current.other_id], now) || 'private chat'
-    if (current.kind === 'admin') return 'Support and payments'
+    if (current.kind === 'admin') return 'Support'
     const online = members.filter(m => m.agency_id !== me?.id && now - new Date(m.last_seen).getTime() < ONLINE_MS).length
     return `${members.length || current.member_count || ''} members${online ? `, ${online} online` : ''}`
   }

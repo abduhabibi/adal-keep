@@ -77,12 +77,8 @@ export function planOf(l = licenseNow()) { return 'premium' }
 
 /** on · off · offered — for one feature, for this agency. */
 export function featureState(key, l = licenseNow()) {
-  const f = featureOf(key)
-  if (!f) return 'on'
-  const own = l?.features?.[key]
-  if (own === 'on' || own === 'off') return own
-  if (RANK[planOf(l)] >= RANK[f.plan]) return 'on'
-  return (l?.offers || []).some(o => o.feature === key) ? 'offered' : 'off'
+  // Every feature for every agency (the owner, 2026-12-01: no plans, no pay).
+  return 'on'
 }
 export const hasFeature = (key) => featureState(key) === 'on'
 

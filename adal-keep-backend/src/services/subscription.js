@@ -304,9 +304,12 @@ const lockedBy = () => lockNow({ pc: pcNumber, follow })
 /** 'active' (paid) · 'trial' · 'ended' (the trial or the paid time is over: information only, everything works) · 'locked' (by Adal) */
 export function computeMode(s) {
   if (lockedBy()) return 'locked'
-  try { syncClock(); return modeOf(s) } catch (e) { say('the dates', e); return 'ended' }
+  return 'active'   // (the owner, 2026-12-01: no trial or paid time)
 }
 function modeOf(s) {
+  // No trial and no paid time any more (the owner, 2026-12-01): every PC simply works;
+  // only Adal's Suspend (lockedBy) locks.
+  return 'active'
   if (follow) return followed(s).mode
   if (!s) return 'trial'
   const now = effectiveNow(s)
@@ -322,13 +325,21 @@ export function statusPayload(s) {
     let pc = null
     try { pc = pcNumber() } catch {}
     return {
-      mode: lock ? 'locked' : 'ended', daysLeft: 0, trialDays: TRIAL_DAYS, trialEndsAt: null, pcNumber: pc, sellerPhone: SELLER_PHONE,
-      clockBack: false, unlockedAt: null, forGood: false, paidUntil: null, paidDaysLeft: 0, priceEtb: PRICE_ETB, paidMonths: 6, serverTime: Date.now(),
+      mode: lock ? 'locked' : 'active', daysLeft: 0, trialDays: 0, trialEndsAt: null, pcNumber: pc, sellerPhone: null,
+      clockBack: false, unlockedAt: null, forGood: true, paidUntil: null, paidDaysLeft: 0, priceEtb: null, paidMonths: 0, serverTime: Date.now(),
       suspended: !!lock, suspendedAt: lock?.at || null, suspendNote: lock?.note || '',
     }
   }
 }
 function payloadOf(s, lock) {
+  // Only Adal's Suspend, nothing about a trial or money (the owner, 2026-12-01).
+  let pc = null
+  try { pc = follow ? followed(s).l?.pcNumber || null : pcNumber() } catch {}
+  return {
+    mode: lock ? 'locked' : 'active', daysLeft: 0, trialDays: 0, trialEndsAt: null, pcNumber: pc, sellerPhone: null,
+    clockBack: false, unlockedAt: null, forGood: true, paidUntil: null, paidDaysLeft: 0, priceEtb: null, paidMonths: 0, serverTime: Date.now(),
+    suspended: !!lock, suspendedAt: lock?.at || null, suspendNote: lock?.note || '',
+  }
   const mode = lock ? 'locked' : modeOf(s)
   const locked = { suspended: !!lock, suspendedAt: lock?.at || null, suspendNote: lock?.note || '' }
   if (follow) {
@@ -452,6 +463,7 @@ export function subscriptionGuard(req, res, next) {
 }
 
 export async function maybeNotify(db, st) {
+  return   // no trial or renewal notices any more (the owner, 2026-12-01)
   if (!db) return
   const today = new Date().toISOString().slice(0, 10)
   // The 6 paid months end in 14 days or less: a reminder a day.

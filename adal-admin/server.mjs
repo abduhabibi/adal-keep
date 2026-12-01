@@ -1297,6 +1297,8 @@ Object.assign(api, HOME.routes)
 // In a file of its own: when it fails, Admin opens without it.
 const REG = await import('./registry.mjs').then(r => r.registryApi({ dir: HERE, rest, readLicense: licenseToChange, saveLicense, mainAgencies, branchRe: BRANCH_RE, api, tell: async (id, t) => { if (!ADMIN_ID) await ensureAdmin(); return tell(id, t) } })).catch(e => { console.error('[registry] not working:', e.message); return null })
 if (REG) Object.assign(api, REG.routes)
+// Every day, the agencies past 21 days (day21.mjs): a banner and a list, until marked "paid / OK". Off: ADAL_ADMIN_DAY21=0.
+await import('./day21.mjs').then(m => Object.assign(api, m.day21Api({ dir: HERE, rest, mainAgencies }).routes)).catch(e => console.error('[day21] not working:', e.message))
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost')
@@ -1460,7 +1462,7 @@ http.createServer(async (req, res) => {
     if (u.pathname === '/api/image') return await image(res, u.searchParams.get('path'))
     if (u.pathname === '/api/live') return HOME.live(req, res)
     // The page's own script and styles (public/shell.js, shell.css): nothing else is served from public/.
-    if (/^\/(shell\.(js|css)|problems\.js)$/.test(u.pathname)) {
+    if (/^\/(shell\.(js|css)|problems\.js|day21\.js)$/.test(u.pathname)) {
       res.writeHead(200, { 'Content-Type': u.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8', 'Cache-Control': 'no-store' }).end(fs.readFileSync(path.join(HERE, 'public', u.pathname.slice(1))))
       return
     }

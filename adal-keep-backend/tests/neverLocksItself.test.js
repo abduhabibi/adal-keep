@@ -115,10 +115,13 @@ test('a follower: the main PC\'s signed lock locks it, stays with the main PC of
   fresh(); assert.notEqual(S.computeMode(s), 'locked', 'stays open')
 })
 
-test('the main PC cutting a PC off still locks that PC, and only while it is cut off', () => {
-  follow({ mode: 'active', paidUntil: Date.now() + DAY }, 'suspended')
-  assert.equal(S.computeMode({ installation_date: Date.now() }), 'locked')
-  assert.match(S.statusPayload({}).suspendNote, /suspended by the main PC/)
+test('the main PC cutting a PC off does not lock it (only Admin\'s signed Lock locks, the owner 2026-12-01)', () => {
+  for (const cut of ['suspended', 'removed']) {
+    follow({ mode: 'active', paidUntil: Date.now() + DAY }, cut)
+    assert.equal(S.computeMode({ installation_date: Date.now() }), 'active')
+    assert.equal(S.statusPayload({}).suspended, false)
+    assert.equal(guard(), 'next')
+  }
   follow({ mode: 'active', paidUntil: Date.now() + DAY })
   assert.equal(S.computeMode({ installation_date: Date.now() }), 'active')
 })

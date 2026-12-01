@@ -19,6 +19,13 @@ const TRIED = 'adal-companion-online-tried'
 const get = (k) => { try { return localStorage.getItem(k) } catch { return null } }
 const set = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 
+/** This PC's own copy at the same page, with the person signed in handed over (services/api.js takes it). */
+export function ownCopyAt(pathname) {
+  let staff = ''
+  try { const e = localStorage.getItem('adal_active_employee'); if (e) staff = '#adal_staff=' + encodeURIComponent(e) } catch {}
+  return `${ONLINE}${pathname}${staff}`
+}
+
 // The main PC stops answering (turned off, the Companion left the office): said in
 // a note, with a button to this PC's own copy at the same page. Never by itself: a
 // busy main PC missed two answers and the whole window went away (2026-11-25).
@@ -29,7 +36,7 @@ function watchMainPC() {
     try { ok = (await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) })).status < 500 } catch {}
     misses = ok ? 0 : misses + 1
     if (!misses) { noNote('main-pc'); return }
-    const go = () => location.replace(`${ONLINE}${location.pathname}`)
+    const go = () => location.replace(ownCopyAt(location.pathname))
     if (misses < 2) return
     if (byItself()) { clearInterval(t); go() }
     else if (misses === 2) windowNote('main-pc', 'The other office PC is not answering.', 'Work on this PC’s copy', go)

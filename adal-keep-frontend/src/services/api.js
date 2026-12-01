@@ -146,6 +146,18 @@ if (typeof location !== 'undefined' && !isMainItself() && import.meta.env.VITE_P
     if (h.get('adal_number')) rememberJoin({ ...joinInfo(), number: h.get('adal_number'), ...(h.get('adal_cid') ? { cid: h.get('adal_cid') } : {}), ...(h.get('adal_device') ? { device: h.get('adal_device') } : {}) })
   } catch {}
 }
+// The person signed in, handed over when this PC's window moves to its own copy (127.0.0.1:47801 is another address, with
+// its own storage): she stays signed in there (2026-12-01, "never signed out by itself"). Never sent to a server; kept
+// only when no one is signed in here yet, then taken out of the address.
+if (typeof location !== 'undefined' && location.hash.includes('adal_staff=')) {
+  try {
+    const h = new URLSearchParams(location.hash.slice(1))
+    const e = JSON.parse(h.get('adal_staff') || 'null')
+    if (e?.id && !localStorage.getItem('adal_active_employee')) localStorage.setItem('adal_active_employee', JSON.stringify(e))
+    h.delete('adal_staff')
+    history.replaceState(history.state, '', location.pathname + location.search + (h.toString() ? '#' + h.toString() : ''))
+  } catch {}
+}
 api.interceptors.request.use((config) => {
   if (!isMainItself()) { try { const k = localStorage.getItem(KEY); if (k) config.headers['X-Adal-PC'] = k } catch {} }
   return config

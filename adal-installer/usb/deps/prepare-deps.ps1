@@ -177,7 +177,7 @@ Write-Host ''
 Write-Host '  ======================================================' -ForegroundColor Green
 Write-Host ("    DONE in {0:mm\:ss}. Safely eject the USB." -f $took) -ForegroundColor Green
 Write-Host '    Then, on each PC (no internet needed):' -ForegroundColor Green
-Write-Host '      2 - Install Adal Main.exe       the main (server) PC' -ForegroundColor Green
-Write-Host '      3 - Install Adal Companion.exe  every employee PC' -ForegroundColor Green
+Write-Host '      2 - Install Adal Keep (first PC of the office).exe   the office''s first PC' -ForegroundColor Green
+Write-Host '      3 - Install Adal Keep (another PC).exe               every other PC' -ForegroundColor Green
 Write-Host '  ======================================================' -ForegroundColor Green
 exit 0

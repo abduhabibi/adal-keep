@@ -1,5 +1,5 @@
 # =====================================================================
-#  Adal Keep - second half of "Install Adal Main.exe"
+#  Adal Keep - second half of "Install Adal Keep (first PC of the office).exe"
 #  Unpacks the Windows dependencies that PREPARE put on the USB:
 #     deps\node-win-x64.zip     -> <install>\runtime
 #     deps\backend-modules.zip  -> <install>\backend\node_modules

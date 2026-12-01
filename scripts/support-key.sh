@@ -5,7 +5,7 @@
 # (Settings -> Main PC). The private half stays on this PC (~/.ssh/adal-<n>,
 # made here when missing, never overwritten). The public half is printed and
 # written to the USB as deps/support-keys/<n>.pub, where
-# "Adal Connect - Main/Companion.bat" installs it for that number only.
+# "Adal Connect - first PC/another PC.bat" installs it for that number only.
 #
 #   bash scripts/support-key.sh 12345
 #   ssh -i ~/.ssh/adal-12345 <windows-user>@<pc>

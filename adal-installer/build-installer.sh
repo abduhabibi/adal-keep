@@ -4,8 +4,8 @@
 #
 #  Result:  "<repo>/Adal Keep USB/"   <- copy this whole folder to the USB
 #      1 - PREPARE (once, needs internet).bat         fills deps\ once
-#      2 - Install Adal Main.exe                      server PC, one click
-#      3 - Install Adal Companion.exe                 employee PCs, one click
+#      2 - Install Adal Keep (first PC of the office).exe   the first PC, one click
+#      3 - Install Adal Keep (another PC).exe               every other PC, one click
 #      deps\                                          Windows dependencies
 #      README-USB.txt
 #
@@ -130,11 +130,11 @@ echo "== [5/6] USB folder =="
 # Keep deps\ a previous PREPARE already filled (it is the slow part).
 # It stays where it is; only the files this build makes are replaced.
 mkdir -p "$USB/deps/source"
-rm -f "$USB/2 - Install Adal Main.exe" "$USB/3 - Install Adal Companion.exe" "$USB/"*.bat
-mv -f "$INST/2 - Install Adal Main.exe" "$INST/3 - Install Adal Companion.exe" "$USB/"
+rm -f "$USB/2 - Install Adal Main.exe" "$USB/3 - Install Adal Companion.exe" "$USB/2 - Install Adal Keep (first PC of the office).exe" "$USB/3 - Install Adal Keep (another PC).exe" "$USB/"*.bat
+mv -f "$INST/2 - Install Adal Keep (first PC of the office).exe" "$INST/3 - Install Adal Keep (another PC).exe" "$USB/"
 cp -f "$INST/usb/1 - PREPARE (once, needs internet).bat" "$USB/"
 cp -f "$INST/usb/4 - Copy logs to this USB.bat" "$USB/"
-cp -f "$INST/usb/Adal Connect - Main.bat" "$INST/usb/Adal Connect - Companion.bat" "$INST/usb/Adal Disconnect.bat" "$USB/"
+cp -f "$INST/usb/Adal Connect - first PC.bat" "$INST/usb/Adal Connect - another PC.bat" "$INST/usb/Adal Disconnect.bat" "$USB/"
 cp -f "$INST/usb/deps/adal-connect.ps1" "$INST/usb/deps/adal-disconnect.ps1" "$USB/deps/"
 # Adal Connect replaces an older support task script with this one (2026-11-22).
 cp -f "$INST/files/support-setup.ps1" "$USB/deps/"

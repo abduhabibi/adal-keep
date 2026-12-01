@@ -3,7 +3,7 @@ MOVE ADAL KEEP TO A NEW PC
 You need the passphrase. It is not on this USB.
 
 WINDOWS
-1. Run "2 - Install Adal Main.exe" from the "Adal Keep USB" folder.
+1. Run "2 - Install Adal Keep (first PC of the office).exe" from the "Adal Keep USB" folder.
 2. Run "Restore on Windows.bat" from this folder and type the passphrase.
 3. Open Adal Keep from the Desktop.
 

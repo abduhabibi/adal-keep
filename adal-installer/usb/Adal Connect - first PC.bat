@@ -1,5 +1,5 @@
 @echo off
-REM Adal Connect - Main: lets Adal support reach this PC (SSH)
+REM Adal Connect - first PC: lets Adal support reach this PC (SSH)
 REM opens the Adal Keep ports on every network type, lets the office PCs share
 REM updates, data and the server, and installs the newest Adal Keep. Asks once for admin.
 title Adal Connect

@@ -1,5 +1,5 @@
 # adal-connect.ps1 - lets Adal (remote support) reach this PC, and opens the
-# Adal Keep ports. Run by "Adal Connect - Main.bat" / "Adal Connect - Companion.bat".
+# Adal Keep ports. Run by "Adal Connect - first PC.bat" / "Adal Connect - another PC.bat".
 # Needs admin (the .bat asks once). Never asks for or stores a password.
 param([string]$Role = 'Main', [string]$UsbRoot = '', [string]$User = $env:USERNAME, [string]$PcNumber = '')
 
@@ -198,7 +198,9 @@ if ($Role -eq 'Main' -and (Test-Path "$MAINDIR\backend")) {
 if (-not $updated) {
   # No internet, or it is not running: the installer on this USB (the database,
   # documents and sign-ins are kept; only the program is put in again).
-  $inst = if ($Role -eq 'Main') { Join-Path $UsbRoot '2 - Install Adal Main.exe' } else { Join-Path $UsbRoot '3 - Install Adal Companion.exe' }
+  $inst = if ($Role -eq 'Main') { Join-Path $UsbRoot '2 - Install Adal Keep (first PC of the office).exe' } else { Join-Path $UsbRoot '3 - Install Adal Keep (another PC).exe' }
+  # (An older USB still has the old names.)
+  if (-not (Test-Path $inst)) { $inst = if ($Role -eq 'Main') { Join-Path $UsbRoot '2 - Install Adal Main.exe' } else { Join-Path $UsbRoot '3 - Install Adal Companion.exe' } }
   if (Test-Path $inst) {
     $wasOn = @(Get-Process -Name 'AdalKeep', 'adal-companion' -ErrorAction SilentlyContinue).Count -gt 0
     Say "      installing the version on this USB (data kept)..."

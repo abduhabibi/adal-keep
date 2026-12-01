@@ -32,7 +32,7 @@ const auth = { apikey: KEY, Authorization: `Bearer ${KEY}` }
 // The bundle: the two installers.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'adal-install-'))
 const zip = path.join(tmp, 'adal-keep.zip')
-execFileSync('zip', ['-q', '-r', zip, '2 - Install Adal Main.exe', '3 - Install Adal Companion.exe'], { cwd: USB })
+execFileSync('zip', ['-q', '-r', zip, '2 - Install Adal Keep (first PC of the office).exe', '3 - Install Adal Keep (another PC).exe'], { cwd: USB })
 const bundle = fs.readFileSync(zip)
 fs.rmSync(tmp, { recursive: true, force: true })
 const shaOf = (b) => crypto.createHash('sha256').update(b).digest('hex').toUpperCase()

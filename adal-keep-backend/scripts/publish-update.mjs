@@ -485,7 +485,7 @@ try {
   // 6. The website's download (adalkeep.pages.dev → /api/download → site/install-x64.ps1 in the private adal-install bucket):
   // refreshed with every release, no manual step. It re-uploads the installers on the USB folder (they update themselves to
   // this release on first start) and keeps the inner links valid 90 days. Never stops the release; skip: ADAL_NO_SITE=1.
-  if (process.env.ADAL_NO_SITE !== '1' && fs.existsSync(path.join(ROOT, 'Adal Keep USB', '2 - Install Adal Main.exe'))) {
+  if (process.env.ADAL_NO_SITE !== '1' && fs.existsSync(path.join(ROOT, 'Adal Keep USB', '2 - Install Adal Keep (first PC of the office).exe'))) {
     try {
       console.log('== refreshing the website download')
       execFileSync(process.execPath, [path.join(ROOT, 'adal-keep-backend/scripts/publish-install.mjs'), '90'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ADAL_SITE_PUBLISH: '1' }, timeout: 25 * 60 * 1000 })

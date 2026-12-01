@@ -3,7 +3,7 @@ title Adal Keep - restore
 set "HERE=%~dp0"
 set "NODE=C:\AdalKeep\runtime\node.exe"
 if not exist "%NODE%" (
-  echo Install Adal Keep first: run "2 - Install Adal Main.exe" from the USB, then run this again.
+  echo Install Adal Keep first: run "2 - Install Adal Keep (first PC of the office).exe" from the USB, then run this again.
   pause
   exit /b 1
 )

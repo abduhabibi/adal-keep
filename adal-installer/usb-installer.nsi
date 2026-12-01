@@ -1,8 +1,8 @@
 ; =====================================================================
 ;  Adal Keep - one-click USB installers (no questions asked)
 ;
-;    makensis usb-installer.nsi               -> "2 - Install Adal Main.exe"
-;    makensis -DCOMPANION usb-installer.nsi   -> "3 - Install Adal Companion.exe"
+;    makensis usb-installer.nsi               -> "2 - Install Adal Keep (first PC of the office).exe"
+;    makensis -DCOMPANION usb-installer.nsi   -> "3 - Install Adal Keep (another PC).exe"
 ;
 ;  Main (server PC): app files are inside the .exe; the Windows Node runtime,
 ;  the server packages and Adal Browser come from the USB's deps\ folder, which
@@ -29,12 +29,12 @@
 !ifdef COMPANION
   !define PRODUCT  "Adal Keep Companion"
   !define APP_KEY  "AdalKeepCompanion"
-  OutFile "3 - Install Adal Companion.exe"
+  OutFile "3 - Install Adal Keep (another PC).exe"
   InstallDir "C:\AdalKeepCompanion"
 !else
   !define PRODUCT  "Adal Keep"
   !define APP_KEY  "AdalKeep"
-  OutFile "2 - Install Adal Main.exe"
+  OutFile "2 - Install Adal Keep (first PC of the office).exe"
   InstallDir "C:\AdalKeep"
 !endif
 

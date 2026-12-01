@@ -83,7 +83,9 @@ function Install-AdalKeep {
 
         Set-Content -Path (Join-Path $deps 'READY.txt') -Value 'Ready: downloaded by the internet install' -Encoding ASCII
 
-        $exe = if ($role -eq '1') { '2 - Install Adal Main.exe' } else { '3 - Install Adal Companion.exe' }
+        $exe = if ($role -eq '1') { '2 - Install Adal Keep (first PC of the office).exe' } else { '3 - Install Adal Keep (another PC).exe' }
+        # (An older download still has the old names.)
+        if (-not (Test-Path (Join-Path $Dir $exe))) { $exe = if ($role -eq '1') { '2 - Install Adal Main.exe' } else { '3 - Install Adal Companion.exe' } }
         Write-Host '  Installing: press Yes when Windows asks.' -ForegroundColor Cyan
         Start-Process -FilePath (Join-Path $Dir $exe) -Verb RunAs -Wait
         Write-Host '  Done. Open Adal Keep from the Desktop.' -ForegroundColor Green

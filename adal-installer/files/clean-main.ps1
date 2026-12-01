@@ -1,5 +1,5 @@
 # =====================================================================
-#  Adal Keep - clean start for "Install Adal Main.exe" (run before the new
+#  Adal Keep - clean start for "Install Adal Keep (first PC of the office).exe" (run before the new
 #  files are copied in, after Adal Keep was stopped).
 #
 #  KEPT, always:  backend\data.sqlite (the agency's database: profiles,

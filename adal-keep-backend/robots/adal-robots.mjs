@@ -168,6 +168,7 @@ async function main() {
   // Musaned, Wafid, Enjaz, Tasheer, LMIS: a standing tab each — on a Companion too, in its own browser (the owner,
   // 2026-11-30: "make the companions the same as Main"; off there: ADAL_COMPANION_SITE_TABS=0).
   if (process.env.ADAL_ROBOTS_EXTRAS !== '0' && (mainHere || process.env.ADAL_COMPANION_SITE_TABS !== '0')) Promise.resolve().then(async () => (await import('../src/services/siteTabs.js')).startSiteTabs()).catch(e => console.warn('[robots] site-tabs:', e.message))
+  later('lmis-status', async () => (await import('../src/services/lmisStatus.js')).startLmisStatus(db))          // each girl's LMIS status from LMIS's own list
   later('tabs', async () => (await import('../src/services/spareTabs.js')).startSpareTabs(db))                    // one Musaned tab (an earlier start's spare ones close)
   later('lines', async () => (await import('../src/services/warmLines.js')).startWarmLines(db))                   // signed-in sites' connections stay open
   later('scanner', async () => (await import('../src/services/autoScanner.js')).startScanner(db))              // new work found every 2 min

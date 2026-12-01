@@ -143,6 +143,17 @@ router.get('/automations/site-tabs', async (req, res) => {
   res.json({ sites: await T.siteTabsNow({ running }), memory: { freeMB, critical: freeMB < T.CRITICAL_FREE_MB() } })
 })
 
+// Each girl's LMIS status (lmisStatus.js): how many girls at each stage, and the list call learnt (its address only).
+router.get('/lmis-status', async (req, res) => {
+  try {
+    const db = req.app.locals.db
+    const L = await import('../services/lmisStatus.js')
+    const rows = await db('profiles').whereNotNull('lmis_stage').select('lmis_stage').count({ n: '*' }).groupBy('lmis_stage').catch(() => [])
+    const c = L.readCalls()
+    res.json({ on: L.lmisStatusOn(), stages: Object.fromEntries(rows.map(r => [r.lmis_stage, Number(r.n)])), list_call: c.list ? new URL(c.list.url).pathname : null, answers_seen: (c.calls || []).length })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 // The Robots page by site (bySite.js): each site's tasks waiting and working, and its last results.
 router.get('/automations/by-site', async (req, res) => {
   try {

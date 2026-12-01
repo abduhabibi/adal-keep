@@ -15,7 +15,7 @@ export const ROBOTS = {
   'Wafid': ['wafidFast', 'wafidStandby'],
   'Enjaz': ['mofaFast', 'mofaVisa'],
   'Tasheer': ['tasheerFast', 'tasheerUpload'],
-  'LMIS': ['lmisWorkflow', 'lmisFast'],
+  'LMIS': ['lmisWorkflow', 'lmisFast', 'lmisStatus'],
   'Insurance': ['insuranceFast', 'insuranceFetch'],
   'One window + standing tabs': ['oneWindow', 'siteTabs'],
 }

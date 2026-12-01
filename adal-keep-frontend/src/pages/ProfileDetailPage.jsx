@@ -333,6 +333,8 @@ export default function ProfileDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-gradient-to-r from-teal-50 via-sky-50 to-indigo-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 px-5 py-3">
           <span className="text-xs font-bold uppercase tracking-widest bg-gradient-to-r from-teal-600 via-sky-600 to-indigo-600 bg-clip-text text-transparent">Labor ID</span>
           <LaborIdEdit profile={profile} onSaved={(v) => setProfile(p => ({ ...p, labor_id: v }))} />
+          {/* Her stage on LMIS, read by itself from LMIS's own list (services/lmisStatus.js). */}
+          {profile.lmis_stage && <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/30 dark:text-sky-300" title={profile.lmis_stage_at ? `LMIS, ${new Date(profile.lmis_stage_at).toLocaleString()}` : 'LMIS'}>LMIS: {profile.lmis_stage}</span>}
         </div>
       </div>
 

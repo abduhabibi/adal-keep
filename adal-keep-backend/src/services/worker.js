@@ -1043,7 +1043,24 @@ export async function lightJobColumns(db) {
   } catch { return null }
 }
 
-export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait = null } = {}) {
+// Several runs at once on a PC that can (the owner, 2026-12-01: "if it can make 2 simply then do it, up to 10"):
+// each in its own tab of the one robot window. Off: ADAL_PARALLEL_RUNS=0 (one at a time).
+const parallelOn = () => process.env.ADAL_PARALLEL_RUNS !== '0' && process.env.ADAL_ROBOT_PROCESS === '1'
+let _cap = null
+const capacityNumber = () => { if (!_cap) { _cap = { n: 1 }; import('./capacity.js').then(C => { _cap = C; C.startCapacity({ runs: () => _runs?.snapshot().running.length || 0 }) }).catch(() => {}) } return _cap.capacityNow ? _cap.capacityNow().n : 1 }
+let _roomSaid = ''
+async function roomForOneMore(working) {
+  try {
+    const [C, P] = await Promise.all([import('./capacity.js'), import('./runPrecheck.js')])
+    const c = C.capacityNow()
+    const r = C.mayStartMore({ working, n: c.n, cpu: P.cpuBusy(), freeMB: os.freemem() / 1048576, totalMB: os.totalmem() / 1048576 })
+    if (!r.ok && r.why !== _roomSaid) { _roomSaid = r.why; console.log(`[capacity] no other run starts now — ${r.why}; ${working} working go on`) }
+    if (r.ok) _roomSaid = ''
+    return r.ok
+  } catch { return false }
+}
+
+export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait = null, profiles = new Set() } = {}) {
   if (isAppLocked()) return null // trial over and not unlocked: no runs start
   if (towerHeld()) return null   // Adal support held the robots on this PC (Admin → Fleet → Suspend)
   lanes = new Set([...lanes, ...(await signInLanes(db)), ...(await workingLanes(db, exclude))])
@@ -1063,8 +1080,8 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
     if (await queueHasPriority(db)) q.orderBy('priority', 'desc')
     const light = await lightJobColumns(db)
     if (light) q.select(light)
-    const rows = await q.orderBy('id', 'asc').limit(lanes.size || runWherePressed() ? 50 : 1)
-    let row = rows.find(r => !lanes.has(laneOf(r)) && !pressedElsewhere(r))
+    const rows = await q.orderBy('id', 'asc').limit(lanes.size || profiles.size || runWherePressed() ? 50 : 1)
+    let row = rows.find(r => !lanes.has(laneOf(r)) && !pressedElsewhere(r) && !profiles.has(Number(r.profile_id)))
     if (!row) return null
     // A run only the scanner asked for, the robot browser closed: it waits in line, it is not started and put back
     // (2026-11-25, Main: two such runs "started — 1/1 working" in the same second, again and again).
@@ -1111,9 +1128,13 @@ let _runs = null
 function runs(db) {
   if (!_runs) {
     _runs = createRunQueue({
-      max: MAX_RUNS,
+      // How many at once: this PC's own number (capacity.js, 1-10, looked at again live; off: ADAL_PARALLEL_RUNS=0).
+      max: () => parallelOn() ? capacityNumber() : MAX_RUNS,
       isIdle: (id) => isWaiting(id),
-      claimNext: async (exclude, lanes) => ((await mayClaim()) ? claimNextJob(db, exclude, lanes, { wait: waitsForBrowser(db) }) : null),
+      claimNext: async (exclude, lanes, profiles = new Set(), working = 0) => {
+        if (working > 0 && parallelOn() && !(await roomForOneMore(working))) return null
+        return (await mayClaim()) ? claimNextJob(db, exclude, lanes, { wait: waitsForBrowser(db), profiles }) : null
+      },
       laneOf,
       runJob: (job) => claimedRun(db, job),
     })
@@ -1503,7 +1524,7 @@ export function startWorker(db, { queueOnly = false, slot = null } = {}) {
   if (!robotsInApp()) { console.log('[worker] robots run in Adal Robots: this app runs no robot job (ADAL_ROBOTS_IN_APP=1 to run them here)'); return }
 
   console.log(
-    `[worker] polling every ${POLL_MS}ms — one run at a time, in its own tab`
+    `[worker] polling every ${POLL_MS}ms — ${parallelOn() ? 'as many runs at once as this PC can (capacity.js)' : 'one run at a time'}, each in its own tab`
   )
   if (queueOnly) {
     console.log('[worker] a Companion: its own queue only (robotsEverywhere.js)')

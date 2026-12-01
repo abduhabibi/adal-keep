@@ -160,7 +160,7 @@ export function homeApi({ api, rest, sb, url, key }) {
     const latest = u?.release || null
     return {
       id: a.id, name: a.name,
-      pcs: pcs.map(p => ({ id: p.id, name: p.name, role: p.role, light: p.light, why: p.why, version: p.beat?.version || null, employee: p.beat?.employee || null, seen: p.beat?.at || null, open: p.open, robots: p.beat?.robots || null, ram: p.beat?.ram || null, disk_free_mb: p.beat?.disk_free_mb ?? null, cores: p.beat?.cpu?.cores ?? null, net: p.beat?.net_type || null, pending: p.pending, acks: p.acks, current: !!(latest?.sha && String(p.beat?.version || '').startsWith(String(latest.sha).slice(0, 7))) })),
+      pcs: pcs.map(p => ({ id: p.id, name: p.name, role: p.role, light: p.light, why: p.why, version: p.beat?.version || null, employee: p.beat?.employee || null, seen: p.beat?.at || null, open: p.open, robots: p.beat?.robots || null, ram: p.beat?.ram || null, disk_free_mb: p.beat?.disk_free_mb ?? null, cores: p.beat?.cpu?.cores ?? null, capacity: p.beat?.capacity?.n ?? null, net: p.beat?.net_type || null, pending: p.pending, acks: p.acks, current: !!(latest?.sha && String(p.beat?.version || '').startsWith(String(latest.sha).slice(0, 7))) })),
       staff: list.map(e => ({ name: e.name || e.full_name || e.username || '—', role: e.role || e.staff_role || (e.is_admin ? 'admin' : ''), active: e.active !== false && e.disabled !== true })).slice(0, 60),
       billing: bill && { plan: bill.plan, renewal: bill.renewal, payments: bill.payments },
       receipts: (b.receipts || []).filter(r => ids.includes(r.agency_id)),

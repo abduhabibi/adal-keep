@@ -31,10 +31,16 @@ export const on = () => process.env.ADAL_PHOTO_QUALITY !== '0'
 /** The settings, by name — the bench (scripts/bench-refine.mjs) picks them by measurement. */
 export const PARAMS = { chromaSigma: 0.9, lumaSigma: 0, sharpSigma: 1.1, sharpAmount: 0.4 }
 
+// Raw pixels between the steps (2026-12-01): a 12-megapixel phone photo was written and read back as a 36 MB PNG
+// twice (5.9 s, 700 MB on two cores). The same pixels, the same result. Off: ADAL_REFINE_RAW=0.
+const rawOn = () => process.env.ADAL_REFINE_RAW !== '0'
+/** sharp input for a picture that is a buffer or { raw, width, height } */
+const pic = (x) => (x?.raw ? sharp(x.raw, { raw: { width: x.width, height: x.height, channels: 3 } }) : sharp(x))
+
 async function softenColour(buf, p) {
   if (!p.chromaSigma && !p.lumaSigma) return buf
   // BT.601 YCbCr by hand: Y (brightness) stays, Cb and Cr (colour) get the blur.
-  const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true })
+  const { data, info } = buf?.raw ? { data: buf.raw, info: { width: buf.width, height: buf.height, channels: 3 } } : await sharp(buf).raw().toBuffer({ resolveWithObject: true })
   const w = info.width, h = info.height, n = w * h, ch = info.channels
   const Y = Buffer.alloc(n), Cb = Buffer.alloc(n), Cr = Buffer.alloc(n)
   for (let i = 0; i < n; i++) {
@@ -53,6 +59,7 @@ async function softenColour(buf, p) {
     out[i * 3 + 1] = clamp(yy - 0.344136 * bb - 0.714136 * rr)
     out[i * 3 + 2] = clamp(yy + 1.772 * bb)
   }
+  if (buf?.raw) return { raw: out, width: w, height: h }
   return sharp(out, { raw: { width: w, height: h, channels: 3 } }).png({ compressionLevel: 0 }).toBuffer()
 }
 
@@ -117,13 +124,15 @@ export async function check(resultRaw, rw, rh, inputRaw, iw, ih) {
  */
 export async function refineFaithful(input, { size = 'original', params = PARAMS, engine = 'plain', upscale = null, strengths = STRENGTHS } = {}) {
   const p = { ...PARAMS, ...params }
-  const base = await sharp(input).rotate().toColourspace('srgb').removeAlpha().png({ compressionLevel: 0 }).toBuffer()
-  const m = await sharp(base).metadata()
+  const fast = engine !== 'esrgan' && rawOn()
+  const dec = fast ? await sharp(input).rotate().toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true }) : null
+  const base = fast ? { raw: dec.data, width: dec.info.width, height: dec.info.height } : await sharp(input).rotate().toColourspace('srgb').removeAlpha().png({ compressionLevel: 0 }).toBuffer()
+  const m = fast ? { width: base.width, height: base.height } : await sharp(base).metadata()
   const long = Math.max(m.width, m.height)
   const target = SIZES[size] ?? 0
   const scale = target > long ? target / long : 1
   const soft = await softenColour(base, p)
-  let img = sharp(soft)
+  let img = pic(soft)
   if (scale > 1) img = img.resize({ width: Math.round(m.width * scale), height: Math.round(m.height * scale), kernel: 'lanczos3', fit: 'fill' })
   // The mask is scaled to the enlargement: the same look at any size.
   if (p.sharpAmount) img = img.sharpen({ sigma: p.sharpSigma * Math.max(1, Math.sqrt(scale)), m1: p.sharpAmount, m2: p.sharpAmount * 1.5 })

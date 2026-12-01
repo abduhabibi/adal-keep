@@ -52,10 +52,24 @@ export function cpuBusy() {
 /** How late a timer comes now (ms): the thread is stuck when it is late. */
 export const loopLag = () => new Promise(r => { const t0 = Date.now(); setTimeout(() => r(Date.now() - t0 - 50), 50) })
 
-export async function reach(url, ms = 5000) {
+// A slow site is no reason to stop (2026-12-01, DESKTOP-1ACAO6S on a USB Wi-Fi stick: Musaned answered in 4.4 s, the
+// 5 s of before refused it). 20 s (ADAL_PRECHECK_REACH_S), then once more after its address is asked of public DNS;
+// only no answer at all, twice, stops the run.
+const REACH_MS = () => (Number(process.env.ADAL_PRECHECK_REACH_S) || 20) * 1000
+async function reachOnce(url, ms) {
   const t0 = Date.now()
   try { await fetch(url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(ms) }); return { ok: true, ms: Date.now() - t0 } }
   catch (e) { return { ok: false, ms: Date.now() - t0, why: /timeout|abort/i.test(String(e?.name || e?.message)) ? `no answer in ${Math.round(ms / 1000)} s` : 'not reached' } }
+}
+export async function reach(url, ms = REACH_MS()) {
+  const first = await reachOnce(url, ms)
+  if (first.ok) return first
+  try {
+    const { resolveHost } = await import('../utils/netFix.js')
+    await resolveHost(new URL(url).hostname, {}, { sys: async () => { throw new Error('public DNS asked') } })   // its address from public DNS, kept
+  } catch {}
+  const again = await reachOnce(url, ms)
+  return again.ok ? { ...again, note: 'answered at the second try' } : { ...again, why: `${again.why}, twice` }
 }
 
 /**

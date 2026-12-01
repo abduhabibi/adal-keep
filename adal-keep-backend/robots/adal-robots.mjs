@@ -92,6 +92,10 @@ export async function openDb() {
 }
 
 async function main() {
+  // Names always resolve here too, as in Adal Keep (utils/netFix.js: the PC's DNS 5 s, then public DNS, then the last
+  // good answer) — 2026-12-01, DESKTOP-1ACAO6S: "this PC's DNS could not find tawtheeq.musaned.com.sa (ETIMEOUT)" and
+  // its runs were refused as "can't be reached". Off: ADAL_ROBOTS_NETFIX=0.
+  if (process.env.ADAL_ROBOTS_NETFIX !== '0') await import('../src/utils/netFix.js').catch(() => {})
   process.chdir(BACK)                              // uploads/, data/ and the profile are found as in Adal Keep
   // One Adal Robots a PC (oneCopy.mjs): another one has the lock (working, starting or stopping) → this one stops now.
   const one = await import('./oneCopy.mjs'), lockDir = process.env.ADAL_ROBOTS_DATA || path.join(BACK, 'data')

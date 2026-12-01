@@ -662,8 +662,12 @@ async function notNow(db, job, line) {
   try {
     const name = (await db('profiles').where('id', job.profile_id).first('full_name').catch(() => null))?.full_name || 'A girl'
     const title = `⛔ ${name}: not started — ${line}`.slice(0, 250)
-    const [taskId] = await db('tasks').insert({ type: 'automation', title, description: `${line}. Press Start again when it is fixed.`, status: 'pending', profile_id: job.profile_id, assigned_to: 1, is_ai_created: true, created_at: new Date().toISOString(), payload: JSON.stringify({ run: job.id, precheck: true }) })
-    import('./liveChannel.js').then(L => L.broadcast({ t: 'ring', id: Number(taskId?.id ?? taskId) || 0, title, description: line, profile_id: job.profile_id, run: job.id, at: Date.now(), toast_ms: 3000 })).catch(() => {})
+    // (2026-12-01, the owner did not see it: a ring alone shows on no window.) The notice feed every window and phone
+    // reads (chosenNotify.js: 'chosen|…' rows → the 3-s toast on every PC's window, the 🔔 list, a phone push).
+    const key = `chosen|${job.profile_id}|NOT STARTED #${job.id}`
+    const [taskId] = await db('tasks').insert({ type: 'automation', title, description: key, status: 'pending', profile_id: job.profile_id, assigned_to: 1, is_ai_created: true, created_at: new Date().toISOString(), payload: JSON.stringify({ run: job.id, precheck: true, line }) })
+    import('./liveChannel.js').then(L => L.broadcast({ t: 'chosen', id: Number(taskId?.id ?? taskId) || 0, profile_id: job.profile_id, name, stage: 'not started', title })).catch(() => {})
+    import('./fcmPush.js').then(F => F.pushToPhones(db, { type: 'chosen', profile_id: job.profile_id, name, stage: 'not started', title })).catch(() => {})
   } catch (e) { console.warn('[precheck] notice not made:', e.message) }
 }
 

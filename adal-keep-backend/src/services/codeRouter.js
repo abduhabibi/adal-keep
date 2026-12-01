@@ -66,7 +66,7 @@ export async function requestCode(db, { agency = '', account = '', site = 'lmis'
 }
 export const codeDone = (db, key) => dropRequest(db, key)
 /** Another request of this site waits (the next sign-in waits for it). */
-export const siteBusy = async (db, site, except = '', now = Date.now()) => (await allRequests(db)).some(r => r.site === site && r.key !== except && now - r.since <= TTL)
+export const siteBusy = async (db, site, except = '', now = Date.now()) => (await allRequests(db)).some(r => r.site === site && r.key !== except && now - r.since <= TTL) || await centralBusy(db, site, except)
 export const waiting = (db) => allRequests(db)
 
 /**
@@ -117,3 +117,65 @@ export async function sendToAgency(db, r, code, { deliver = null, ownAgency = nu
   console.log(`[codes] ${SITE_NAME[r.site] || r.site} code → ${r.account || 'its account'} (agency ${r.agency}), every PC and phone of it`)
   return true
 }
+
+// ── One Adal number for every agency (the central router, adal-admin/supabase/code-router.sql) ──────────────────
+// This PC's waits go to Adal's Supabase (agency, site, account, masked number, run, PC, time — never a password);
+// the code the Adal codes phone handed in comes back for this agency only, and becomes the notice above.
+// Every 3 s while this PC has a wait, nothing otherwise. Off: ADAL_CODE_CENTRAL=0 (the agency's own phone only).
+export const centralOn = (env = process.env) => routerOn(env) && env.ADAL_CODE_CENTRAL !== '0'
+let cloud = async (db, method, p, body) => (await import('./chatCloud.js')).cloudCall(db, method, p, body)
+let cloudReady = async (db) => (await import('./cloudSync.js')).cloudOn(db)
+export const _setCloudForTest = (fn, ready = async () => true) => { cloud = fn; cloudReady = ready }
+const publishedBy = new Map()   // PC → the wait keys it put at Adal
+
+/** One round: this PC's waits published / taken back, its agency's codes for this PC taken and shown. */
+export async function centralRound(db, { pc = os.hostname(), deliver = null } = {}) {
+  if (!centralOn()) return { skipped: true }
+  const mine = (await allRequests(db)).filter(r => r.pc === pc && Date.now() - r.since <= TTL)
+  if (!mine.length && !publishedBy.get(pc)?.size) return { shown: 0 }   // nothing waits here: nothing asked of Adal
+  if (!(await cloudReady(db).catch(() => false))) return { skipped: true }
+  const keys = new Set(mine.map(r => r.key))
+  if (!publishedBy.has(pc)) publishedBy.set(pc, new Set())
+  const published = publishedBy.get(pc)
+  for (const r of mine) {
+    if (published.has(r.key)) continue
+    await cloud(db, 'POST', '/rest/v1/adal_code_waits?on_conflict=agency_id,wait_key', [{ wait_key: r.key, site: r.site, account: r.account, masked: r.masked, run_id: r.run || null, pc, since: new Date(r.since).toISOString() }])
+    published.add(r.key)
+  }
+  for (const k of [...published]) {
+    if (keys.has(k)) continue
+    await cloud(db, 'DELETE', `/rest/v1/adal_code_waits?wait_key=eq.${encodeURIComponent(k)}`).catch(() => {})
+    published.delete(k)
+  }
+  if (!published.size) return { shown: 0 }
+  const got = (await cloud(db, 'GET', `/rest/v1/adal_code_deliveries?pc=eq.${encodeURIComponent(pc)}&select=id,wait_key,site,account,run_id,code`)) || []
+  let shown = 0
+  for (const d of got) {
+    await sendToAgency(db, { site: d.site, account: d.account, run: d.run_id, agency: '' }, d.code, deliver ? { deliver } : {})
+    await cloud(db, 'DELETE', `/rest/v1/adal_code_deliveries?id=eq.${d.id}`).catch(() => {})
+    await dropRequest(db, d.wait_key)
+    published.delete(d.wait_key)
+    shown++
+  }
+  return { shown }
+}
+
+/** Another agency's sign-in of this site waits (one queue a site across agencies): yes or no, nothing else. */
+export async function centralBusy(db, site, key = '') {
+  if (!centralOn() || !db || !(await cloudReady(db).catch(() => false))) return false
+  try { return (await Promise.race([cloud(db, 'POST', '/rest/v1/rpc/adal_code_site_busy', { p_site: site, p_key: key }), new Promise(r => setTimeout(() => r(false), 5000))])) === true } catch { return false }
+}
+
+let centralTimer = null
+export function startCodeCentral(db) {
+  if (centralTimer || !centralOn()) return
+  let busy = false
+  centralTimer = setInterval(async () => {
+    if (busy) return
+    busy = true
+    try { await centralRound(db) } catch (e) { console.warn('[codes] central:', e.message) } finally { busy = false }
+  }, 3000)
+  centralTimer.unref?.()
+  console.log('[codes] sign-in codes from the Adal number: this PC\'s waits go to Adal, its codes come back (off: ADAL_CODE_CENTRAL=0)')
+}
+export const _resetCentral = () => { publishedBy.clear(); if (centralTimer) clearInterval(centralTimer); centralTimer = null }

@@ -27,6 +27,15 @@ public class SmsCodeReceiver extends BroadcastReceiver {
     static final String PREFS = "adal-sms";
     private static final Pattern LMIS = Pattern.compile("(?i)lmis|labou?r market|e-?lmis|molsa|mols\\b|ministry of labou?r");
     private static final Pattern CODE = Pattern.compile("(?<![0-9])([0-9]{4,8})(?![0-9])");
+    // "This phone receives codes for all agencies" (the Adal number, 2026-12-01): the sites the router knows.
+    // Only the site's name and the code leave the phone — never the message itself.
+    private static final String[][] SITES = {
+        { "lmis", "(?i)lmis|labou?r market|e-?lmis|molsa|mols\\b|ministry of labou?r" },
+        { "musaned", "(?i)musaned|مساند|wahid|qiwa" },
+        { "tasheer", "(?i)tasheer|tas-?heel|تأشير" },
+        { "mofa", "(?i)enjaz|mofa|إنجاز|ministry of foreign" },
+        { "wafid", "(?i)wafid|gamca|وافد" },
+    };
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -40,15 +49,18 @@ public class SmsCodeReceiver extends BroadcastReceiver {
             if (from.isEmpty() && m.getOriginatingAddress() != null) from = m.getOriginatingAddress();
             body.append(m.getMessageBody());
         }
-        final String code = codeOf(from, body.toString());
-        if (code == null) return;   // not LMIS (or no code in it): left alone
+        final boolean all = p.getBoolean("all", false);
+        final String site = all ? siteOf(from, body.toString()) : "lmis";
+        final String code = site == null ? null : all ? codeIn(body.toString()) : codeOf(from, body.toString());
+        if (code == null) return;   // not a site's code (or no code in it): left alone
         final String sender = from;
+        final long at = System.currentTimeMillis();
         // Which SIM got it (two LMIS numbers in one phone): 1 or 2, 0 when Android does not say.
         int slot = intent.getIntExtra("android.telephony.extra.SLOT_INDEX", intent.getIntExtra("slot", intent.getIntExtra("simSlot", intent.getIntExtra("slot_id", -1))));
         final int sim = slot >= 0 && slot <= 1 ? slot + 1 : 0;
         final PendingResult done = goAsync();
         new Thread(() -> {
-            try { send(p, code, sender, sim); } catch (Exception ignored) { } finally { done.finish(); }
+            try { if (all) route(p, code, site, sender, sim, at); else send(p, code, sender, sim); } catch (Exception ignored) { } finally { done.finish(); }
         }).start();
     }
 
@@ -59,6 +71,43 @@ public class SmsCodeReceiver extends BroadcastReceiver {
         if (!(LMIS.matcher(from).find() || LMIS.matcher(text).find())) return null;
         Matcher c = CODE.matcher(text);
         return c.find() ? c.group(1) : null;
+    }
+
+    /** The site a text is from (its sender first, then its words), or null. */
+    static String siteOf(String from, String text) {
+        if (from == null) from = "";
+        if (text == null) text = "";
+        for (String[] s : SITES) if (Pattern.compile(s[1]).matcher(from).find()) return s[0];
+        for (String[] s : SITES) if (Pattern.compile(s[1]).matcher(text).find()) return s[0];
+        return null;
+    }
+    static String codeIn(String text) {
+        Matcher c = CODE.matcher(text == null ? "" : text);
+        return c.find() ? c.group(1) : null;
+    }
+
+    /**
+     * The Adal number: the code to Adal's router (adal_route_code), which gives it to the one agency whose sign-in
+     * waits for it. Sent: the code, the site's name, the sender, the SIM slot, its number (this phone's setting), the time.
+     */
+    static void route(SharedPreferences p, String code, String site, String from, int sim, long at) throws Exception {
+        String url = p.getString("url", ""), anon = p.getString("anon", "");
+        String email = p.getString("email", ""), password = p.getString("password", "");
+        if (url.isEmpty() || anon.isEmpty() || email.isEmpty() || password.isEmpty()) return;
+        JSONObject cred = new JSONObject();
+        cred.put("email", email);
+        cred.put("password", password);
+        JSONObject s = new JSONObject(post(url + "/auth/v1/token?grant_type=password", anon, null, cred.toString()));
+        String token = s.optString("access_token", "");
+        if (token.isEmpty()) return;
+        JSONObject body = new JSONObject();
+        body.put("p_code", code);
+        body.put("p_sender", from == null ? "" : from);
+        body.put("p_text", site);
+        body.put("p_sim", sim);
+        body.put("p_received", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", java.util.Locale.US).format(new java.util.Date(at)));
+        body.put("p_phone", p.getString(sim == 2 ? "sim2" : "sim1", ""));
+        post(url + "/rest/v1/rpc/adal_route_code", anon, token, body.toString());
     }
 
     /** The code to the main PC: this phone's online account, then a call the PC answers. */

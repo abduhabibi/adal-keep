@@ -398,6 +398,10 @@ public class AdalDiscoveryPlugin extends Plugin {
                 for (String k : new String[] { "url", "anon", "email", "password", "agency" }) e.putString(k, call.getString(k, ""));
                 // The LMIS account(s) whose number is this phone's SIM: named with each code.
                 e.putString("account", call.getString("account", ""));
+                // The Adal number: codes of every agency go to Adal's router (off by default: an agency's own phone).
+                e.putBoolean("all", call.getBoolean("all", false));
+                e.putString("sim1", call.getString("sim1", ""));
+                e.putString("sim2", call.getString("sim2", ""));
                 if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[] { android.Manifest.permission.RECEIVE_SMS }, 7003);
                 }
@@ -409,6 +413,9 @@ public class AdalDiscoveryPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("on", p.getBoolean("on", false));
         r.put("account", p.getString("account", ""));
+        r.put("all", p.getBoolean("all", false));
+        r.put("sim1", p.getString("sim1", ""));
+        r.put("sim2", p.getString("sim2", ""));
         r.put("allowed", androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED);
         call.resolve(r);
     }

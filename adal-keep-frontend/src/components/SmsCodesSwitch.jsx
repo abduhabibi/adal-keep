@@ -44,8 +44,15 @@ export default function SmsCodesSwitch() {
     const { cloudCreds } = await import('../cloud/adapter.js')
     const c = cloudCreds()
     if (!c?.email) { toast.error('Pair this phone with the office PC first'); return null }
-    return plugin().smsForward({ on: true, url: c.url, anon: c.anon, email: c.email, password: c.password, agency: c.agency, account })
+    return plugin().smsForward({ on: true, url: c.url, anon: c.anon, email: c.email, password: c.password, agency: c.agency, account, ...adalNumber })
   }
+  // The Adal number (codes of every agency, to Adal's router): off by default; Adal turns it on on its own phone.
+  const adalNumber = { all: !!st?.all, sim1: st?.sim1 || '', sim2: st?.sim2 || '' }
+  const setAdal = async (patch) => {
+    if (!st?.on) return toast.error('Turn on "Send LMIS codes" first')
+    try { const r = await plugin().smsForward({ on: true, ...(await creds()), account: st.account || '', ...adalNumber, ...patch }); if (r) setSt(r) } catch (e) { toast.error(e.message) }
+  }
+  const creds = async () => { const { cloudCreds } = await import('../cloud/adapter.js'); const c = cloudCreds() || {}; return { url: c.url, anon: c.anon, email: c.email, password: c.password, agency: c.agency } }
   const keep = async (next) => {
     setDraft(next)
     try { localStorage.setItem(DRAFT, text(next)) } catch {}
@@ -77,6 +84,21 @@ export default function SmsCodesSwitch() {
           <span className="block text-xs text-slate-500">LMIS's code is typed in by itself, on the PC that pressed Sign In. Only LMIS messages are read.</span>
         </span>
       </label>
+      {st?.on && (
+        <div className="mt-3 border-t border-slate-200 pt-2 dark:border-slate-700">
+          <label className="flex cursor-pointer items-center gap-3">
+            <input type="checkbox" checked={!!st.all} onChange={() => setAdal({ all: !st.all })} className="h-5 w-5 accent-teal-600" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">This phone receives codes for all agencies</span>
+              <span className="block text-xs text-slate-500">Only for the Adal number. Each code goes to the one agency whose sign-in waits for it. Only the site and the code are sent, never the message.</span>
+            </span>
+          </label>
+          {st.all && [1, 2].map(n => (
+            <input key={n} defaultValue={st[`sim${n}`] || ''} onBlur={e => e.target.value !== (st[`sim${n}`] || '') && setAdal({ [`sim${n}`]: e.target.value.trim() })}
+              placeholder={`SIM ${n} number (optional)`} inputMode="tel" className="mt-2 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800" />
+          ))}
+        </div>
+      )}
       {st?.on && !st.allowed && <p className="mt-2 text-xs font-semibold text-amber-700">Android has not allowed SMS yet: turn this off and on again and press Allow. No Allow shows? Android → Settings → Apps → Adal Keep → ⋮ (top right) → Allow restricted settings, then Permissions → SMS → Allow.</p>}
 
       <div className="mt-3 border-t border-slate-200 pt-2 dark:border-slate-700">

@@ -21,7 +21,7 @@ const inTurn = (fn) => { const run = line.then(fn); line = run.then(() => {}, ()
 const sweep = () => { for (const [k, v] of kept) if (Date.now() - v.at > KEEP_MS) kept.delete(k) }
 
 // esrgan: the AI way can be offered (its flag is on and the exact model file is in data/models).
-router.get('/photo-refine/status', (req, res) => res.json({ faithful: on(), esrgan: esrganOn() && verifyModel().ok }))
+router.get('/photo-refine/status', async (req, res) => res.json({ faithful: on(), esrgan: esrganOn() && verifyModel().ok, v3: (await import('../services/refineV3.js')).v3On() }))
 
 router.post('/photo-refine/:fileId/preview', async (req, res) => {
   if (!on()) return res.status(404).json({ error: 'The new Refine is turned off on this PC.' })
@@ -36,9 +36,22 @@ router.post('/photo-refine/:fileId/preview', async (req, res) => {
     const { resolveStoredPath } = await import('../services/cvRender.js')
     const src = resolveStoredPath(file.path)
     if (!src || !fs.existsSync(src)) return res.status(404).json({ error: 'The picture is not on this PC' })
-    const size = ['original', '2k', '4k'].includes(req.body?.size) ? req.body.size : 'original'
+    const V3 = await import('../services/refineV3.js')
+    // v3 (2026-12-01, "I can't see the difference"): 'auto' = 2× for a small photo, cleaned and sharpened, checked to be the same girl.
+    const sizes = V3.v3On() ? ['auto', '2x', 'original', '2k', '4k'] : ['original', '2k', '4k']
+    const size = sizes.includes(req.body?.size) ? req.body.size : sizes[0]
     const engine = req.body?.engine === 'esrgan' ? 'esrgan' : 'plain'
-    const r = await inTurn(() => refineFaithful(fs.readFileSync(src), { size, engine, upscale: req.app.locals.srUpscale || null }))
+    const r = await inTurn(async () => {
+      const input = fs.readFileSync(src)
+      if (V3.v3On() && engine === 'plain' && ['auto', '2x', 'original'].includes(size)) {
+        try {
+          const v = await V3.refineV3(input, { size })
+          if (v.check?.same?.ok) return v
+          console.warn('[refine-v3] not the same enough, the faithful refine instead:', JSON.stringify(v.check))
+        } catch (e) { console.warn('[refine-v3]', e.message) }
+      }
+      return refineFaithful(input, { size: ['auto', '2x'].includes(size) ? 'original' : size, engine, upscale: req.app.locals.srUpscale || null })
+    })
     sweep()
     const token = crypto.randomBytes(12).toString('hex')
     kept.set(token, { buf: r.buf, fileId: file.id, at: Date.now(), name: file.original_name || field.name, fieldId: field.id })

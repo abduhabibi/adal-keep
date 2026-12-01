@@ -1332,6 +1332,9 @@ initSystem().then(() => {
       // window" — all PCs equal): its own robot browser, one window, the five standing site tabs, its own runs
       // (robots/adal-robots.mjs on a Companion: robotsEverywhere decides which runs it takes). Off: ADAL_ROBOTS_EVERY_PC=0.
       if (!ROBOTS_HERE && process.env.ADAL_ROBOTS_EVERY_PC !== '0') import('./src/services/robotsLink.js').then(r => { r.keepRobotsRunning(); r.restartOnNewCode() }).catch(e => console.warn('[robots]', e.message))
+      // Its robots are told whether they take the queue (2026-12-01, DESKTOP-RPFQ8LN: "Adal Keep has not said yet" for
+      // ever — this copy returned before it ever wrote data/robots-here.json): main PC off → they take it as before.
+      if (!ROBOTS_HERE && process.env.ADAL_ROBOTS_EVERY_PC !== '0') Promise.all([import('./src/services/robotsEverywhere.js'), import('./src/services/sync/index.js')]).then(([E, S]) => E.startRobotsHere({ main: () => !notMainPC(), full: () => S.companionFullOn(), node: () => S.syncNode() })).catch(e => console.warn('[robots-here]', e.message))
       return
     }
     startMedicalWatcher(app.locals.db) // the medical's battery: warnings as it runs out

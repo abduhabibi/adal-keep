@@ -64,3 +64,12 @@ test('pressed elsewhere and not taken in 90 s: the main PC takes it; RPFQ8LN nev
   w._setOwnSlotForTest(null); w.setPressedOnly(false)
   await db.destroy()
 })
+
+test('Continue on an old run in another PC\'s window: it is that PC\'s for 90 s from the press, not from its start', async () => {
+  const W = await import('../src/services/worker.js')
+  const now = Date.now()
+  const row = { pause_reason: 'Pressed on DESKTOP-RPFQ8LN', created_at: new Date(now - 5 * 3600e3).toISOString(), updated_at: new Date(now - 10e3).toISOString() }
+  assert.equal(W.pressedElsewhere(row, now, ['desktop-1acao6s']), true, 'the other PCs leave it')
+  assert.equal(W.pressedElsewhere(row, now, ['desktop-rpfq8ln']), false, 'RPFQ8LN takes it')
+  assert.equal(W.pressedElsewhere(row, now + 95e3, ['desktop-1acao6s']), false, 'after 90 s, as before')
+})

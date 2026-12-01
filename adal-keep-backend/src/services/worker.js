@@ -1003,7 +1003,8 @@ export function pressedElsewhere(row, now = Date.now(), names = myNames()) {
   const r = String(row?.pause_reason || '')
   if (!runWherePressed() || !r.startsWith(PRESSED)) return false
   if (names.includes(r.slice(PRESSED.length).trim().toLowerCase())) return false
-  return now - new Date(row.created_at || row.updated_at || 0).getTime() < HAND_MS
+  // (From when it was pressed: a Continue on an old run sets updated_at — its created_at is long past.)
+  return now - new Date(row.updated_at || row.created_at || 0).getTime() < HAND_MS
 }
 export const pressedHereTag = () => `${PRESSED}${process.env.ADAL_PC_NAME || os.hostname()}`
 let _pressedOnly = false

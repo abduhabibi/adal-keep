@@ -1470,9 +1470,13 @@ router.post('/automations/:id/resume', async (req, res) => {
     if (row.pause_reason === 'awaiting-visa-save') {
       return res.status(409).json({ error: `Run #${runId} filled the visa form already. Press Save in its tab, then "✔️ Visa saved" — or Cancel it to start over.` })
     }
+    // Continue pressed in another office PC's window: done there, like a Start pressed there (worker.pressedElsewhere;
+    // 2026-12-01, an old run of .6 continued in DESKTOP-RPFQ8LN's window went back to the queue's PC). Off: ADAL_RUN_WHERE_PRESSED=0.
+    const W = await import('../services/worker.js')
+    const pressedOn = W.runWherePressed() && req.pcAccess?.name && !req.body?.on_main ? String(req.pcAccess.name).slice(0, 60) : ''
     if (row.status === 'paused') {
       await db('automation_queue').where('id', runId).andWhere('status', 'paused')
-        .update({ status: 'pending', updated_at: new Date().toISOString() })
+        .update({ status: 'pending', updated_at: new Date().toISOString(), ...(pressedOn ? { pause_reason: `${W.PRESSED}${pressedOn}` } : {}) })
     }
     await personAsked(db, row)   // from now on a run somebody asked for: the robot browser opens for it (personPress.js)
     if (row.status === 'paused') await noteRun(db, row, 'continued by a person')

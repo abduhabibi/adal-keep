@@ -199,6 +199,7 @@ app.use('/api/system', (await import('./src/routes/pcCheck.js')).default)   // S
 app.get('/api/app/fast-agent-switch', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_AGENT_SWITCH !== '0' }))   // a broker's page from the list in memory (frontend BrokerDetailPage); off: ADAL_FAST_AGENT_SWITCH=0
 app.get('/api/app/status-board', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_STATUS_BOARD !== '0' }))   // the profiles by status, drag to change (frontend StatusBoardPage); off: ADAL_STATUS_BOARD=0
 app.get('/api/app/fast-edit', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_EDIT !== '0' }))   // Edit profile at once (frontend lib/fastEdit.js); off: ADAL_FAST_EDIT=0
+app.get('/api/app/short-words', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_SHORT_WORDS !== '0' }))   // Only the words a person needs, the rest behind ⓘ (frontend lib/shortWords.jsx); off: ADAL_SHORT_WORDS=0
 app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourIdRule.js); off: ADAL_LABOUR_ID_RULE=0
 app.use('/api/system', aiKeysRouter)   // Settings → Photo refining keys (this PC only)
 app.use("/api/quick-links", quickLinksRouter)

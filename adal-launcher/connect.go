@@ -136,11 +136,11 @@ func mainByNumber(root, number, typed string) string {
 // address the window opens (it comes in there with the same number).
 func joinByNumber(root, number, typed string) (string, string) {
 	if number == "" {
-		return "", "Type the main PC's number (5 digits, in its Settings → Main PC)."
+		return "", words("Type the 5-digit number.", "Type the main PC's number (5 digits, in its Settings → Main PC).")
 	}
 	u := mainByNumber(root, number, typed)
 	if u == "" {
-		return "", "No main PC with that number answers. Is it on, with Adal Keep open, and this PC on the same network? From another branch type its address too." + foundHint(foundPCs(2500*time.Millisecond))
+		return "", words("Not found. Is that PC on, with Adal Keep open?", "No main PC with that number answers. Is it on, with Adal Keep open, and this PC on the same network? From another branch type its address too.") + foundHint(foundPCs(2500*time.Millisecond))
 	}
 	// Found by its number: the number is saved with it (its identity), and the
 	// Companion may move the address when the router hands out new ones —
@@ -199,7 +199,11 @@ func startConnectPage(root string) bool {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, connectPage)
+		if shortWordsOn() {
+			fmt.Fprint(w, connectPageShort)
+		} else {
+			fmt.Fprint(w, connectPage)
+		}
 	})
 	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
 		u := mainPCURL(root)

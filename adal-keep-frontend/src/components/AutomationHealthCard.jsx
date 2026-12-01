@@ -8,6 +8,7 @@ import api from '../services/api'
 import Card from './shared/Card'
 import Icon from './shared/Icon'
 import Segmented from './shared/Segmented'
+import { w, Say } from '../lib/shortWords'
 
 const ICON = { whatsapp: 'chat', backup: 'backup', online: 'link' }
 const DOT = {
@@ -43,7 +44,7 @@ export default function AutomationHealthCard() {
     <Card>
       <h2 className="font-display text-lg font-bold mb-1 flex items-center gap-2" translate="no"><Icon name="pulse" />Health</h2>
       <p className="text-sm text-slate-500 mb-3" translate="no">
-        When each robot last worked and last failed. {s?.at ? `Updated ${new Date(s.at).toLocaleTimeString()}.` : ''}
+        {w(null, 'When each robot last worked and last failed. ')}{s?.at ? w(`Updated ${new Date(s.at).toLocaleTimeString()}`, `Updated ${new Date(s.at).toLocaleTimeString()}.`) : ''}
       </p>
       <div className="mb-3" translate="no">
         <Segmented size="sm" options={[{ id: 'all', label: 'All' }, { id: 'attention', label: 'Needs a look', badge: bad.length || null }]} value={show} onChange={setShow} />

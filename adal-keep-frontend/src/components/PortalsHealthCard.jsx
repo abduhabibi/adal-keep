@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
+import { w, Say } from '../lib/shortWords'
 
 export default function PortalsHealthCard() {
   const [s, setS] = useState(null)
@@ -17,7 +18,7 @@ export default function PortalsHealthCard() {
     <Card>
       <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2" translate="no">Portals now</h2>
       <p className="text-sm text-slate-500 mb-3" translate="no">
-        {s?.at ? `Checked ${new Date(s.at).toLocaleString()}. ` : 'Not checked yet. '}A portal that does not answer is down on its side — the robots wait for it.
+        {s?.at ? w(`Checked ${new Date(s.at).toLocaleString()}`, `Checked ${new Date(s.at).toLocaleString()}. `) : w('Not checked yet', 'Not checked yet. ')}{w(null, 'A portal that does not answer is down on its side — the robots wait for it.')}
       </p>
       {!!list.length && <ul className="grid gap-1.5 sm:grid-cols-2 mb-3 text-sm" translate="no">
         {list.map(p => <li key={p.key} className={`rounded-lg px-3 py-2 ${p.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'}`}>

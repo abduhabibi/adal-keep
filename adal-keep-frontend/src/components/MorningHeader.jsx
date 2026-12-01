@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Icon from './shared/Icon'
 import { ethiopianDate, greeting } from '../lib/ethiopic'
 import { getLang } from '../lib/i18n'
+import { w } from '../lib/shortWords'
 import './morningHeader.css'
 
 /**
@@ -37,7 +38,7 @@ function Header({ name, company, place }) {
         {place && (
           <Link to={place.path} className="ak-morning-back">
             <Icon name="continue" size={18} />
-            <span className="min-w-0 truncate"><span>ካቆሙበት ይቀጥሉ</span>{place.name ? <span translate="no"> · {place.name}</span> : null}</span>
+            <span className="min-w-0 truncate"><span>{w('ይቀጥሉ', 'ካቆሙበት ይቀጥሉ')}</span>{place.name ? <span translate="no"> · {place.name}</span> : null}</span>
           </Link>
         )}
       </div>

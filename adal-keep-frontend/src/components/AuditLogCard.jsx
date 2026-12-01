@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../services/api'
 import { useCan } from '../lib/staffPerms'
+import { w, Say } from '../lib/shortWords'
 
 /** Settings → who viewed, downloaded, exported or erased which candidate's data (the PC keeps the log). */
 export default function AuditLogCard() {
@@ -14,8 +15,8 @@ export default function AuditLogCard() {
   if (!can) return null
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
-      <h2 className="font-display text-lg font-bold mb-1">Audit log</h2>
-      <p className="text-xs text-slate-500 mb-3">Who looked at what</p>
+      <h2 className={`font-display text-lg font-bold ${w('mb-3', 'mb-1')}`}>Audit log</h2>
+      <Say className="text-xs text-slate-500 mb-3">Who looked at what</Say>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {rows && !rows.length && <p className="text-sm text-slate-500">None yet.</p>}
       {rows?.length > 0 && (

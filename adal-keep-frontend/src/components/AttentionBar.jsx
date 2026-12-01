@@ -6,6 +6,7 @@ import api from '../services/api'
 import { phoneCloud } from '../lib/phoneMode'
 import { markDone, DONE_LABEL } from '../lib/markDone'
 import { lazyPart } from '../lib/pageCode'
+import { w, Say } from '../lib/shortWords'
 // The live view's code (30 kB) only when a notification is opened: not part of every start.
 const LiveTab = lazyPart(() => import('./LiveTab'))
 
@@ -192,7 +193,7 @@ export function StartupCard() {
     <section className="panel space-y-3 p-4">
       {/* Quit: out of the sidebar (2026-11-21, Browsers took its place); here, quiet, after a Yes. */}
       {(
-        <button type="button" onClick={quit} className="text-xs font-semibold text-slate-500 hover:text-rose-600 hover:underline">Quit Adal Keep on this PC…</button>
+        <button type="button" onClick={quit} className="text-xs font-semibold text-slate-500 hover:text-rose-600 hover:underline">{w('Quit Adal Keep…', 'Quit Adal Keep on this PC…')}</button>
       )}
     </section>
   )
@@ -235,11 +236,11 @@ export function SupportCard() {
   return (
     <section className="panel space-y-1 p-4">
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" checked={state.on} disabled={busy} onChange={e => set(e.target.checked)} /> Remote support by Adal
+        <input type="checkbox" checked={state.on} disabled={busy} onChange={e => set(e.target.checked)} /> {w('Remote support', 'Remote support by Adal')}
       </label>
-      <p className="text-xs text-slate-500">
+      <Say className="text-xs text-slate-500" info>
         {state.on ? 'Adal can reach this PC to help (key only; every login is written down on this PC).' : 'Off: Adal cannot reach this PC.'}
-      </p>
+      </Say>
     </section>
   )
 }

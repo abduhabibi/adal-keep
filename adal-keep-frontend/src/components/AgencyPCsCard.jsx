@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
+import { w, Say } from '../lib/shortWords'
 
 const when = (at) => {
   if (!at) return 'never'
@@ -60,14 +61,15 @@ export default function AgencyPCsCard() {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h3 className="font-semibold text-slate-800 dark:text-white">The agency's PCs</h3>
+          <h3 className="font-semibold text-slate-800 dark:text-white">{w("Agency PCs", "The agency's PCs")}</h3>
           <p className="text-sm text-slate-500">
-            Every PC has its own full copy and works on it at once. {st.main ? 'This PC keeps the office data.' : `Keeps the office data: ${st.lease?.name || '—'} (seen ${when(st.lease?.seen_at)}).`}
+            {w(null, 'Every PC has its own full copy and works on it at once. ')}{st.main ? w('Data is on this PC', 'This PC keeps the office data.') : w(`Data is on ${st.lease?.name || '—'} (${when(st.lease?.seen_at)})`, `Keeps the office data: ${st.lease?.name || '—'} (seen ${when(st.lease?.seen_at)}).`)}
+            <Say as="span" info>Every PC has its own full copy and works on it at once.</Say>
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={now} isLoading={busy}>Copy now</Button>
       </div>
-      {st.cut_off && <p className="mb-3 text-sm text-red-600">This PC was {st.cut_off} by the other office PC: nothing is copied.</p>}
+      {st.cut_off && <p className="mb-3 text-sm text-red-600">{w(<>This PC was {st.cut_off}: nothing is copied.</>, <>This PC was {st.cut_off} by the other office PC: nothing is copied.</>)}</p>}
       <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
         {(st.pcs || []).filter(p => !p.revoked_at).map(p => (
           <li key={p.pc_id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -80,19 +82,19 @@ export default function AgencyPCsCard() {
             {p.pc_id !== st.me && !p.suspended_at && (p.in_sync
               ? <span className="text-xs rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200 px-2">in sync</span>
               : <span className="text-xs rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 px-2" title={`as of ${when(p.vector_at)}`}>
-                  {p.they_lack ? `behind (${p.they_lack} changes to get)` : ''}{p.they_lack && p.we_lack ? ' · ' : ''}{p.we_lack ? `${p.we_lack} new for this PC` : ''}
+                  {p.they_lack ? w(`${p.they_lack} behind`, `behind (${p.they_lack} changes to get)`) : ''}{p.they_lack && p.we_lack ? ' · ' : ''}{p.we_lack ? `${p.we_lack} new for this PC` : ''}
                 </span>)}
-            {st.main && p.pc_id !== st.me && !p.suspended_at && <button type="button" className="ml-auto text-xs text-teal-700 hover:underline" onClick={() => handTo(p)}>make it the other office PC</button>}
+            {st.main && p.pc_id !== st.me && !p.suspended_at && <button type="button" className="ml-auto text-xs text-teal-700 hover:underline" onClick={() => handTo(p)}>{w('give it the data', 'make it the other office PC')}</button>}
           </li>
         ))}
       </ul>
       <p className="mt-3 text-xs text-slate-400">
-        Last copy {when(last?.at)}{last?.relay && !last.relay.error ? ' · through the online copy too' : ''} ·
+        Last copy {when(last?.at)}{last?.relay && !last.relay.error ? w(' · online too', ' · through the online copy too') : ''} ·
         {' '}{e.pending ? `${e.pending} waiting` : 'nothing waiting'}{e.merged ? ` · ${e.merged} merged twins` : ''}{e.conflicts ? ` · ${e.conflicts} kept beside` : ''}
       </p>
       {!st.main && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="ghost" onClick={take} disabled={busy}>Make this PC keep the office data…</Button>
+          <Button size="sm" variant="ghost" onClick={take} disabled={busy}>{w('Keep the data here…', 'Make this PC keep the office data…')}</Button>
           <Button size="sm" variant="ghost" className="text-amber-700 dark:text-amber-300" onClick={leave} disabled={busy}>Log out of this PC</Button>
         </div>
       )}

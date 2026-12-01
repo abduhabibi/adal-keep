@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
+import { w, Say } from '../lib/shortWords'
 
 /**
  * Settings → This PC: is this PC equipped well enough? A plain list of what is OK, what is
@@ -28,10 +29,10 @@ export default function ThisPcCard() {
   const role = r?.role === 'companion' ? 'Office PC' : 'Office PC'
   return (
     <Card>
-      <h2 className="font-display text-lg font-bold mb-1 flex items-center gap-2">This PC's equipment</h2>
-      <p className="text-xs text-slate-500 mb-4">
+      <h2 className="font-display text-lg font-bold mb-1 flex items-center gap-2">{w('This PC', "This PC's equipment")}</h2>
+      {w(<div className="mb-3" />, <p className="text-xs text-slate-500 mb-4">
         {r?.role ? `What a ${role} needs. ` : ''}A weak line does not stop anything: it makes Adal Keep slower.
-      </p>
+      </p>)}
       {!r && <p className="text-sm text-slate-500">Measuring this PC…</p>}
       {r?.why && <p className="text-sm text-slate-500 mb-3">{r.why}</p>}
       <ul className="space-y-2">

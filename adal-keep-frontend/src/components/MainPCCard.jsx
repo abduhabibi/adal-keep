@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
+import { w, Say } from '../lib/shortWords'
 
 // Copied, with a word saying so (another PC over plain http has no navigator.clipboard: the old way).
 const copyText = async (text) => {
@@ -21,7 +22,7 @@ const copyText = async (text) => {
 }
 const Copy = ({ text }) => (
   <button type="button" onClick={() => copyText(text)}
-    className="ml-2 text-xs text-teal-600 hover:underline">copy</button>
+    className="ml-2 text-xs text-teal-600 hover:underline">{w('Copy', 'copy')}</button>
 )
 
 const Addr = ({ label, url, note }) => (
@@ -41,7 +42,7 @@ const STEPS = [
   ['Turn on the private names and https (once)',
     'On login.tailscale.com → DNS: make sure MagicDNS is on, then under HTTPS Certificates press Enable. Then press "Turn on https for phones" below on the PC that keeps the office data. Phones need https to install the Adal Keep app and to record voice messages.'],
   ['Branch PCs follow this office',
-    'On each PC in the other branch that has Adal Keep installed: Settings → Office PCs → "Another office PC keeps the data" → type the Tailscale address of the PC that keeps the office data shown below → Save. From then on that PC opens the other office PC\'s Adal Keep and sends its scans there. Employee PCs (Companion only): when they cannot find the other office PC, a page “Looking for the main Adal Keep PC” opens — type that address there.'],
+    'On each PC in the other branch that has Adal Keep installed: Settings → Office PCs → "Another office PC keeps the data" → type the Tailscale address of the PC that keeps the office data shown below → Save. From then on that PC opens the other office PC\'s Adal Keep and sends its scans there.' + w('', ' Employee PCs (Companion only): when they cannot find the other office PC, a page “Looking for the main Adal Keep PC” opens — type that address there.')],
   ['Branch had its own data? Bring it in once',
     'On the PC that keeps the office data, under "Bring in another branch", type the branch PC\'s address, press Check, then Merge. Nothing there is overwritten; the same document is never copied twice. Afterwards make the branch PC follow the other office PC (step 4).'],
   ['From home',
@@ -71,27 +72,29 @@ function PhonesOnline({ here }) {
     <div translate="no" className="rounded-xl p-3 mb-4 border border-slate-200 dark:border-slate-700 text-sm space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xl">☁️</span>
-        <p className="font-semibold flex-1 min-w-[160px]">Online copy for phones</p>
+        <p className="font-semibold flex-1 min-w-[160px]">{w('Online copy', 'Online copy for phones')}</p>
         {c.on && <Button size="sm" variant="secondary" onClick={sync} disabled={c.running}>{c.running ? 'Copying…' : 'Copy now'}</Button>}
       </div>
       {!c.on
-        ? <p className="text-xs text-slate-500">Off — sign this PC in to the chat (Chat page) first; the online copy uses the same agency account.</p>
+        ? <p className="text-xs text-slate-500">{w(<>Off<Say info>Sign this PC in to the chat (Chat page) first; the online copy uses the same agency account.</Say></>, 'Off — sign this PC in to the chat (Chat page) first; the online copy uses the same agency account.')}</p>
         : c.error
           ? <p className="text-xs text-red-600 dark:text-red-400">{c.error}</p>
           : <p className="text-xs text-slate-500">
-              Profiles, runs, tasks and all documents are copied online every minute, so paired phones work at home and at night even when this PC is off.
-              Changes made on a phone are done here when this PC is on again. Last copy: <b>{ago(c.last)}</b>
-              {c.textDone === false && <> · <b>first copy of the profiles going online</b> (documents start after)</>}
-              {c.filesLeft > 0 && <> · {c.filesLeft} documents still to upload (smallest first, light copies)</>}
+              {w(null, <>Profiles, runs, tasks and all documents are copied online every minute, so paired phones work at home and at night even when this PC is off.
+              Changes made on a phone are done here when this PC is on again. </>)}{w('Last copy', 'Last copy')}: <b>{ago(c.last)}</b>
+              {c.textDone === false && <> · <b>{w('profiles going online', 'first copy of the profiles going online')}</b>{w('', ' (documents start after)')}</>}
+              {c.filesLeft > 0 && <> · {c.filesLeft} {w('documents to upload', 'documents still to upload (smallest first, light copies)')}</>}
               {c.applied > 0 && <> · {c.applied} phone changes done</>}
+              {w(<Say info>Profiles, runs, tasks and all documents are copied online every minute, so paired phones work at home and at night even when this PC is off. Changes made on a phone are done here when this PC is on again.</Say>, null)}
             </p>}
-      {c.on && <p className="text-[11px] text-slate-500 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-200 px-2 py-1.5">
+      {c.on && w(<p className="text-[11px] text-amber-900 dark:text-amber-200">🛡️ Adal support can see it<Say info>Adal support can see this online copy — your profiles, documents, runs and tasks — to help you and supervise the work, and can act in Adal Keep for you (marked “Adal support” in the Trash and logs).</Say></p>,
+        <p className="text-[11px] text-slate-500 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-200 px-2 py-1.5">
         🛡️ Adal support can see this online copy — your profiles, documents, runs and tasks — to help you and supervise the work, and can act in Adal Keep for you (marked “Adal support” in the Trash and logs).
-      </p>}
+      </p>)}
       {c.on && (
         <p className="rounded-lg border border-indigo-200 dark:border-indigo-800 p-2 text-[11px] text-slate-600 dark:text-slate-300">
-          📱 <b>Add a phone from anywhere:</b> in the Adal Keep app type this PC's number <b className="font-mono text-sm">{c.pcNumber}</b>.
-          This PC then asks <i>“… wants to join — Yes, it's me / No”</i>; after Yes the phone goes on by itself.
+          📱 <b>{w('Add a phone:', 'Add a phone from anywhere:')}</b> {w('number', "in the Adal Keep app type this PC's number")} <b className="font-mono text-sm">{c.pcNumber}</b>{w('', '.')}
+          <Say as="span" info>This PC then asks <i>“… wants to join — Yes, it's me / No”</i>; after Yes the phone goes on by itself.</Say>
         </p>
       )}
       {c.devices?.length > 0 && (
@@ -180,16 +183,16 @@ export default function MainPCCard() {
 
       <div translate="no" className={`rounded-xl p-3 mb-4 text-sm ${follower ? 'bg-amber-50 text-amber-900 dark:bg-amber-900/20 dark:text-amber-200' : 'bg-teal-50 text-teal-900 dark:bg-teal-900/20 dark:text-teal-200'}`}>
         {follower
-          ? <>This PC follows the other office PC at <b className="font-mono">{info.main_url}</b>. Data, automations and the Trash are there.</>
-          : <>✅ This PC keeps the office data. The data, the files and the Trash are here.</>}
+          ? <>{w('Data is on', 'This PC follows the other office PC at')} <b className="font-mono">{info.main_url}</b>{w('', '. Data, automations and the Trash are there.')}</>
+          : <>✅ {w('Data is on this PC', 'This PC keeps the office data. The data, the files and the Trash are here.')}</>}
       </div>
 
       {!follower && info.pc_number && (
         <div translate="no" className="rounded-xl p-3 mb-4 border-2 border-dashed border-indigo-300 dark:border-indigo-700 flex flex-wrap items-center gap-3">
           <span className="text-2xl">📱</span>
           <div className="flex-1 min-w-[180px]">
-            <p className="text-sm font-semibold">Phone app — this PC's number</p>
-            <p className="text-xs text-slate-500">On the office Wi-Fi, open the Adal Keep app on the phone and type this number once. Away from the office (PC off too) it works from the online copy below.</p>
+            <p className="text-sm font-semibold">{w('Number to connect phones and PCs', "Phone app — this PC's number")}<Say as="span" className="hidden" info>On the office Wi-Fi, open the Adal Keep app on the phone and type this number once. Away from the office (PC off too) it works from the online copy below.</Say></p>
+            <Say className="text-xs text-slate-500">On the office Wi-Fi, open the Adal Keep app on the phone and type this number once. Away from the office (PC off too) it works from the online copy below.</Say>
           </div>
           <span className="font-mono text-3xl font-bold tracking-[0.3em] text-indigo-700 dark:text-indigo-300">{info.pc_number}</span>
           {IN_PHONE_APP && <a href={PAIR_PAGE} className="w-full text-center rounded-lg border border-indigo-300 py-1.5 text-xs font-semibold text-indigo-700">⇄ Pair this phone with another PC</a>}
@@ -204,31 +207,31 @@ export default function MainPCCard() {
           {(info.lan || []).map(u => <Addr key={u} label="In the office" url={u} />)}
           {ts.ip
             ? <>
-                <Addr label="Private link (Tailscale)" url={`http://${ts.ip}:${info.port}`} note="from the other branch and from home" />
-                {ts.name && <Addr label="Private name" url={`http://${ts.name}:${info.port}`} />}
-                {ts.https && <Addr label="For phones (https)" url={ts.https} note="works after “Turn on https”" />}
-                {here && <div className="pt-1"><Button size="sm" variant="secondary" onClick={https} disabled={busy === 'https'}>{busy === 'https' ? 'Turning on…' : 'Turn on https for phones'}</Button></div>}
+                <Addr label={w('Tailscale', 'Private link (Tailscale)')} url={`http://${ts.ip}:${info.port}`} note={w(null, 'from the other branch and from home')} />
+                {ts.name && <Addr label={w('Tailscale name', 'Private name')} url={`http://${ts.name}:${info.port}`} />}
+                {ts.https && <Addr label={w('Phones (https)', 'For phones (https)')} url={ts.https} note={w(null, 'works after “Turn on https”')} />}
+                {here && <div className="pt-1"><Button size="sm" variant="secondary" onClick={https} disabled={busy === 'https'}>{busy === 'https' ? 'Turning on…' : w('Turn on https', 'Turn on https for phones')}</Button></div>}
               </>
             : <p className="text-sm text-amber-700 dark:text-amber-300">
-                No private link yet — Tailscale is {ts.installed ? 'installed but not connected' : 'not installed'} on this PC. See “How to set up the private link” below.
+                {w(<>Tailscale {ts.installed ? 'not connected' : 'not installed'}</>, <>No private link yet — Tailscale is {ts.installed ? 'installed but not connected' : 'not installed'} on this PC. See “How to set up the private link” below.</>)}
               </p>}
         </div>
       )}
 
       {here ? (
         <div className="mb-5" translate="no">
-          <h3 className="font-semibold text-sm mb-2">Which PC keeps the office data?</h3>
+          <h3 className="font-semibold text-sm mb-2">{w('Data is on', 'Which PC keeps the office data?')}</h3>
           <div className="grid gap-2 sm:grid-cols-2">
-            {[['main', 'This PC keeps the office data', 'Keeps the data. Others open it.'], ['follow', 'Another office PC keeps the data', 'This PC opens that one and sends its scans there.']].map(([id, t, d]) => (
+            {[['main', w('This PC', 'This PC keeps the office data'), w(null, 'Keeps the data. Others open it.')], ['follow', w('Another office PC', 'Another office PC keeps the data'), w(null, 'This PC opens that one and sends its scans there.')]].map(([id, t, d]) => (
               <button key={id} type="button" onClick={() => setMode(id)}
                 className={`rounded-xl border-2 p-3 text-left transition ${mode === id ? 'border-teal-500 bg-teal-50/60 dark:bg-teal-900/20' : 'border-slate-200 dark:border-slate-700 hover:border-teal-300'}`}>
                 <span className="block font-semibold text-sm">{t}</span>
-                <span className="block text-xs text-slate-500">{d}</span>
+                {d && <span className="block text-xs text-slate-500">{d}</span>}
               </button>
             ))}
           </div>
           {mode === 'follow' && (<>
-            <input value={mainUrl} onChange={e => setMainUrl(e.target.value)} placeholder="The other PC's address, e.g. 100.101.102.103 or http://nuzla-main:4000"
+            <input value={mainUrl} onChange={e => setMainUrl(e.target.value)} placeholder={w("The other PC's address", "The other PC's address, e.g. 100.101.102.103 or http://nuzla-main:4000")}
               className="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono" />
             <p className="mt-3 text-xs font-semibold text-slate-500">The other PC's number</p>
             <input value={num} onChange={e => setNum(e.target.value.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" placeholder="•••••"
@@ -236,7 +239,7 @@ export default function MainPCCard() {
           </>)}
           {((mode === 'main') === follower || (mode === 'follow' && (mainUrl.replace(/\/+$/, '') !== info.main_url || num.length === 5))) && (
             <div className="mt-3"><Button onClick={save} disabled={busy === 'save' || (mode === 'follow' && !mainUrl.trim())}>
-              {busy === 'save' ? 'Checking that PC…' : 'Save'}
+              {busy === 'save' ? w('Checking…', 'Checking that PC…') : 'Save'}
             </Button></div>
           )}
         </div>
@@ -246,14 +249,14 @@ export default function MainPCCard() {
         <div className="mb-5 border-t border-slate-200 dark:border-slate-700 pt-4" translate="no">
           <h3 className="font-semibold text-sm mb-1">Bring in another branch</h3>
           <div className="flex flex-col sm:flex-row gap-2">
-            <input value={source} onChange={e => { setSource(e.target.value); setPre(null) }} placeholder="Branch PC address, e.g. 100.88.1.2"
+            <input value={source} onChange={e => { setSource(e.target.value); setPre(null) }} placeholder={w('Branch PC address', 'Branch PC address, e.g. 100.88.1.2')}
               className="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-mono" />
             <Button variant="secondary" onClick={check} disabled={!source.trim() || busy === 'check' || job?.running}>{busy === 'check' ? 'Reading…' : 'Check'}</Button>
           </div>
           {pre && !job && (
             <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-3 text-sm">
-              <p>That branch has <b>{pre.profiles}</b> profiles and <b>{pre.documents}</b> documents.</p>
-              <p><b>{pre.added}</b> new profiles will be added · <b>{pre.matched}</b> are already here (only empty details are filled) · <b>{pre.new_brokers}</b> new brokers.</p>
+              <p>{w('Branch:', 'That branch has')} <b>{pre.profiles}</b> profiles{w(',', ' and')} <b>{pre.documents}</b> documents{w('', '.')}</p>
+              <p><b>{pre.added}</b> {w('new', 'new profiles will be added')} · <b>{pre.matched}</b> {w('already here', 'are already here (only empty details are filled)')} · <b>{pre.new_brokers}</b> new brokers{w('', '.')}</p>
               <div className="mt-2"><Button onClick={merge} disabled={busy === 'merge'}>Merge into this PC</Button></div>
             </div>
           )}
@@ -273,7 +276,7 @@ export default function MainPCCard() {
                 <details className="mt-1 text-xs text-amber-700"><summary>{job.errors.length} could not be copied</summary>
                   <ul className="list-disc ml-5">{job.errors.map((e, i) => <li key={i}>{e}</li>)}</ul></details>
               )}
-              {!job.running && !job.error && <p className="mt-2 text-xs">Next: on the branch PC, choose “Another office PC keeps the data” and type this PC's address.</p>}
+              {!job.running && !job.error && <Say className="mt-2 text-xs" info>Next: on the branch PC, choose “Another office PC keeps the data” and type this PC's address.</Say>}
             </div>
           )}
         </div>
@@ -283,7 +286,7 @@ export default function MainPCCard() {
 
       <div className="border-t border-slate-200 dark:border-slate-700 pt-3" translate="no">
         <button type="button" onClick={() => setGuide(g => !g)} className="text-sm font-semibold text-teal-700 dark:text-teal-300 hover:underline">
-          {guide ? '▾' : '▸'} How to set up the private link (Tailscale) — step by step
+          {guide ? '▾' : '▸'} {w('Tailscale setup', 'How to set up the private link (Tailscale) — step by step')}
         </button>
         {guide && (
           <ol className="mt-3 space-y-3">

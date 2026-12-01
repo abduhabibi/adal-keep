@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import { showMe, startTracking, trackPage, whoAmI } from '../lib/tutor'
+import { Say } from '../lib/shortWords'
 
 /**
  * The Adal tour.
@@ -99,7 +100,7 @@ export default function TutorCard() {
           ))}
         </div>
       </div>
-      <p className="text-xs text-slate-500 mt-1">{t.note}</p>
+      <Say className="text-xs text-slate-500 mt-1">{t.note}</Say>
       <div className="h-1.5 mt-3 rounded-full bg-indigo-100 dark:bg-indigo-950 overflow-hidden">
         <div className="h-full bg-indigo-500" style={{ width: `${Math.round(100 * data.seen / data.total)}%` }} />
       </div>

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
+import { w } from '../lib/shortWords'
 
 const TEXT = {
   current: ['bg-green-100 text-green-700', 'Up to date'],
@@ -49,7 +50,7 @@ export default function UsbCard() {
           </div>
           {d.reasons?.map((t, i) => <p key={i} className="text-sm text-slate-600 dark:text-slate-300">{t}</p>)}
           {d.canFix && d.state !== 'current' && (
-            <Button onClick={() => fix(d.root)} isLoading={busy}>Copy the latest installers and phone app to the USB</Button>
+            <Button onClick={() => fix(d.root)} isLoading={busy}>{w('Update USB', 'Copy the latest installers and phone app to the USB')}</Button>
           )}
         </div>
       ))}

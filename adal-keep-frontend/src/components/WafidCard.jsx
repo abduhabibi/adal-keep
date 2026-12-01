@@ -9,6 +9,7 @@ import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
 import { onPhone } from '../lib/phoneMode'
+import { w, Say } from '../lib/shortWords'
 
 const CITIES = ['Addis Ababa', 'Adama', 'Jimma']
 const STATE = { fit: '✅ FIT', unfit: '❌ UNFIT', pending: '⏳ not final yet', none: '— no record yet', challenge: '⚠ robot check', unknown: '? could not read' }
@@ -39,7 +40,7 @@ export default function WafidCard() {
     <Card>
       <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2" translate="no">Wafid medical</h2>
       <div className="grid gap-3 sm:grid-cols-3" translate="no">
-        <label className="text-sm">City of the medical
+        <label className="text-sm">{w('Medical city', 'City of the medical')}
           <GlassSelect className={field} value={s.city} onChange={e => save({ city: e.target.value })}>
             {CITIES.map(c => <option key={c}>{c}</option>)}
           </GlassSelect>
@@ -52,17 +53,17 @@ export default function WafidCard() {
         </label>
       </div>
       <p className="mt-2 text-xs text-slate-500" translate="no">
-        Email on the form: {s.email || <b className="text-red-600">none — set the Agency Email above</b>}. Phone, names, dates and passport come from each profile.
+        {w('Email', 'Email on the form')}: {s.email || <b className="text-red-600">{w('none — set Agency Email above', 'none — set the Agency Email above')}</b>}{w('', '. Phone, names, dates and passport come from each profile.')}
       </p>
 
       {!onPhone() && <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-3" translate="no">
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary" size="sm" disabled={check?.running}
             onClick={async () => { await api.post('/wafid/check').catch(() => {}); setCheck({ running: true, results: [] }) }}>
-            {check?.running ? `Checking… ${check.results?.length || 0} done` : 'Check medical results now'}
+            {check?.running ? `Checking… ${check.results?.length || 0} done` : w('Check results', 'Check medical results now')}
           </Button>
           <span className="text-xs text-slate-500">
-            Press the button to look up every “Medical · Applied” profile on wafid.com.{check?.last ? ` Last: ${new Date(check.last).toLocaleString()}` : ''}
+            {w(null, 'Press the button to look up every “Medical · Applied” profile on wafid.com.')}{check?.last ? w(`Last: ${new Date(check.last).toLocaleString()}`, ` Last: ${new Date(check.last).toLocaleString()}`) : ''}
           </span>
         </div>
         {check?.results?.length > 0 && (

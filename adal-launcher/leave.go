@@ -263,7 +263,11 @@ func forgetRoutes(root string, mux *http.ServeMux) {
 		if cameFromOwnPage(root, r) {
 			auto = "true"
 		}
-		fmt.Fprint(w, strings.Replace(forgetPage, "__AUTO__", auto, 1))
+		page := forgetPage
+		if shortWordsOn() {
+			page = forgetPageShort
+		}
+		fmt.Fprint(w, strings.Replace(page, "__AUTO__", auto, 1))
 	})
 }
 

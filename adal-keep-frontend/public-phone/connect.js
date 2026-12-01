@@ -1,3 +1,5 @@
+// Only the words needed (the owner, 2026-12-01); off: adal-off "shortwords".
+const SHORT = (() => { try { return !(localStorage.getItem('adal-off') || '').split(',').includes('shortwords') } catch (e) { return true } })()
 /*
  * Adal Keep phone app — the start screen (connect.html). The app itself is
  * the same Adal Keep pages, built in (index.html), working through Supabase
@@ -55,7 +57,7 @@ async function pair(number) {
   for (let i = 0; i < 600; i++) {          // up to 5 minutes
     if (i) await new Promise(r => setTimeout(r, 500))
     // Not in yet: someone is using Adal Keep on the main PC — it asks them.
-    if (i === 30) $('waitMsg').textContent = 'Someone is using Adal Keep on the main PC: ask them to press Yes there.'
+    if (i === 30) $('waitMsg').textContent = SHORT ? 'Press Yes on the office PC.' : 'Someone is using Adal Keep on the main PC: ask them to press Yes there.'
     const [q] = await sb(`/rest/v1/keep_join_requests?id=eq.${id}&select=status,agency_id`, { method: 'GET', token: s.access_token }).catch(() => [])
     if (q?.status === 'approved') {
       const pc = { number, cloud: { url: CFG.url, anon: CFG.anon, email: creds.email, password: creds.password, agency: q.agency_id, device: s.user?.id || null } }
@@ -65,7 +67,7 @@ async function pair(number) {
     }
     if (q?.status === 'denied') throw new Error('The PC said No.')
   }
-  throw new Error('Nobody pressed Yes on the main PC — ask the person using it, then try again.')
+  throw new Error(SHORT ? 'Nobody pressed Yes on the office PC.' : 'Nobody pressed Yes on the main PC — ask the person using it, then try again.')
 }
 
 function open() {
@@ -130,7 +132,7 @@ function startPair(msg = '') {
       // An Adal Companion PC: the main PC with this number on this network
       // opens directly (fast, no internet needed); else it pairs online.
       if (ON_COMPANION) {
-        $('pairMsg').textContent = 'Looking for the main PC with that number…'
+        $('pairMsg').textContent = SHORT ? 'Searching…' : 'Looking for the main PC with that number…'
         const r = await (await tellLauncher('/lan-number', { number: number() })).json().catch(() => ({}))
         if (r?.url) { location.replace(r.url); return }
       }

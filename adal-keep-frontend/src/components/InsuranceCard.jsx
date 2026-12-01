@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import Card from './shared/Card'
+import { w, Say } from '../lib/shortWords'
 
 // FetaP's branch names, as its "Insurance Branch" list shows them.
 export const INSURANCE_BRANCHES = [
@@ -40,7 +41,7 @@ export default function InsuranceCard() {
         <option value="">— choose —</option>
         {list.map(b => <option key={b}>{b}</option>)}
       </GlassSelect>
-      {hint && <span className="text-[11px] text-slate-400">{hint}</span>}
+      {hint && <Say as="span" className="text-[11px] text-slate-400" info>{hint}</Say>}
     </label>
   )
   return (

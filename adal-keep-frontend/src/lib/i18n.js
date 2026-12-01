@@ -46,6 +46,7 @@ export function followUser() {
 const EN = {
   'የፓስፖርቱን ፎቶ ያንሱ — ቀሪው ራሱ ይሞላል።': 'Take a photo of the passport — the rest fills in by itself.',
   'ካቆሙበት ይቀጥሉ': 'Continue where you left off',
+  'ይቀጥሉ': 'Continue',
   'ለመስራት ተግባሮች': 'Tasks to do',
   'ዛሬ መደረግ ያለባቸው': 'Needs action today',
   'ገጽ': 'Page',

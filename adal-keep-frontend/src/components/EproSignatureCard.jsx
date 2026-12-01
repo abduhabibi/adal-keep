@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
+import { w } from '../lib/shortWords'
 
 const err = (e) => e?.response?.data?.error || e.message
 
@@ -23,12 +24,12 @@ export default function EproSignatureCard() {
     try {
       const body = new FormData(); body.append('file', file)
       await api.post('/musaned/epro-signature', body, { headers: { 'Content-Type': 'multipart/form-data' } })
-      toast.success('Signed contract saved — the EPRO robot uses it'); load()
+      toast.success(w('Saved', 'Signed contract saved — the EPRO robot uses it')); load()
     } catch (e) { toast.error(err(e)) }
     setBusy(false)
   }
   const remove = async () => {
-    if (!window.confirm('Remove the signed contract? EPRO approve cannot run without it.')) return
+    if (!window.confirm(w('Remove the signed contract?', 'Remove the signed contract? EPRO approve cannot run without it.'))) return
     await api.delete('/musaned/epro-signature').catch(() => {}); load()
   }
   if (sig === undefined) return null
@@ -38,8 +39,8 @@ export default function EproSignatureCard() {
       <div className="flex flex-wrap items-center gap-2">
         {sig
           ? <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-800 dark:bg-emerald-900/20">📄 <b>{sig.name}</b> <span className="text-xs text-slate-500">· {Math.round(sig.size / 1024)} KB</span></span>
-          : <span className="text-sm text-amber-700 dark:text-amber-300">No signed contract yet.</span>}
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Saving…' : sig ? 'Replace' : '📁 Choose the signed contract'}</Button>
+          : <span className="text-sm text-amber-700 dark:text-amber-300">{w('No contract yet', 'No signed contract yet.')}</span>}
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Saving…' : sig ? 'Replace' : w('📁 Choose file', '📁 Choose the signed contract')}</Button>
         {sig && <button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">Remove</button>}
         <input ref={input} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; send(f) }} />
       </div>

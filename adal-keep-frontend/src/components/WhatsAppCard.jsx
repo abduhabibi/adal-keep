@@ -11,6 +11,7 @@ import Card from './shared/Card'
 import Button from './shared/Button'
 import WhatsAppLinkSteps from './WhatsAppLinkSteps'
 import WhatsAppNumberBox from './WhatsAppNumberBox'
+import { w, Say, Info } from '../lib/shortWords'
 
 const field = 'w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm'
 const err = (e) => e?.response?.data?.error || e.message
@@ -50,7 +51,7 @@ function AgentForm({ initial, templates, chats, onDone, onCancel }) {
   return (
     <div className="space-y-4 rounded-xl border border-teal-200 bg-teal-50/40 p-3 dark:border-teal-800 dark:bg-teal-900/10">
       <div>
-        {step(1, a.template_ids.length > 0, 'Click its CV template')}
+        {step(1, a.template_ids.length > 0, w('CV template', 'Click its CV template'))}
         <div className="flex flex-wrap gap-1.5">
           {templates.map(t => (
             <button key={t.id} type="button" onClick={() => toggle(t.id)}
@@ -61,7 +62,7 @@ function AgentForm({ initial, templates, chats, onDone, onCancel }) {
         </div>
       </div>
       <div>
-        {step(2, linked, 'Link it with WhatsApp')}
+        {step(2, linked, w('WhatsApp chat', 'Link it with WhatsApp'))}
         {linked && !picking ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="rounded-full bg-teal-100 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:bg-teal-900/30 dark:text-teal-300">💬 {chatName || a.number || a.chat_id}</span>
@@ -69,19 +70,19 @@ function AgentForm({ initial, templates, chats, onDone, onCancel }) {
           </div>
         ) : picking ? (
           <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
-            <input autoFocus className={field} placeholder="Search your WhatsApp chats…" value={q} onChange={e => setQ(e.target.value)} />
+            <input autoFocus className={field} placeholder={w('Search chats…', 'Search your WhatsApp chats…')} value={q} onChange={e => setQ(e.target.value)} />
             <div className="max-h-56 space-y-0.5 overflow-y-auto">
-              {chats === null && <p className="p-2 text-xs text-slate-400">Loading your chats…</p>}
+              {chats === null && <p className="p-2 text-xs text-slate-400">{w('Loading…', 'Loading your chats…')}</p>}
               {shown.map(c => (
                 <button key={c.id} type="button" onClick={() => { setA(x => ({ ...x, chat_id: c.id, number: '', name: x.name || c.name })); setPicking(false); setQ('') }}
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-teal-50 dark:hover:bg-teal-900/20">
                   <span>{c.group ? '👥' : '👤'}</span><span className="truncate">{c.name}</span>
                 </button>
               ))}
-              {chats && !chats.length && <p className="p-2 text-xs text-slate-500">Your chats are still loading — they show here by themselves, or type the number below.</p>}
+              {chats && !chats.length && <p className="p-2 text-xs text-slate-500">{w('Chats still loading…', 'Your chats are still loading — they show here by themselves, or type the number below.')}</p>}
               {chats?.length > 0 && !shown.length && <p className="p-2 text-xs text-slate-500">No chat with that name</p>}
             </div>
-            <input className={field} placeholder="…or type a number (966…)" value={a.number}
+            <input className={field} placeholder={w('…or a number', '…or type a number (966…)')} value={a.number}
               onChange={e => setA({ ...a, number: e.target.value, chat_id: '' })} onBlur={() => a.number.trim() && setPicking(false)} />
           </div>
         ) : (
@@ -89,9 +90,9 @@ function AgentForm({ initial, templates, chats, onDone, onCancel }) {
         )}
       </div>
       <div>
-        {step(3, !!a.name.trim(), 'Name it')}
-        <input className={field} placeholder={chatName || 'e.g. Al-Riyadh office'} value={a.name} onChange={e => setA({ ...a, name: e.target.value })} />
-        {office && <p className="mt-1 text-[11px] text-slate-500">Musaned office: {office} (from the template)</p>}
+        {step(3, !!a.name.trim(), w('Name', 'Name it'))}
+        <input className={field} placeholder={chatName || w('', 'e.g. Al-Riyadh office')} value={a.name} onChange={e => setA({ ...a, name: e.target.value })} />
+        {office && <p className="mt-1 text-[11px] text-slate-500">Musaned office: {office}{w('', ' (from the template)')}</p>}
       </div>
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="secondary" onClick={onCancel}>Cancel</Button>
@@ -141,7 +142,7 @@ export default function WhatsAppCard() {
 
   if (s === false || s === null) return null
   // WhatsApp's own page in a window of its own: scan its QR there; Adal Keep connects when it shows the chats.
-  const openWeb = async () => { try { setS((await wa.post('/whatsapp/open-web')).data); toast.success('WhatsApp is open on the PC — scan its QR there', { duration: 7000 }) } catch (e) { toast.error(err(e)) } }
+  const openWeb = async () => { try { setS((await wa.post('/whatsapp/open-web')).data); toast.success(w('Scan the QR on the PC', 'WhatsApp is open on the PC — scan its QR there'), { duration: 7000 }) } catch (e) { toast.error(err(e)) } }
   const connect = async (withPhone, number = phone) => { try { setS((await wa.post('/whatsapp/connect', withPhone ? { phone: number } : {})).data) } catch (e) { toast.error(err(e)) } }
   // "Integrate with WhatsApp": the number linked before (or the one just typed) gets WhatsApp's notification.
   const remembered = () => { try { return localStorage.getItem('adal-wa-number') || '' } catch { return '' } }
@@ -166,7 +167,7 @@ export default function WhatsAppCard() {
 
       {s.status === 'ready' ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800 dark:bg-teal-900/20 dark:text-teal-300">
-          <span>✓ WhatsApp is integrated{s.me?.name ? ` — ${s.me.name}` : ''}{s.me?.number ? ` · +${s.me.number}` : ''}{s.timing?.ready_s != null ? ` · linked in ${s.timing.linked_s}s` : ''}</span>
+          <span>{w('✓ Connected', '✓ WhatsApp is integrated')}{s.me?.name ? ` — ${s.me.name}` : ''}{s.me?.number ? ` · +${s.me.number}` : ''}{s.timing?.ready_s != null ? ` · linked in ${s.timing.linked_s}s` : ''}</span>
           <button type="button" onClick={logout} className="text-xs underline">Sign out</button>
         </div>
       ) : s.status === 'code' ? (
@@ -178,10 +179,10 @@ export default function WhatsAppCard() {
             {window.__ADAL_CLOUD && <a href="whatsapp://" className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white">Open WhatsApp</a>}
           </div>
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
-            <li>WhatsApp on your phone shows <b>“Enter code to link new device”</b> — tap it and tap <b>Allow</b> / <b>Confirm</b></li>
-            <li>Paste (or type) this code. That's all — Adal Keep finishes by itself.</li>
+            <li>{w(<>Tap WhatsApp's notification on your phone</>, <>WhatsApp on your phone shows <b>“Enter code to link new device”</b> — tap it and tap <b>Allow</b> / <b>Confirm</b></>)}</li>
+            <li>{w('Paste this code', "Paste (or type) this code. That's all — Adal Keep finishes by itself.")}</li>
           </ol>
-          <p className="mt-2 text-xs text-slate-500">No notification? WhatsApp → ⋮ → Linked devices → Link a device → <b>Link with phone number instead</b>. <button type="button" className="underline" onClick={() => start(true)}>New code</button> · <button type="button" className="underline" onClick={() => setAsk(true)}>Another number</button></p>
+          <p className="mt-2 text-xs text-slate-500">{w(<>No notification?<Info>WhatsApp → ⋮ → Linked devices → Link a device → <b>Link with phone number instead</b></Info></>, <>No notification? WhatsApp → ⋮ → Linked devices → Link a device → <b>Link with phone number instead</b>.</>)} <button type="button" className="underline" onClick={() => start(true)}>New code</button> · <button type="button" className="underline" onClick={() => setAsk(true)}>Another number</button></p>
           <WhatsAppLinkSteps s={s} onState={setS} />
         </div>
       ) : s.status === 'qr' ? (
@@ -189,18 +190,18 @@ export default function WhatsAppCard() {
           {s.qr ? <img src={s.qr} alt="WhatsApp QR code" className="h-56 w-56 rounded-lg bg-white p-2" /> : <div className="h-56 w-56 animate-pulse rounded-lg bg-slate-100" />}
           <div className="space-y-2 text-sm">
             <ol className="list-decimal space-y-1 pl-5">
-              <li>Open WhatsApp on your phone</li>
-              <li>Tap <b>⋮</b> (or Settings) → <b>Linked devices</b> → <b>Link a device</b></li>
-              <li>Point the phone at this code</li>
+              <li>{w('Open WhatsApp', 'Open WhatsApp on your phone')}</li>
+              <li>{w(<><b>⋮</b> → <b>Linked devices</b> → <b>Link a device</b></>, <>Tap <b>⋮</b> (or Settings) → <b>Linked devices</b> → <b>Link a device</b></>)}</li>
+              <li>{w('Scan this code', 'Point the phone at this code')}</li>
             </ol>
-            <Button size="sm" onClick={() => setAsk(true)}>📱 Use my phone number instead</Button>
+            <Button size="sm" onClick={() => setAsk(true)}>{w('📱 Use phone number', '📱 Use my phone number instead')}</Button>
           </div>
         </div>
       ) : s.status === 'web' ? (
         <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50/60 p-4 text-sm dark:border-teal-800 dark:bg-teal-900/10">
           <p className="font-semibold">🌐 WhatsApp is open in {s.where || 'a window on this PC'}</p>
-          <p className="mt-1 text-slate-600 dark:text-slate-300">Scan the QR there with your phone (Linked devices → Link a device). When your chats show, Adal Keep closes the tab and connects by itself.</p>
-          <p className="mt-2 flex items-center gap-2 text-xs text-slate-500"><span className="h-2 w-2 animate-ping rounded-full bg-teal-500" /> Waiting for you to sign in…</p>
+          <Say className="mt-1 text-slate-600 dark:text-slate-300">Scan the QR there with your phone (Linked devices → Link a device). When your chats show, Adal Keep closes the tab and connects by itself.</Say>
+          <p className="mt-2 flex items-center gap-2 text-xs text-slate-500"><span className="h-2 w-2 animate-ping rounded-full bg-teal-500" /> {w('Waiting…', 'Waiting for you to sign in…')}</p>
         </div>
       ) : (
         // One button. The number linked before is used again (one click);
@@ -211,8 +212,8 @@ export default function WhatsAppCard() {
           </Button>
           {number && !ask && <p className="text-xs text-slate-500">With +{number} · <button type="button" className="underline" onClick={() => setAsk(true)}>another number</button></p>}
           <p className="text-xs text-slate-500">
-            WhatsApp sends you a notification: tap it and paste the code (already copied). It stays connected.
-            {!window.__ADAL_CLOUD && <>{' '}Or <button type="button" className="underline" onClick={() => connect(false)}>show a QR</button> · <button type="button" className="underline" onClick={openWeb}>web.whatsapp.com</button></>}
+            {w(null, 'WhatsApp sends you a notification: tap it and paste the code (already copied). It stays connected.')}
+            {!window.__ADAL_CLOUD && <>{w('', ' Or')} <button type="button" className="underline" onClick={() => connect(false)}>{w('QR code', 'show a QR')}</button> · <button type="button" className="underline" onClick={openWeb}>web.whatsapp.com</button></>}
           </p>
           {s.error && s.status !== 'failed' && <p className="text-sm text-red-600">{s.error}</p>}
           <WhatsAppLinkSteps s={s} onState={setS} onAgain={() => start(!number)} />
@@ -225,13 +226,13 @@ export default function WhatsAppCard() {
         </div>
       )}
       {s.others?.length > 0 && (
-        <p className="-mt-2 mb-4 text-xs text-slate-500">Also connected on this agency: {s.others.map(o => o.me?.name || o.me?.number || o.key).join(' · ')}</p>
+        <p className="-mt-2 mb-4 text-xs text-slate-500">{w('Also connected: ', 'Also connected on this agency: ')}{s.others.map(o => o.me?.name || o.me?.number || o.key).join(' · ')}</p>
       )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold">Your agents ({active.length}{s.agent_limit ? ` of ${s.agent_limit}` : ''})</p>
-          {!edit && <Button size="sm" variant="secondary" onClick={() => setEdit({})} disabled={s.status !== 'ready' || (s.agent_limit && active.length >= s.agent_limit)} title={s.status !== 'ready' ? 'Connect WhatsApp first' : s.agent_limit && active.length >= s.agent_limit ? 'Your plan is full: ask Adal for more agents' : ''}>＋ Add agent</Button>}
+          {!edit && <Button size="sm" variant="secondary" onClick={() => setEdit({})} disabled={s.status !== 'ready' || (s.agent_limit && active.length >= s.agent_limit)} title={s.status !== 'ready' ? 'Connect WhatsApp first' : s.agent_limit && active.length >= s.agent_limit ? w('Plan full: ask Adal', 'Your plan is full: ask Adal for more agents') : ''}>＋ Add agent</Button>}
         </div>
         {edit && !edit.id && <AgentForm initial={null} templates={templates} chats={chats} onDone={() => { setEdit(null); loadAgents() }} onCancel={() => setEdit(null)} />}
         {active.map(a => edit?.id === a.id

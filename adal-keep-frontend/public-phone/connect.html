@@ -12,7 +12,7 @@
   .card { width: 100%; max-width: 380px; background: var(--card); border-radius: 20px; padding: 28px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.08); text-align: center; }
   .logo { width: 76px; height: 76px; border-radius: 20px; object-fit: cover; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
   h1 { font-size: 22px; margin: 14px 0 4px; }
-  p { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 6px 0; }
+  p, .p { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 6px 0; }
   .digits { display: flex; gap: 8px; justify-content: center; margin: 22px 0 8px; }
   .digits input { width: 50px; height: 60px; border: 2px solid var(--line); border-radius: 12px; font-size: 28px; font-weight: 700; text-align: center; background: transparent; color: var(--ink); }
   .digits input:focus { outline: none; border-color: var(--teal); }
@@ -24,6 +24,9 @@
   .spin { width: 34px; height: 34px; border: 4px solid var(--line); border-top-color: var(--teal); border-radius: 50%; animation: s 0.9s linear infinite; margin: 22px auto 8px; }
   @keyframes s { to { transform: rotate(360deg); } }
   .hidden { display: none; }
+  .new-words .long, .old-words .short { display: none; }
+  .i { display: inline; } .i summary { display: inline; list-style: none; cursor: pointer; } .i summary::-webkit-details-marker { display: none; }
+  .i span { display: block; font-size: 12px; margin-top: 4px; }
   .field { width: 100%; margin-top: 10px; padding: 13px 12px; border: 2px solid var(--line); border-radius: 12px; font-size: 16px; background: transparent; color: var(--ink); }
   .field:focus { outline: none; border-color: var(--teal); }
 </style>
@@ -34,8 +37,11 @@
     <h1>Adal Keep</h1>
 
     <section id="pair" class="hidden">
-      <p>የኮምፒውተሩን ቁጥር ያስገቡ<br>Type the PC's number</p>
-      <p style="font-size:12px">Settings → Main PC on the office PC shows it. Any internet works — it opens at once, nothing to approve.</p>
+      <p class="long">የኮምፒውተሩን ቁጥር ያስገቡ<br>Type the PC's number</p>
+      <p class="long" style="font-size:12px">Settings → Main PC on the office PC shows it. Any internet works — it opens at once, nothing to approve.</p>
+      <!-- Only the words needed (the owner, 2026-12-01); the lines above come back with adal-off "shortwords". -->
+      <div class="short p">የኮምፒውተሩ ቁጥር · PC number <details class="i"><summary aria-label="Help">ⓘ</summary><span>On the office PC: Settings → Agency, the 5-digit number.</span></details></div>
+      <script>try { document.currentScript.parentNode.classList.add((localStorage.getItem('adal-off') || '').split(',').includes('shortwords') ? 'old-words' : 'new-words') } catch (e) {}</script>
       <div class="digits" id="digits">
         <input inputmode="numeric" maxlength="1" autocomplete="off"><input inputmode="numeric" maxlength="1" autocomplete="off"><input inputmode="numeric" maxlength="1" autocomplete="off"><input inputmode="numeric" maxlength="1" autocomplete="off"><input inputmode="numeric" maxlength="1" autocomplete="off">
       </div>

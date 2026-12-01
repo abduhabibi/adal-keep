@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import Card from './shared/Card'
 import Button from './shared/Button'
 import { usePlan, loadPlan, wantFeature, planName } from '../lib/plan'
+import { w, Say } from '../lib/shortWords'
 
 const err = (e) => e?.response?.data?.error || e.message
 const day = (t) => t ? new Date(t).toLocaleDateString() : null
@@ -23,7 +24,7 @@ export default function PlanCard() {
   }
   const want = async (f) => {
     setBusy(f.key)
-    try { await wantFeature(f.key); toast.success(`Adal Keep was told you want ${f.title}`, { duration: 6000 }) } catch (e) { toast.error(err(e)) }
+    try { await wantFeature(f.key); toast.success(w(`Asked for ${f.title}`, `Adal Keep was told you want ${f.title}`), { duration: 6000 }) } catch (e) { toast.error(err(e)) }
     setBusy('')
   }
   return (
@@ -35,7 +36,7 @@ export default function PlanCard() {
             {plan.from_adal ? <>
               {plan.paid_until && <>Paid until <b>{day(plan.paid_until)}</b>. </>}
               {plan.trial_until && !plan.paid_until && <>Free trial until <b>{day(plan.trial_until)}</b>. </>}
-            </> : 'The free trial: every feature, to try them all.'}
+            </> : w('Free trial', 'The free trial: every feature, to try them all.')}
             {p?.price ? ` ${p.price.toLocaleString()} ETB / 6 months.` : ''}
           </p>
           {plan.note && <p className="mt-1 text-sm text-teal-700 dark:text-teal-300">{plan.note}</p>}
@@ -50,7 +51,7 @@ export default function PlanCard() {
             return (
               <div key={o.id} className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-700 dark:bg-amber-900/20">
                 <span className="text-xl">🆕</span>
-                <span className="min-w-0 flex-1 text-sm"><b>{o.feature_title}</b>{f?.about ? ` — ${f.about}` : ''}</span>
+                <span className="min-w-0 flex-1 text-sm"><b>{o.feature_title}</b>{f?.about ? w(null, ` — ${f.about}`) : ''}</span>
                 <Button size="sm" disabled={busy === o.feature} onClick={() => want(f || { key: o.feature, title: o.feature_title })}>I want it</Button>
               </div>
             )
@@ -64,7 +65,7 @@ export default function PlanCard() {
             <span className="mt-0.5">{f.state === 'on' ? '✅' : f.state === 'offered' ? '🆕' : '🔒'}</span>
             <span className="min-w-0 flex-1">
               <b>{f.title}</b>
-              <span className="block text-xs text-slate-500">{f.about}</span>
+              <Say as="span" className="block text-xs text-slate-500">{f.about}</Say>
               {f.state !== 'on' && <span className="block text-xs text-slate-500">In the {planName(plan, f.plan)} plan</span>}
             </span>
             {f.state !== 'on' && <button type="button" disabled={busy === f.key} onClick={() => want(f)} className="shrink-0 text-xs font-semibold text-teal-700 hover:underline dark:text-teal-300">I want it</button>}

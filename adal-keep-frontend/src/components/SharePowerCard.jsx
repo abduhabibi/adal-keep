@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import api from '../services/api'
 import Card from './shared/Card'
+import { w, Say } from '../lib/shortWords'
 
 export default function SharePowerCard() {
   const [list, setList] = useState(null)
@@ -22,9 +23,9 @@ export default function SharePowerCard() {
   return (
     <Card>
       <h2 className="font-display text-lg font-bold mb-1" translate="no">PCs working together</h2>
-      <p className="text-sm text-slate-500 mb-3" translate="no">
+      <Say className="text-sm text-slate-500 mb-3" info>
         A slow or busy PC's robots and CVs are done by the strongest PC here, out of sight there, and you watch them on your screen.
-      </p>
+      </Say>
       {list === null ? <p className="text-sm text-slate-400">…</p> : (
         <ul className="grid gap-2 sm:grid-cols-2 text-sm" translate="no">
           {list.map(p => (
@@ -37,13 +38,13 @@ export default function SharePowerCard() {
                 {p.mem_gb != null ? `${p.mem_gb} GB · ${p.free_gb} GB free · ` : ''}{p.cores} cores{p.load != null ? ` · ${p.load}% busy` : ''}{p.battery ? ' · on battery' : ''}
               </div>
               <div className="text-xs mt-1 font-semibold">
-                {p.runs ? `${p.runs} robot${p.runs > 1 ? 's' : ''} running` : 'No robots running'} · {p.weak ? 'others help it' : 'helps the others'}
+                {p.runs ? `${p.runs} robot${p.runs > 1 ? 's' : ''} running` : 'No robots running'}{w('', ' · ')}{w(null, p.weak ? 'others help it' : 'helps the others')}
               </div>
             </li>
           ))}
         </ul>
       )}
-      {list?.length === 1 && <p className="text-xs text-slate-500 mt-2" translate="no">Only this PC right now. Every office PC on the network shows up here and helps.</p>}
+      {list?.length === 1 && w(null, <p className="text-xs text-slate-500 mt-2" translate="no">Only this PC right now. Every office PC on the network shows up here and helps.</p>)}
     </Card>
   )
 }

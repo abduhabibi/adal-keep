@@ -39,6 +39,7 @@ import TransitionsCard from '../components/TransitionsCard'
 import PlanCard from '../components/PlanCard'
 import EproSignatureCard from '../components/EproSignatureCard'
 import Segmented from '../components/shared/Segmented'
+import { w, Say } from '../lib/shortWords'
 import { onCompanionOnline, phoneCloud } from '../lib/phoneMode'
 
 // The tabs of Settings: [id, name].
@@ -228,7 +229,7 @@ export default function SettingsPage() {
       />
       {!canSettings && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-          Your role cannot change settings: you can look, and the admin changes them.
+          {w('View only', 'Your role cannot change settings: you can look, and the admin changes them.')}
         </div>
       )}
       {/* Settings in tabs — a short page instead of one long scroll. */}
@@ -248,18 +249,18 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-              Agency Email (for Musaned/Notifications)
+              {w('Agency email', 'Agency Email (for Musaned/Notifications)')}
             </label>
             <Input
               type="email"
-              placeholder="e.g., admin@youragency.com"
+              placeholder={w('', 'e.g., admin@youragency.com')}
               value={agencyEmail}
               onChange={(e) => setAgencyEmail(e.target.value)}
             />
           </div>
           <div className="flex justify-end">
             <Button onClick={saveSettings} isLoading={saving}>
-              Save Settings
+              {w('Save', 'Save Settings')}
             </Button>
           </div>
         </div>
@@ -284,7 +285,7 @@ export default function SettingsPage() {
           </div>
           {!isActive && (
             <p className="text-xs text-slate-500">
-              Call {subscription?.sellerPhone || '0995668080'}, tell them the PC number, and type the 6-digit code they give you.
+              {w(<>Call {subscription?.sellerPhone || '0995668080'}<Say info>Tell them the PC number, and type the 6-digit code they give you.</Say></>, <>Call {subscription?.sellerPhone || '0995668080'}, tell them the PC number, and type the 6-digit code they give you.</>)}
             </p>
           )}
           <form onSubmit={handleUnlock} className="pt-4 border-t flex gap-2">
@@ -387,7 +388,7 @@ export default function SettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border">
             <div>
-              <h3 className="font-medium">Software Updates</h3>
+              {w(null, <h3 className="font-medium">Software Updates</h3>)}
               <label className="mt-2 flex items-center gap-2 text-sm cursor-pointer">
                 <input type="checkbox" checked={autoUpdate} onChange={async (e) => {
                   const on = e.target.checked
@@ -395,12 +396,12 @@ export default function SettingsPage() {
                   try { await api.put('/settings', { auto_update: on ? 'on' : 'off' }); toast.success(on ? 'Updates install by themselves' : 'Updates wait for you') }
                   catch { setAutoUpdate(!on); toast.error('Could not save') }
                 }} />
-                <span><b>Update by itself</b> — a new version installs as soon as no automation run is working (checked every 15 minutes)</span>
+                {w(<span><b>Update by itself</b><Say info>A new version installs as soon as no robot is working (checked every 15 minutes).</Say></span>, <span><b>Update by itself</b> — a new version installs as soon as no automation run is working (checked every 15 minutes)</span>)}
               </label>
             </div>
             <div className="flex gap-2 shrink-0">
               <Button data-tour="check-updates" onClick={handleCheckUpdate} isLoading={checking}>
-                {checking ? 'Checking...' : 'Check for Updates'}
+                {checking ? 'Checking...' : w('Check', 'Check for Updates')}
               </Button>
               {hasUpdate && (
                 <Button onClick={handleApplyUpdate} isLoading={applying} className="bg-green-600 hover:bg-green-700">
@@ -463,7 +464,7 @@ export default function SettingsPage() {
         <h2 className="font-display text-lg font-bold mb-4 flex items-center gap-2">
           Language · ቋንቋ
         </h2>
-        <p className="text-xs text-slate-500 mb-3" translate="no">Saved for the employee signed in here · Arabic reads right to left</p>
+        <Say className="text-xs text-slate-500 mb-3">Saved for the employee signed in here · Arabic reads right to left</Say>
         <Segmented translate="no" options={[['en', 'English'], ['am', 'አማርኛ'], ['ar', 'العربية']]} value={getLang()} onChange={(id) => {
             if (getLang() === id) return
             // The tips panel follows the app's language — told in the

@@ -6,6 +6,8 @@ import api from '../services/api'
 import { clickIs, isClick, stateOf } from '../lib/liveClicks'
 import LiveTabs from './LiveTabs'
 import LiveCanvas from './LiveCanvas'
+import RobotWindow from './RobotWindow'
+import { noInnerBrowser } from '../lib/noInnerBrowser'
 import { onBack, IN_PHONE_APP } from '../lib/phoneApp'
 
 /**
@@ -38,7 +40,19 @@ async function copyCode(code) {
   toast.success('Musaned code copied', { id: 'sign-in-code', duration: 3000 })
 }
 
-export default function LiveTab({ runId: opened, fill = false, startFull = false, onClose }) {
+// No browser inside Adal Keep (lib/noInnerBrowser.js): the status and "Open the robot window" instead.
+export default function LiveTab(props) {
+  if (!noInnerBrowser()) return <LiveTabView {...props} />
+  const { runId, startFull, onClose } = props
+  if (!startFull) return <RobotWindow runId={runId} onClose={onClose} />
+  return (
+    <div className="fixed inset-0 z-[95] grid place-items-center bg-black/30 p-4" onClick={onClose}>
+      <div className="w-full max-w-sm" onClick={e => e.stopPropagation()}><RobotWindow runId={runId} onClose={onClose} /></div>
+    </div>
+  )
+}
+
+function LiveTabView({ runId: opened, fill = false, startFull = false, onClose }) {
   // Another tab of the robot browser, picked in the strip (full screen only; LiveTabs).
   const [runId, setRunId] = useState(opened)
   useEffect(() => setRunId(opened), [opened])

@@ -196,6 +196,18 @@ router.post('/automations/robot-window-here', async (req, res) => {
   try { res.json(await (await import('../services/watchRobots.js')).openRobotWindow(await (await import('../services/browser.js')).openBrowserIfAny(), req.body?.run_id ?? null)) }
   catch (e) { res.status(500).json({ ok: false, error: e.message }) }
 })
+// "Open the robot window": only on a person's click (watchRobots.js showRunWindow).
+router.get('/automations/:id/robot-window', async (req, res) => {
+  try {
+    const { tabOfRun } = await import('../services/tabManager.js')
+    const { noWindows } = await import('../services/noWindows.js')
+    res.set('Cache-Control', 'no-store').json({ pc: (await import('os')).default.hostname(), window: !noWindows() && !!tabOfRun(req.params.id) })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+router.post('/automations/:id/robot-window', async (req, res) => {
+  try { res.json(await (await import('../services/watchRobots.js')).showRunWindow(req.params.id)) }
+  catch (e) { res.status(500).json({ error: e.message }) }
+})
 router.get('/companion/robot-browsers', async (req, res) => {
   const { liveDevices } = await import('../services/remoteBrowsers.js')
   res.json(liveDevices())

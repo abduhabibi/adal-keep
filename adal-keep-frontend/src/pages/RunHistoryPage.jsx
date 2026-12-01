@@ -1,3 +1,4 @@
+import { noInnerBrowser } from '../lib/noInnerBrowser'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import api from '../services/api'
@@ -85,7 +86,7 @@ export default function RunHistoryPage() {
                         {r.step && r.outcome !== 'done' && <span className="mt-0.5 block max-w-md text-xs text-slate-400">Step: {r.step}</span>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                        {r.has_shot && <button type="button" onClick={() => setLook(r)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-600">Picture</button>}
+                        {r.has_shot && !noInnerBrowser() && <button type="button" onClick={() => setLook(r)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-600">Picture</button>}
                       </td>
                     </tr>
                   )

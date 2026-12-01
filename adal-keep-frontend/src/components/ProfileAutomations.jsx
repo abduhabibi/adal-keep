@@ -1,4 +1,6 @@
 import LiveTab from './LiveTab'
+import RobotWindow from './RobotWindow'
+import { noInnerBrowser } from '../lib/noInnerBrowser'
 import { Account, useMusanedCodes } from './MusanedAuthenticatorCard'
 import { IN_PHONE_APP, onBack } from '../lib/phoneApp'
 import { useCallback, useEffect, useState, useRef } from 'react'
@@ -152,7 +154,7 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
     const t = setInterval(look, 4000)
     return () => { alive = false; clearInterval(t) }
   }, [])
-  const openRun = (id) => { setOpen(id); setAiOpen(true); if (PHONE_VIEW()) setScreen(true) }
+  const openRun = (id) => { setOpen(id); setAiOpen(true); if (PHONE_VIEW() && !noInnerBrowser()) setScreen(true) }
   useEffect(() => screen ? onBack(() => setScreen(false)) : undefined, [screen])
   // The PC's tab, live (on the phone app it opens by itself).
   const [liveOpen, setLiveOpen] = useState(null)
@@ -748,7 +750,8 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
             </div>
           </div>
 
-          {['running', 'paused'].includes(detail.status) && (
+          {['running', 'paused'].includes(detail.status) && noInnerBrowser() && <RobotWindow runId={detail.id} run={detail} line={describeRun(detail)} />}
+          {['running', 'paused'].includes(detail.status) && !noInnerBrowser() && (
             PHONE_VIEW()
               ? <button type="button" onClick={() => setScreen(true)}
                   className="w-full rounded-xl bg-indigo-600 text-white py-3 text-sm font-semibold">🌐 Open the website of this task</button>
@@ -784,14 +787,14 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
           {controls()}
         </div>,
         document.body)}
-      {screen && open && !(detail && detail.id === open) && createPortal(
+      {screen && open && !noInnerBrowser() && !(detail && detail.id === open) && createPortal(
         <div className="fixed inset-0 z-[95] flex flex-col items-center justify-center gap-3 bg-white dark:bg-slate-950 text-sm text-slate-500">
           <div className="w-8 h-8 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin" />
           <p>Opening task #{open}…</p>
           <button onClick={() => setScreen(false)} className="px-4 py-2 rounded-lg border border-slate-300">Back</button>
         </div>,
         document.body)}
-      {screen && open && detail && detail.id === open && createPortal(
+      {screen && open && !noInnerBrowser() && detail && detail.id === open && createPortal(
         <div className="fixed inset-0 z-[95] flex flex-col bg-white dark:bg-slate-950" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="shrink-0 border-b border-slate-200 dark:border-slate-800 px-2 pt-2 pb-1.5 space-y-1.5">
             <div className="flex items-center gap-2">

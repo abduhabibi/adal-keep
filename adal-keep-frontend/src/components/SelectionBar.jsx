@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext'
 import { loadEmbassy, printEmbassy } from '../lib/embassyPrint'
 import { dragProfiles } from '../lib/profileDrag'
 import WhatsAppSendPicked from './WhatsAppSendPicked'
+import SendProfileButton from './SendProfileWhatsApp'
 import { FORMATS, downloadTable } from '../lib/tableExport'
 import { onPhone } from '../lib/phoneMode'
 import { showsForAny } from '../lib/stageActions'
@@ -211,6 +212,8 @@ export default function SelectionBar({ picked, onRemove, onClear, onAllShown, on
             disabled={!!busy || !whatsappHere || !waitingPicked.length}
             title={!whatsappHere ? 'CVs go to WhatsApp only from the Waiting tab' : !waitingPicked.length ? 'None of them is in Waiting' : waitingPicked.length < picked.length ? `Only the ${waitingPicked.length} in Waiting are sent` : undefined}
             onClick={() => setMessaging(m => !m)}>💬 WhatsApp <span className="ml-auto hidden text-[10px] font-normal opacity-80 lg:inline">{whatsappHere ? `send ${waitingPicked.length} CV${waitingPicked.length === 1 ? '' : 's'}` : 'Waiting tab only'}</span></button>}
+          {/* Any of them to any chat (CV, photos, passport, text), one message each — only on Send (SendProfileWhatsApp.jsx). */}
+          {<SendProfileButton ids={picked.map(p => p.id)} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`} label={`💬 Send on WhatsApp · ${picked.length}`} />}
           {messaging && whatsappHere && waitingPicked.length > 0 && <WhatsAppSendPicked picked={waitingPicked} onClose={() => setMessaging(false)} />}
           <button type="button" className={`${btn} bg-lime-50 text-lime-800 hover:bg-lime-100 dark:bg-lime-900/30 dark:text-lime-300`}
             onClick={() => { setExporting(true); download('xlsx') }} title="No. · Name · Labour ID · Passport of the selected">📥 Excel download <span className="ml-auto hidden text-[10px] font-normal opacity-80 lg:inline">no. · name · labour ID · passport</span></button>

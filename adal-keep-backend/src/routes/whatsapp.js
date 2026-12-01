@@ -134,4 +134,17 @@ router.post('/whatsapp/notify', (req, res) => {
   } catch (e) { fail(res, e) }
 })
 
+// Profiles to any chat (services/waProfile.js): CV, photos, passport, a short text — only on Send. Off: ADAL_WA_SEND_PROFILE=0.
+const P = () => import('../services/waProfile.js')
+router.get('/whatsapp/send-profile/on', async (req, res) => res.set('Cache-Control', 'no-store').json({ on: (await P()).waProfileOn() }))
+router.get('/whatsapp/send-profile/chats', async (req, res) => { try { res.json(await (await P()).chatsToPick(req.app.locals.db, who(req))) } catch (e) { failAs(res, e) } })
+router.get('/profiles/:id/whatsapp/items', async (req, res) => { try { res.json(await (await P()).itemsOf(req.app.locals.db, Number(req.params.id))) } catch (e) { failAs(res, e) } })
+router.get('/whatsapp/send-profile', async (req, res) => res.set('Cache-Control', 'no-store').json((await P()).jobs[who(req)] || { running: false }))
+router.post('/whatsapp/send-profile', async (req, res) => {
+  try {
+    const b = req.body || {}
+    res.json(await (await P()).sendProfiles(req.app.locals.db, who(req), { profileIds: b.profile_ids, to: b.to, items: b.items, text: b.text }, by(req), from(req)))
+  } catch (e) { failAs(res, e) }
+})
+
 export default router

@@ -6,7 +6,7 @@
  *   node adal-keep-backend/scripts/quick-gate.mjs          exit 0 only when every part passed
  *
  *   1. the key test files, side by side (no browser): the start, robots, sync between PCs, backup, CV, the profile
- *      form, the labour ID, updates, the account vault, the access gate;
+ *      form, the labour ID, updates, the account vault, the access gate, Admin's suspend / unsuspend and usage;
  *   2. the Telegram backup and restore onto a new PC, end to end (scripts/test-backup-restore.mjs).
  * A file named here that does not exist is a failure (a renamed test is not skipped quietly).
  */
@@ -26,6 +26,7 @@ export const KEY_TESTS = {
   labour_id: ['labourId.test.js', 'labourIdRule.test.js'],
   updates: ['updatesV2.test.js', 'updateSupabaseOnly.test.js', 'lanUpdate.test.js', 'peerUpdate.test.js'],
   access: ['networkGate.test.js', 'cloudGuard.test.js'],
+  admin: ['suspendEndToEnd.test.js', 'usageNumbers.test.js', 'adminLock.test.js'],
 }
 const LIMIT_MS = 5 * 60_000
 
@@ -43,10 +44,9 @@ export async function quickGate({ log = console.log } = {}) {
   const t0 = Date.now()
   const all = Object.values(KEY_TESTS).flat()
   const missing = all.filter(f => !fs.existsSync(path.join(BACK, 'tests', f)))
-  const [tests, e2e] = await Promise.all([
-    runNode(['--test', '--test-force-exit', '--test-reporter=dot', '--test-concurrency=4', ...all.filter(f => !missing.includes(f)).map(f => path.join('tests', f))], 'key tests'),
-    runNode([path.join('scripts', 'test-backup-restore.mjs')], 'backup and restore'),
-  ])
+  // One after the other (side by side on a busy PC, a photo's upload timed out in the end-to-end run).
+  const tests = await runNode(['--test', '--test-force-exit', '--test-reporter=spec', '--test-concurrency=4', ...all.filter(f => !missing.includes(f)).map(f => path.join('tests', f))], 'key tests')
+  const e2e = await runNode([path.join('scripts', 'test-backup-restore.mjs')], 'backup and restore')
   const failed = [...(missing.length ? [`missing test files: ${missing.join(', ')}`] : [])]
   for (const r of [tests, e2e]) {
     log(`${r.ok ? '✓' : '✗'} ${r.label} (${Math.round(r.ms / 1000)} s)`)

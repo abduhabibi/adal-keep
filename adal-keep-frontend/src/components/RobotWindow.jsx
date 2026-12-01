@@ -10,11 +10,9 @@ import { onServerPc, statusLine } from '../lib/noInnerBrowser'
  * the run, on this click only (never by itself). The phone: the status only.
  */
 export function openRobotWindow(runId) {
-  // The office's own choice of window (Yusuf's POST /automations/robot-window: the PC whose window
-  // pressed it, else this PC's Adal Robots); this run's route until that one is there.
+  // The server picks the window (POST /automations/robot-window: the PC whose window pressed it, else this PC's Adal Robots).
   const id = /^\d+$/.test(String(runId)) ? Number(runId) : undefined
   return api.post('/automations/robot-window', { run_id: id })
-    .catch(e => { if (e?.response?.status === 404) return api.post(`/automations/${runId}/robot-window`); throw e })
     .then(({ data }) => {
     if (data?.ok) toast.success(onServerPc() ? 'The robot window is in front' : `The robot window is open on ${data.pc}`)
     else toast(data?.why || 'No robot window now', { icon: 'ℹ️' })

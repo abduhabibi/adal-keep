@@ -100,38 +100,6 @@ export async function setWatch(show) {
   } finally { cdp.detach().catch(() => {}) }
 }
 
-/**
- * "Open the robot window" (the owner, 2026-12-01: no browser inside Adal Keep): on a person's click only,
- * the window holding this run's tab comes on this PC's screen, that tab in front, so the person ticks the
- * box there. The same browser and tab: nothing restarts. It stays on screen (watched) until "Watch robots"
- * sends the windows away, so no run hides it from under the person.
- */
-export async function showRunWindow(runId) {
-  const pc = (await import('os')).default.hostname()
-  if (noWindows()) return { ok: false, pc, why: 'No robot window on this PC.' }
-  const { tabOfRun } = await import('./tabManager.js')
-  const page = tabOfRun(runId)
-  if (!page) return { ok: false, pc, why: 'This run has no window now.' }
-  const browser = page.browser()
-  const cdp = await browser.target().createCDPSession()
-  try {
-    const targetId = page.target()._targetId
-    const w = await cdp.send('Browser.getWindowForTarget', { targetId })
-    const { OFF_BOUNDS } = await import('./browser.js')
-    if (offScreen(w.bounds)) {
-      await cdp.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'normal' } }).catch(() => {})
-      await cdp.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { left: 40, top: 20, width: OFF_BOUNDS.width, height: OFF_BOUNDS.height } }).catch(() => {})
-      await cdp.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'maximized' } }).catch(() => {})
-    }
-    const keep = state?.browser === browser ? state : { browser, moved: new Set(), seen: new Set() }
-    keep.moved.add(w.windowId); keep.seen.add(w.windowId)
-    state = keep
-    await cdp.send('Target.activateTarget', { targetId }).catch(() => {})
-    await page.bringToFront().catch(() => {})
-    return { ok: true, pc }
-  } finally { cdp.detach().catch(() => {}) }
-}
-
 export const _reset = () => { state = null }
 
 /**

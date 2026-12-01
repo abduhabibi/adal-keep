@@ -15,6 +15,7 @@
  *   --deps DIR               the USB's deps folder (backend-modules.zip, node-win-x64.zip): signs the packages and
  *                            Node too, so a Companion can take a whole first server, or new packages, from Main.
  *   --note "…"               What's new (3–5)      --key FILE   another key (tests)
+ *   --skip-tests             sign without the quick gate (scripts/quick-gate.mjs, about 2 minutes, run before every --sign)
  *
  * The folder: current.json { manifest, signature }, files/<sha256> (every piece), apply-release.ps1/.mjs,
  * README.txt. Copy it to the main PC, run apply-release.ps1 there (the same checks, the same way back as
@@ -37,6 +38,14 @@ const BACK = path.join(HERE, '..'), ROOT = path.join(BACK, '..'), FRONT = path.j
 const argv = process.argv.slice(2)
 const has = (f) => argv.includes(f)
 const val = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : '' }
+
+// ── The quick gate first (2026-12-01): nothing is signed when a key test fails. Before the network fence (its tests
+// talk to their own servers on 127.0.0.1, which the fence has not). --skip-tests: built and signed without it. ──
+if (has('--sign') && !has('--skip-tests') && !process.env.ADAL_LAN_BUILD_FENCED) {
+  console.log('The quick gate (scripts/quick-gate.mjs) before signing…')
+  const { quickGate } = await import('./quick-gate.mjs')
+  if (!(await quickGate()).ok) { console.error('NOT SIGNED: the quick gate failed (fix it, or --skip-tests to sign anyway).'); process.exit(1) }
+}
 
 // ── No network: this process again, inside a network namespace with nothing in it ──
 if (process.platform === 'linux' && !process.env.ADAL_LAN_BUILD_FENCED && !has('--no-fence')) {

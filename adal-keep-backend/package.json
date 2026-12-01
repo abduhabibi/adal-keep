@@ -10,7 +10,8 @@
     "seed": "knex seed:run",
     "migrate-and-seed": "knex migrate:latest && knex seed:run",
     "postinstall": "node -e \"try{require('./scripts/packaged-sync.cjs')}catch(e){}\"",
-    "test:robots": "node scripts/robot-tests.mjs"
+    "test:robots": "node scripts/robot-tests.mjs",
+    "test:backup-restore": "node scripts/test-backup-restore.mjs"
   },
   "dependencies": {
     "@typesafe-ai/sdk": "^0.7.0",

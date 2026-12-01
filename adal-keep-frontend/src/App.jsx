@@ -26,6 +26,7 @@ const OfficePage = lazyPage(() => import('./pages/OfficePage'))
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'))
 const WhatsAppSentPage = lazyPage(() => import('./pages/WhatsAppSentPage'))
 const WhatsAppLinkPage = lazyPage(() => import('./pages/WhatsAppLinkPage'))
+const WhatsAppChatsPage = lazyPage(() => import('./pages/WhatsAppChatsPage'))
 const NotificationsPage = lazyPage(() => import('./pages/NotificationsPage'))
 import { FileCaptureProvider } from './context/FileCaptureContext'
 import { ScanHost } from './components/ScanButton'
@@ -203,6 +204,8 @@ function Inside() {
             <Route path="settings" element={page(SettingsPage)} />
             <Route path="whatsapp-sent" element={page(WhatsAppSentPage)} />
             <Route path="whatsapp" element={page(WhatsAppLinkPage)} />
+            <Route path="whatsapp/chats" element={page(WhatsAppChatsPage)} />
+            <Route path="whatsapp/chats/:id" element={page(WhatsAppChatsPage)} />
             {/* The phone's More tab: every other page as one list (layout/PhoneChrome.jsx). */}
             <Route path="more" element={<Guarded><MorePage /></Guarded>} />
             <Route path="*" element={<Navigate to="/" replace />} />

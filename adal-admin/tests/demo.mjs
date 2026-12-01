@@ -28,7 +28,8 @@ export async function startDemo({ port = null, password = 'demo-pass' } = {}) {
   for (const f of fs.readdirSync(path.join(ADMIN, 'public'))) fs.copyFileSync(path.join(ADMIN, 'public', f), path.join(dir, 'public', f))
   fs.symlinkSync(path.join(ADMIN, '..', 'adal-keep-backend'), path.join(tmp, 'adal-keep-backend'), 'junction')   // a junction: no admin rights needed on Windows
   const home = path.join(tmp, 'home'); fs.mkdirSync(path.join(home, '.adal-keep'), { recursive: true })
-  for (const k of ['update-signing.pem', 'tower-signing.pem']) fs.writeFileSync(path.join(home, '.adal-keep', k), crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }))
+  const keys = {}
+  for (const k of ['update-signing.pem', 'tower-signing.pem']) { const kp = crypto.generateKeyPairSync('ed25519'); keys[k] = kp.publicKey.export({ type: 'spki', format: 'pem' }); fs.writeFileSync(path.join(home, '.adal-keep', k), kp.privateKey.export({ type: 'pkcs8', format: 'pem' })) }
   port ||= await free()
   fs.writeFileSync(path.join(dir, '.env'), `SUPABASE_URL=http://127.0.0.1:${fake.server.address().port}\nSUPABASE_SERVICE_KEY=demo\nADAL_LICENSE_KEY=demo-key\n`)
   const env = { ...process.env, HOME: home, USERPROFILE: home, ADMIN_PORT: String(port), ADMIN_REALTIME: '0' }
@@ -39,7 +40,8 @@ export async function startDemo({ port = null, password = 'demo-pass' } = {}) {
   for (let i = 0; i < 400; i++) { try { await fetch(base + '/'); break } catch { await new Promise(r => setTimeout(r, 100)) } }
   const r = await fetch(base + '/set-password', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `password=${password}&again=${password}` })
   const cookie = (r.headers.get('set-cookie') || '').split(';')[0]
-  return { base, cookie, password, fake, log: () => log, stop: () => { proc.kill(); fake.server.close(); fs.rmSync(tmp, { recursive: true, force: true }) } }
+  // updatePub: the throw-away update key's public half (a PC in a test checks Admin's licences with it).
+  return { base, cookie, password, fake, updatePub: keys['update-signing.pem'], log: () => log, stop: () => { proc.kill(); fake.server.close(); fs.rmSync(tmp, { recursive: true, force: true }) } }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

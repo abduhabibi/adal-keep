@@ -48,7 +48,22 @@ const CVTemplateDesignPage = lazyPage(() => import('./pages/CVTemplateDesignPage
 // Every page's code, fetched once while nothing else is happening, the pages used most
 // first: opening a tab never waits for its code (the browser keeps those files for good).
 if (typeof window !== 'undefined' && import.meta.env.VITE_DEMO !== '1') {
-  const warm = () => warmPages([ProfilesPage, StatusBoardPage, CVsPage, ProfileDetailPage, DashboardPage, CVNewPage, ProfileFormPage, TasksPage, BrokersPage, BrokerDetailPage, ChecklistPage, ChatPage, SettingsPage, EmployeesPage, NotificationsPage, WhatsAppSentPage, TrashPage, CVTemplatesPage, CVTemplateEditPage, CVTemplateDesignPage])
+  // The pages people go between all day first (a girl, Edit, CV, Robots, Board, the lists), one by one in idle moments:
+  // all at once they took the slow line and the 2-core PC from what the person had just opened (measured 2026-12-01).
+  const FIRST = [ProfileDetailPage, ProfilesPage, ProfileFormPage, CVNewPage, RunHistoryPage, StatusBoardPage, CVsPage]
+  const REST = [DashboardPage, TasksPage, BrokersPage, BrokerDetailPage, ChecklistPage, ChatPage, SettingsPage, EmployeesPage, NotificationsPage, WhatsAppSentPage, TrashPage, CVTemplatesPage, CVTemplateEditPage, CVTemplateDesignPage]
+  const warm = () => warmPages([...FIRST, ...REST])
+  // A link the pointer rests on: its page's code at once (the girl's own data: lib/profileCache, on her card).
+  const ROUTES = [[/^\/profiles\/board/, StatusBoardPage], [/^\/profiles\/new|\/edit$/, ProfileFormPage], [/^\/profiles\/\d+/, ProfileDetailPage], [/^\/profiles/, ProfilesPage],
+    [/^\/cvs\/new/, CVNewPage], [/^\/cvs/, CVsPage], [/^\/robot-history/, RunHistoryPage], [/^\/brokers\/\d+/, BrokerDetailPage], [/^\/brokers/, BrokersPage], [/^\/tasks/, TasksPage],
+    [/^\/checklist/, ChecklistPage], [/^\/settings/, SettingsPage], [/^\/chat/, ChatPage], [/^\/employees/, EmployeesPage], [/^\/notifications/, NotificationsPage], [/^\/trash/, TrashPage]]
+  document.addEventListener('pointerover', (e) => {
+    const a = e.target?.closest?.('a[href]')
+    if (!a) return
+    let path = ''
+    try { const u = new URL(a.href, location.href); if (u.origin !== location.origin) return; path = u.pathname } catch { return }
+    ROUTES.find(([re]) => re.test(path))?.[1].preload?.().catch?.(() => {})
+  }, { passive: true })
   const start = () => setTimeout(warm, 600)
   if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true })
 }

@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
 import FileImage from '../shared/FileImage'
 import { tileFile, picKey, picSeed } from '../../lib/pics'
 import { sendFiles, onUploads, uploadsOf } from '../../lib/uploads'
+import { fastDeleteOn, deleteNow, undoAdded } from '../../lib/fastDelete'
+import CropAny, { cropAnyOn } from '../CropAny'
 import { usePickFile, ON_PHONE } from '../shared/PickFile'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -121,6 +123,9 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
   // Counter to prevent flickering when dragging over child elements
   const dragCounter = useRef(0)
   const multiInputRef = useRef(null) // MULTI_UPLOAD_MARKER
+  // ✂ Crop on a saved picture (components/CropAny.jsx): the crop goes in as a new picture, the original is not changed.
+  const [cropOf, setCropOf] = useState(null)
+  const cropped = (file) => { if (isPhotoSlot) handleFormatChoice('image', file); else handleMultiUpload([file]) }
 
   const handleFileSelect = (file) => {
     if (!file) return
@@ -148,7 +153,10 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
         const shown = tileFile({ name: field.name, files })
         const same = url && /^image\//.test(shown?.mimetype || '') && shown.id === files?.[0]?.id
         if (same) picSeed(picKey(shown), url)
-        toast.success(targetFormat ? 'Saved' : 'Uploaded')
+        // Undo only when nothing was there before (an upload that replaced one is not undone here: the old is in the Trash).
+        const added = !(field.files || []).length ? files : null
+        if (!added || !undoAdded({ files: added, what: targetFormat ? 'Saved' : 'Uploaded', after: () => onFileUpdate(field.id, []) }))
+          toast.success(targetFormat ? 'Saved' : 'Uploaded')
         onFileUpdate(field.id, files)
         return same
       },
@@ -167,7 +175,8 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
         const now = (f) => onFileUpdate(field.id, f)
         api.get(`/profiles/${profileId}/fields`, { adalNoCache: true }).then(r => now(r.data.find(x => x.id === field.id)?.files || []))
           .catch(() => now([...(field.files || []), ...(res.data?.files || [])]))
-        toast.success(`${files.length} file(s) added`)
+        if (!undoAdded({ files: res.data?.files, what: `${files.length} file(s) added`, after: () => api.get(`/profiles/${profileId}/fields`, { adalNoCache: true }).then(r => onFileUpdate(field.id, r.data.find(x => x.id === field.id)?.files || [])).catch(() => {}) }))
+          toast.success(`${files.length} file(s) added`)
       },
     }).catch(() => {})
   }
@@ -262,6 +271,15 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
   // --- OTHER HANDLERS ---
 
   const handleDelete = async (fileId) => {
+    // At once, Undo in the toast (lib/fastDelete.js); the PC does it behind.
+    if (fastDeleteOn()) {
+      const before = field.files || []
+      const f = before.find(x => x.id === fileId)
+      const refresh = () => api.get(`/profiles/${profileId}/fields`, { adalNoCache: true }).then(res => { const u = res.data.find(x => x.id === field.id); onFileUpdate(field.id, u ? u.files : []) }).catch(() => {})
+      deleteNow({ url: `/files/${fileId}`, what: f?.original_name || `${field.name} file`, id: `file-${fileId}`,
+        gone: () => onFileUpdate(field.id, before.filter(x => x.id !== fileId)), back: () => { onFileUpdate(field.id, before); refresh() }, after: refresh })
+      return
+    }
     if (!confirm('Delete this specific file?')) return
     try {
       await api.delete(`/files/${fileId}`)
@@ -498,6 +516,9 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
                   <a href={`/api/files/${f.id}/download`} data-name={f.original_name || undefined} target="_blank" rel="noopener noreferrer" className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-900/30 rounded-md transition-colors" title="Download">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                   </a>
+                  {isImage(f) && cropAnyOn() && (
+                    <button type="button" onClick={() => setCropOf(f)} className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-900/30 rounded-md transition-colors" title="Crop" data-crop-file={f.id}>✂</button>
+                  )}
                   <button type="button" onClick={() => handleDelete(f.id)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors" title="Delete">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.133 21H7.867a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                   </button>
@@ -505,6 +526,7 @@ export default function FieldCard({ field, profileId, onFileUpdate, cvReadiness 
               </div>
             ))}
           </div>
+          {cropOf && <CropAny file={cropOf} onCropped={cropped} onClose={() => setCropOf(null)} />}
         </div>
       ) : (
         <div onClick={isPhotoSlot ? (e) => { if (!e.target.closest('button')) pick.open() } : undefined}

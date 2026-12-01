@@ -304,8 +304,8 @@ router.delete('/files/:fileId', async (req, res) => {
 
     // To the Trash (the file and its thumbnail move there), restorable from the main PC.
     const { moveToTrash } = await import('../services/trash.js')
-    await moveToTrash(db, 'file', fileId, req)
-    res.json({ success: true })
+    const trashId = await moveToTrash(db, 'file', fileId, req)
+    res.json({ success: true, trash_id: trashId })   // (the toast's Undo: routes/undoDelete.js)
   } catch (err) {
     console.error('Delete error:', err)
     res.status(500).json({ error: 'Failed to delete file' })

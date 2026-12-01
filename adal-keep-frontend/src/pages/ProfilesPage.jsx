@@ -1,6 +1,8 @@
 import MusanedStageCounts from '../components/MusanedStageCounts'
 import GlassSelect from '../components/shared/GlassSelect'
 import { boardOn } from '../lib/statusBoard'
+import { fastDeleteOn, deleteNow } from '../lib/fastDelete'
+import { dropFromLast, forgetProfiles } from '../lib/profilesCache'
 import { createPortal } from 'react-dom'
 import { startTransition, useCallback, useEffect, useMemo, useState } from 'react'
 import PrioritizeButton, { useWaitingFiles } from '../components/PrioritizeButton'
@@ -216,6 +218,13 @@ export default function ProfilesPage() {
 
   const deleteProfile = async (id, e) => {
     e?.stopPropagation()
+    if (fastDeleteOn()) {
+      if (!confirm('ይህንን ፕሮፋይል ሙሉ በሙሉ ለማጥፋት እርግጠኛ ነዎት? (Undo for 3 seconds)')) return
+      const who = profiles.find(p => p.id === id)
+      deleteNow({ url: `/profiles/${id}`, what: who?.full_name || 'Profile', id: `profile-${id}`,
+        gone: () => { dropFromLast(id); setProfiles(l => l.filter(p => p.id !== id)) }, back: () => load(), after: () => load() })
+      return
+    }
     if (!confirm('ይህንን ፕሮፋይል ሙሉ በሙሉ ለማጥፋት እርግጠኛ ነዎት?')) return
     try {
       await api.delete(`/profiles/${id}`)

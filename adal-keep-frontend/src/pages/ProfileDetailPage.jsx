@@ -1,5 +1,7 @@
 import { Children, useEffect, useRef, useState } from 'react'
 import LabourIdInput from '../components/shared/LabourIdInput'
+import { fastDeleteOn, deleteNow } from '../lib/fastDelete'
+import { dropFromLast, forgetProfiles } from '../lib/profilesCache'
 import { labourRuleOn, normalLabour, labourOk, LABOUR_PREFIX, LABOUR_FLAG } from '../lib/labourId'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -227,6 +229,13 @@ export default function ProfileDetailPage() {
   )
 
   const deleteProfile = async () => {
+    // Asked once (a whole girl), then at once: the list without her, Undo in the toast (lib/fastDelete.js).
+    if (fastDeleteOn()) {
+      if (!confirm(`Delete ${profile?.full_name || 'this profile'}? (Undo for 3 seconds; then it is in the Trash.)`)) return
+      deleteNow({ url: `/profiles/${id}`, what: profile?.full_name || 'Profile', id: `profile-${id}`,
+        gone: () => { dropFromLast(id); navigate('/profiles') }, back: () => { forgetProfiles(); navigate(`/profiles/${id}`) } })
+      return
+    }
     if (!confirm('Delete this profile permanently?')) return
     try {
       await api.delete(`/profiles/${id}`)

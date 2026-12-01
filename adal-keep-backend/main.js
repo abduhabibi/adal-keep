@@ -199,6 +199,7 @@ app.get('/api/app/fast-agent-switch', (req, res) => res.set('Cache-Control', 'no
 app.get('/api/app/status-board', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_STATUS_BOARD !== '0' }))   // the profiles by status, drag to change (frontend StatusBoardPage); off: ADAL_STATUS_BOARD=0
 app.get('/api/app/fast-edit', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_EDIT !== '0' }))   // Edit profile at once (frontend lib/fastEdit.js); off: ADAL_FAST_EDIT=0
 app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourIdRule.js); off: ADAL_LABOUR_ID_RULE=0
+app.get('/api/app/crop-any', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_CROP_ANY !== '0' }))   // ✂ Crop on any saved picture (frontend components/CropAny.jsx); off: ADAL_CROP_ANY=0
 app.use('/api/system', aiKeysRouter)   // Settings → Photo refining keys (this PC only)
 app.use("/api/quick-links", quickLinksRouter)
 app.use("/api/auth", authRouter)
@@ -228,6 +229,7 @@ app.use('/api', (await import('./src/routes/tower.js')).default)   // crash repo
 app.use('/api', cropReviewsRouter)   // crops a person checks before they go into her boxes
 app.use('/api', chatRouter)
 app.use('/api', trashRouter)
+app.use('/api', (await import('./src/routes/undoDelete.js')).default)   // Undo of a delete from its toast, by the device that deleted it (off: ADAL_FAST_DELETE=0)
 app.use('/api', (await import('./src/routes/dataRights.js')).default)   // consent, export / erase one candidate, audit log
 app.use('/api', mainPCRouter)
 app.use('/api', mobileRouter)   // the phone app pairs with this PC
@@ -737,7 +739,7 @@ app.delete('/api/profiles/:id', async (req, res) => {
     // To the Trash (with its documents), restorable from the main PC.
     const deleted = await moveToTrash(db, 'profile', req.params.id, req)
     if (!deleted) return res.status(404).json({ error: 'Not found' })
-    res.json({ success: true })
+    res.json({ success: true, trash_id: deleted })   // (the toast's Undo: src/routes/undoDelete.js)
   } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Failed to delete profile' })

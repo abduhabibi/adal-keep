@@ -35,3 +35,5 @@ export function profilesList({ fresh = false, onSaved } = {}) {
 }
 
 export const forgetProfiles = () => { hit = null }
+/** A girl deleted here: out of the list this window has, at once (lib/fastDelete.js); put back when undone (the next look). */
+export const dropFromLast = (id) => { if (last) last = last.filter(p => String(p.id) !== String(id)); hit = null }

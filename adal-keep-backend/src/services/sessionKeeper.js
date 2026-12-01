@@ -29,7 +29,7 @@ export const SITES = [
 ]
 const EVERY_MS = 4 * 60000, RELOAD_MS = 20 * 60000
 export const kept = {}   // site key → { at, tabs, signedIn, error }
-let timer = null, busy = false, db = null
+let timer = null, busy = false, db = null, aliveAt = Date.now()
 
 const siteOf = (url) => { try { const h = hostOf(url); return SITES.find(s => s.host.test(h)) || null } catch { return null } }
 const signedInAt = (site, url) => { try { return !site.out.test(new URL(url).pathname + new URL(url).hostname) } catch { return false } }
@@ -140,6 +140,8 @@ export async function keepAlive() {
       if (!site) continue
       seen[site.key].tabs++
       const inNow = await tabSignedIn(site, p)
+      // Its real idle limit, read off the tab (sessionClock.js, once in 6 hours a site).
+      if (inNow) import('./sessionClock.js').then(c => c.measureIdle(p, site.name)).catch(() => {})
       // Which account: its browser space ("musaned:7"; '' = the site's main account).
       if (inNow) { seen[site.key].signedIn = true; seen[site.key].spaces[spaceOf(p)] = true }
       // Musaned's "Access Denied" (/403, a page opened before the agency was
@@ -323,8 +325,12 @@ export function startSessionKeeper(database) {
   if (timer) return
   setTimeout(() => keepAlive().catch(() => {}), 60000)
   timer = setInterval(async () => {
-    // A robot run has the internet (runFocus.js): the other tabs' signs of life wait (a run is 10 min at most).
-    if ((await import('./runFocus.js')).held('the other tabs\' signs of life')) return
+    // A robot run has the internet (runFocus.js): the other tabs' signs of life wait (a run is 10 min at most) — but
+    // never over 8 minutes (2026-12-01: runs one after another held them past a site's idle limit; a sign of life is
+    // a few bytes). Off: ADAL_ALIVE_MAX_WAIT_MIN=0 (they wait as long as runs work, as before).
+    const maxWait = Number(process.env.ADAL_ALIVE_MAX_WAIT_MIN ?? 8) * 60e3
+    if ((await import('./runFocus.js')).held('the other tabs\' signs of life') && !(maxWait && Date.now() - aliveAt > maxWait)) return
+    aliveAt = Date.now()
     keepAlive().catch(e => console.warn('[sessions]', e.message))
     insuranceMorning().catch(e => console.warn('[sessions] insurance morning:', e.message))
   }, EVERY_MS)

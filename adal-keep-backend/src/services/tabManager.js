@@ -78,7 +78,12 @@ export function isPeerUrl(url, peer) {
 
 const TRACKERS = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|facebook\.net|facebook\.com|hotjar\.com|clarity\.ms|tiktok\.com|snapchat\.com|twitter\.com|linkedin\.com|youtube\.com)$/i
 
-const LOGOUT = /^https?:\/\/[^/]*(wahid\.sa|musaned\.com\.sa)(:\d+)?\/.*(openid-connect\/logout|\/logout\b)/i
+const LOGOUT_MUSANED = /^https?:\/\/[^/]*(wahid\.sa|musaned\.com\.sa)(:\d+)?\/.*(openid-connect\/logout|\/logout\b)/i
+// (2026-12-01, the owner: Musaned, LMIS, Tasheer and Enjaz never sign out.) The same for LMIS, Tasheer and Enjaz: their
+// own idle timer sends the tab to a sign-out address — stopped, the day's sign-in stays. Off: ADAL_KEEP_SIGNED_IN_ALL=0
+// (Musaned only, as before).
+const LOGOUT_OTHERS = /^https?:\/\/[^/]*(lmis\.gov\.et|tasheer\.com|visa\.mofa\.gov\.sa)(:\d+)?\/.*(\/log-?out\b|\/sign-?out\b|\/logoff\b|openid-connect\/logout)/i
+const LOGOUT = { test: (u) => LOGOUT_MUSANED.test(u) || (process.env.ADAL_KEEP_SIGNED_IN_ALL !== '0' && LOGOUT_OTHERS.test(u)) }
 const CAPTCHA_HOSTS = /(^|\.)(google\.com|gstatic\.com|recaptcha\.net)$/i
 
 function isClosed(page) {

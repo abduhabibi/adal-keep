@@ -14,7 +14,7 @@ const SHORT = (() => { try { return !(localStorage.getItem('adal-off') || '').sp
 const KEY = 'adal-pc'
 const CFG = window.ADAL_CLOUD_CONFIG || {}
 const $ = (id) => document.getElementById(id)
-const show = (id) => ['pair', 'wait'].forEach(s => $(s).classList.toggle('hidden', s !== id))
+const show = (id) => ['pair', 'wait', 'login'].forEach(s => $(s).classList.toggle('hidden', s !== id))
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') } catch { return null } }
 
 async function sb(path, { method = 'POST', body, token } = {}) {
@@ -161,11 +161,59 @@ async function mainPCDirect() {
   if (!saved()?.cloud) setTimeout(mainPCDirect, 5000)
 }
 
+// Username and password (2026-12-01, the owner: "the 5 digit code is removed for ever"): the
+// phone makes its own online account and signs in with the agency's user (Supabase keep_login,
+// adal-admin/supabase/keep-users.sql); it learns its agency and the agency's PCs from that.
+// Signed in for good: only Log out (Settings) forgets it. Off: localStorage adal_user_login=0.
+const USER_LOGIN = (() => { try { return localStorage.getItem('adal_user_login') !== '0' && CFG.userLogin !== false } catch { return true } })()
+async function signIn(username, password) {
+  const creds = { email: `phone-${rand(5)}@agency.adalkeep.app`, password: rand(24) }
+  let s = await sb('/auth/v1/signup', { body: creds })
+  if (!s?.access_token) s = await sb('/auth/v1/token?grant_type=password', { body: creds })
+  const r = await sb('/rest/v1/rpc/keep_login', { body: { p_username: username, p_password: password, p_name: phoneName() }, token: s.access_token })
+  const pc = { login: { username: r.username, name: r.name || r.username, at: Date.now() }, pcs: r.pcs || [],
+    cloud: { url: CFG.url, anon: CFG.anon, email: creds.email, password: creds.password, agency: r.agency, device: s.user?.id || null } }
+  localStorage.setItem(KEY, JSON.stringify(pc))
+  if (ON_COMPANION) await tellLauncher('/chosen').catch(() => {})
+  return pc
+}
+function startLogin(msg = '') {
+  show('login')
+  $('loginMsg').textContent = msg
+  $('loginMsg').className = 'msg' + (msg ? ' bad' : '')
+  $('lUser').focus()
+  $('loginForm').onsubmit = async (e) => {
+    e.preventDefault()
+    const u = $('lUser').value.trim(), p = $('lPass').value
+    if (!u || !p) return
+    if (!CFG.url) return startLogin('This app was built without the online address — ask Adal for a new app.')
+    $('lGo').disabled = true
+    $('loginMsg').className = 'msg'; $('loginMsg').textContent = 'Signing in…'
+    try {
+      // An Adal Companion PC: the agency's PC on this network opens directly (fast, no internet) —
+      // AdalKeep.exe asks them (adal-launcher userjoin.go); with internet, the agency's PC list too.
+      if (ON_COMPANION) {
+        const lan = async (pcs) => (await tellLauncher('/lan-login', { username: u, password: p, pcs }).then(r => r.json()).catch(() => ({})))?.url
+        let url = await lan([])
+        let why = null
+        if (!url) { const pc = await signIn(u, p).catch(e => { why = e; return null }); url = await lan(pc?.pcs || []); if (!url && pc) return open() }
+        if (url) return location.replace(url)
+        throw why || new Error('Wrong username or password, or no office PC answers.')
+      }
+      await signIn(u, p); open()
+    }
+    catch (er) {
+      $('lPass').value = ''; $('lGo').disabled = false
+      startLogin(/fetch|network/i.test(er.message) ? 'No internet — connect to the internet and try again.' : er.message)
+    }
+  }
+}
+
 ;(async () => {
   mainPCDirect()
   const pc = saved()
   // Paired: straight in (the app looks for updates itself).
   if (pc?.cloud && !new URLSearchParams(location.search).has('pair')) return open()
   await checkUpdate()
-  startPair()
+  if (USER_LOGIN) startLogin(); else startPair()
 })()

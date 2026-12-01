@@ -82,6 +82,12 @@ func handFor(root, number string) string {
 // withHand: the address with the hand after # (unchanged when it has one or there is none).
 func withHand(root, u string) string {
 	h := handFor(root, savedNumber(root))
+	// Signed in with a username (userjoin.go): the kept sign-in, so any address of the PC lets it in.
+	if userLoginOn(root) && !signedOut(root) {
+		if lh := loginHand(savedLogin(root), "", companionID(root)); lh != "" {
+			h = lh
+		}
+	}
 	if h == "" || strings.Contains(u, "#") {
 		return u
 	}

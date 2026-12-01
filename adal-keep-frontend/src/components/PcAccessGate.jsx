@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api, { joinInfo, rememberJoin, forgetJoin } from '../services/api'
 import { byItself } from '../lib/windowNote'
+import { userLoginOn, savedLogin, resume } from '../lib/userLogin'
 
 /**
  * Opened from another computer (an Adal Companion PC, a branch PC, a laptop):
@@ -20,13 +21,13 @@ let lastIn = 0   // came in, and the PC says no again: not asked over and over
 // Off: localStorage adal_keep_signed_in=0 or VITE_ADAL_KEEP_SIGNED_IN=0 (as before: a refused number is typed again).
 const keepSignedIn = () => { try { if (localStorage.getItem('adal_keep_signed_in') === '0') return false } catch {} return import.meta.env.VITE_ADAL_KEEP_SIGNED_IN !== '0' }
 const ownCopy = () => { if (location.host !== '127.0.0.1:47801') { import('../lib/companionOnline').then(m => { if (m.inCompanion()) location.replace(m.ownCopyAt(location.pathname)) }).catch(() => {}) } }
-export default function PcAccessGate({ onIn, onOut }) {
+export default function PcAccessGate({ onIn, onOut, onAsk }) {
   const inNow = () => { lastIn = Date.now(); if (byItself() || !onIn) location.reload(); else onIn() }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [number, setNumber] = useState('')
   // Coming back by itself (a Companion that joined before): no form, just a moment.
-  const [quiet, setQuiet] = useState(() => !!joinInfo().number)
+  const [quiet, setQuiet] = useState(() => !!joinInfo().number || (!!onAsk && userLoginOn()))
   const [away, setAway] = useState(false)
   const [found, setFound] = useState(null)   // { pcs: [{ pc, name, host }], here }   // came in before, the other PC does not let it in now
 
@@ -58,7 +59,24 @@ export default function PcAccessGate({ onIn, onOut }) {
       if (er.response?.status === 403) api.get('/pc-access/nearby').then(r => setFound(r.data)).catch(() => {})
     }
   }
+  // Signed in with a username (lib/userLogin.js): in again with the kept sign-in, never a number;
+  // the PC off or saying no: the small line, tried again in 20 s — the sign-in is never forgotten.
+  const again = async () => {
+    let name = ''
+    try { name = localStorage.getItem('adal_pc_name') || '' } catch {}
+    const r = await resume(api.post, name || 'Office PC')
+    if (r.key || r.user) { if (r.key) rememberJoin(joinInfo(), r.key); return inNow() }
+    if (r.suspended) return window.dispatchEvent(new Event('adal-suspended'))
+    setAway(true)
+    if (r.status === 403 || r.status === 409 || r.status === 401) ownCopy()
+    setTimeout(again, 20000)
+  }
   useEffect(() => {
+    if (onAsk && userLoginOn()) {
+      if (!savedLogin()) { onAsk(); return }
+      const t = setTimeout(again, Date.now() - lastIn < 30000 ? 10000 : 0)
+      return () => clearTimeout(t)
+    }
     const look = () => api.get('/pc-access/status').then(r => {
       if (r.data.state === 'approved') return inNow()
       if (r.data.state === 'suspended') return window.dispatchEvent(new Event('adal-suspended'))

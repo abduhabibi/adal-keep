@@ -80,6 +80,7 @@ import officeRouter from './src/routes/office.js'
 import contractsRouter from './src/routes/contracts.js'
 import embassyRouter from './src/routes/embassy.js'
 import pcAccessRouter from './src/routes/pcAccess.js'
+import userLoginRouter from './src/routes/userLogin.js'
 import { networkGate, originOk } from './src/services/networkGate.js'
 import { trackUserUploads } from './src/services/userUploads.js'
 import whatsappRouter from './src/routes/whatsapp.js'
@@ -171,6 +172,7 @@ app.use(answerCache())
 // Core Feature Routes
 app.use("/api", tenancyRouter)
 app.use('/api', pcAccessRouter)   // other computers ask to open Adal Keep; this PC answers
+app.use('/api', userLoginRouter)  // sign in with a username and password (off: ADAL_USER_LOGIN=0)
 app.use("/api", transitionsRouter)
 app.use('/api', notesRouter)         // the Notes page
 app.use('/api', clipboardRouter())   // the Paste button of a document box (services/clipboardRead.js)
@@ -1351,6 +1353,7 @@ initSystem().then(() => {
     import('./src/services/agencyConfig.js').then(async C => { const cl = await import('./src/services/chatCloud.js'); C.startAgencyConfigWatch(app.locals.db, (m, p, o) => m === 'POST' ? cl.cloudCall(app.locals.db, m, p, o) : cl.cloudCall(app.locals.db, m, p, undefined, o), () => cl.cloudAgencyId(app.locals.db)) }).catch(e => console.warn('[config]', e.message)) // the agency's config record from Adal (flag)
     startAppointmentWatcher(app.locals.db) // Tasheer / Wafid appointments: a reminder the day before
     startCloudSync(app.locals.db)      // the online copy phones use when this PC is off
+    import('./src/services/userLogin.js').then(m => m.startUserLogin(app.locals.db)).catch(() => {})   // the sign-ins online, this PC's addresses
     startLiveChannel(app.locals.db)    // phones ↔ this PC, instant (Supabase Realtime)
     startWorker(db)               // runs queued jobs, each in its own tab
     if (ROBOTS_HERE) import("./src/services/transition.js").then(m => m.resumeTransitions(db)).catch(() => {})            // a move cut off by a restart goes on

@@ -834,6 +834,18 @@ const api = {
   'POST /api/backup-download': async (q, b) => startDownload(String(b.agency || '')),
   'GET /api/backup-download': async (q) => downloads[q.agency] || null,
   // Do something in an agency's Adal Keep now (its PC must be on): the relay.
+  // Sign-ins (supabase/keep-users.sql): an agency's usernames; make one, a new password, off / on.
+  'GET /api/logins': async (q) => {
+    try { return await rest('GET', `keep_users?agency_id=eq.${encodeURIComponent(String(q.agency || ''))}&select=username,name,disabled,made_by,updated_at&order=username`) }
+    catch (e) { if (/keep_users|does not exist|schema cache/i.test(e.message)) return { missing: true }; throw e }
+  },
+  'POST /api/logins/set': async (q, b) => {
+    const username = String(b.username || '').trim().toLowerCase()
+    if (!/^[^\s]{2,60}$/.test(username)) throw new Error('Type a username (no spaces)')
+    await rest('POST', 'rpc/keep_admin_set_user', { p_agency: String(b.agency || ''), p_username: username, p_password: b.password ? String(b.password) : null,
+      p_disabled: typeof b.disabled === 'boolean' ? b.disabled : null, p_name: b.name ? String(b.name) : null })
+    return { ok: true }
+  },
   'POST /api/agency-call': async (q, b) => agencyCall(String(b.agency || ''), String(b.method || 'POST'), String(b.path || ''), b.body ?? null),
   // ---- Setup: new agencies waiting for setup, and each agency's config record (agency-config.sql). ----
   'GET /api/setup': async () => {

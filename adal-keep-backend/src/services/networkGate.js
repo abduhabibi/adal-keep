@@ -140,6 +140,9 @@ const OPEN = [
   ['POST', /^\/api\/pc-access\/check-number$/],
   ['GET', /^\/api\/pc-access\/status$/],
   ['GET', /^\/api\/pc-access\/nearby$/],
+  // Sign in with a username and password (routes/userLogin.js): the password or the long-lived sign-in lets it in.
+  ['GET', /^\/api\/login\/state$/],
+  ['POST', /^\/api\/login(\/token|\/check)?$/],
 ]
 
 /** Only Adal Keep's own pages may call it: the same address, or its own app windows. */

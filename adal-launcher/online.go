@@ -119,6 +119,23 @@ func startOnlinePage(root string) bool {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"url": u, "error": msg})
 	})
+	// The username page (connect.js): the agency's PC on this network first (fast, no internet),
+	// with the agency's PC list from the online sign-in when it has one (userjoin.go).
+	mux.HandleFunc("/lan-login", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.Header.Get("X-Adal") != "1" || !userLoginOn(root) {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		var in struct {
+			Username string     `json:"username"`
+			Password string     `json:"password"`
+			PCs      []agencyPC `json:"pcs"`
+		}
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&in)
+		u, msg := joinByLogin(root, in.Username, in.Password, "", in.PCs)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"url": u, "error": msg})
+	})
 	// … else it pairs online with it (from anywhere); either way the log-out is over.
 	mux.HandleFunc("/chosen", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.Header.Get("X-Adal") != "1" {

@@ -28,6 +28,7 @@ import RollbackCard from '../components/RollbackCard'
 import TelegramChannelCard from '../components/TelegramChannelCard'
 import { ConnectedDevices } from '../components/PcAccessGate'
 import { StartupCard, SupportCard } from '../components/AttentionBar'
+import LogOutCard from '../components/LogOutCard'
 import MusanedAuthenticatorCard, { MusanedCodesCard } from '../components/MusanedAuthenticatorCard'
 import ErrorBoundary from '../components/shared/ErrorBoundary'
 import { useCan } from '../lib/staffPerms'
@@ -237,6 +238,7 @@ export default function SettingsPage() {
       {tab === 'agency' && <>
       {phoneCloud() && <ErrorBoundary small name="This phone"><PhoneCard /></ErrorBoundary>}
       {!window.__ADAL_CLOUD && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Connected devices"><ConnectedDevices /></ErrorBoundary>}
+      <ErrorBoundary small name="Log out"><LogOutCard /></ErrorBoundary>
       {!window.__ADAL_CLOUD && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Startup"><StartupCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Remote support"><SupportCard /></ErrorBoundary>}
       {/* NEW: Agency Settings Card */}

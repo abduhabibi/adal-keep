@@ -22,8 +22,12 @@ const set = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 /** This PC's own copy at the same page, with the person signed in handed over (services/api.js takes it). */
 export function ownCopyAt(pathname) {
   let staff = ''
-  try { const e = localStorage.getItem('adal_active_employee'); if (e) staff = '#adal_staff=' + encodeURIComponent(e) } catch {}
-  return `${ONLINE}${pathname}${staff}`
+  try { const e = localStorage.getItem('adal_active_employee'); if (e) staff = 'adal_staff=' + encodeURIComponent(e) } catch {}
+  // The username sign-in goes along too (lib/userLogin.js): the own copy has the same users, so it takes it.
+  let login = ''
+  try { const l = localStorage.getItem('adal_login'); if (l) login = 'adal_login=' + encodeURIComponent(l) } catch {}
+  const hash = [staff, login].filter(Boolean).join('&')
+  return `${ONLINE}${pathname}${hash ? '#' + hash : ''}`
 }
 
 // The main PC stops answering (turned off, the Companion left the office): said in

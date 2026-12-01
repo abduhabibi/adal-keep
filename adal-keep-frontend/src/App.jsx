@@ -82,13 +82,17 @@ function Shell() {
   const { state, refresh, forgetOpen } = useAuth()
   const [pcGate, setPcGate] = useState(false)
   const [suspended, setSuspended] = useState(false)
-  // Username and password (lib/userLogin.js): the page at the first start only, then kept until Log out.
-  const [signin, setSignin] = useState(null)   // null · 'ask' · 'first' (a window in already: its username and password once)
+  // The agency's own sign-in (lib/userLogin.js, not an employee's): the page at the first start only, then kept until
+  // Log out. Only once Adal Keep Admin set the agency's account; a window that is in already (this PC, or let in
+  // before) keeps working without it.
+  const [signin, setSignin] = useState(false)
+  const [agencyLogin, setAgencyLogin] = useState(false)   // the agency's sign-in is set: a new window signs in with it, never a number
   useEffect(() => {
-    if (!GATED || !userLoginOn() || savedLogin()) return
-    // A window that is in already (this PC, or let in before the update) sets its username and password once — nobody locked out.
+    if (!GATED || !userLoginOn()) return
     Promise.all([api.get('/login/state'), api.get('/pc-access/status').catch(() => null)]).then(([r, st]) => {
-      if (r.data?.on) setSignin(r.data.here || st?.data?.state === 'approved' || !r.data.accounts ? 'first' : 'ask')
+      if (!r.data?.on || !r.data.accounts) return
+      setAgencyLogin(true)
+      if (!savedLogin() && !r.data.here && st?.data?.state !== 'approved') setSignin(true)
     }).catch(() => {})
   }, [])
   useEffect(() => {
@@ -111,8 +115,8 @@ function Shell() {
   // In again: the pages stay as they are and ask again for what they show.
   const inAgain = () => { setPcGate(false); if (state !== 'ready') refresh(); tellChanged(['*']) }
   if (suspended) return <>{toaster}<SuspendedScreen /></>
-  if (signin) return <>{toaster}<UserSignIn first={signin === 'first'} onIn={() => { setSignin(null); setPcGate(false); inAgain() }} /></>
-  return <>{pcGate && <PcAccessGate onIn={inAgain} onOut={forgetOpen} onAsk={() => { setPcGate(false); setSignin('ask') }} />}<Inside /></>
+  if (signin) return <>{toaster}<UserSignIn onIn={() => { setSignin(false); setPcGate(false); inAgain() }} /></>
+  return <>{pcGate && <PcAccessGate onIn={inAgain} onOut={forgetOpen} onAsk={agencyLogin ? () => { setPcGate(false); setSignin(true) } : undefined} />}<Inside /></>
 }
 
 function Inside() {

@@ -362,6 +362,7 @@ function paintReleases(R) {
 async function agencyMore(A, pc) {
   const el = $('#aMore')
   if (!el) return
+  agencySignIn(A, el).catch(() => {})
   signIns(A, el).catch(() => {})
   backupsList(A, el).catch(() => {})
   const head = document.querySelector('.apage')
@@ -558,7 +559,7 @@ async function signIns(A, el) {
   let rows
   try { rows = await api('/api/logins?agency=' + encodeURIComponent(A.id)) } catch (e) { box.innerHTML = `<h4>Sign-ins</h4><p class="muted">${esc(e.message)}</p>`; return }
   if (rows?.missing) { box.innerHTML = '<h4>Sign-ins</h4><p class="muted">Run <b>supabase/keep-users.sql</b> once in Supabase (SQL Editor) first.</p>'; return }
-  box.innerHTML = `<h4>Sign-ins (${rows.length})</h4>
+  box.innerHTML = `<h4>Employees (${rows.length}) <span class="muted" style="font-weight:400">— asked inside the dashboard</span></h4>
     <table><tr><th>Username</th><th>Name</th><th>State</th><th>Changed</th><th></th></tr>${rows.map(r => `<tr>
       <td class="code">${esc(r.username)}</td><td>${esc(r.name || '')}</td>
       <td>${r.disabled ? '<span class="pill rejected">off</span>' : '<span class="pill approved">on</span>'}</td><td>${esc(ago(r.updated_at))} ago</td>
@@ -620,4 +621,32 @@ async function backupsList(A, el) {
       }, 2000)
     } catch (err) { tell('Not done', err.message) }
   })
+}
+
+// The agency's own sign-in (2026-12-01): the username and password the sign-in page asks for, one per agency —
+// not an employee's. Set or reset here (the owner types the password; it is never shown again), or turned off.
+async function agencySignIn(A, el) {
+  let box = $('#aAgencyLogin')
+  if (!box) { el.insertAdjacentHTML('afterend', '<div class="g pad" id="aAgencyLogin" style="margin-top:14px"></div>'); box = $('#aAgencyLogin') }
+  let r
+  try { r = await api('/api/agency-login?agency=' + encodeURIComponent(A.id)) } catch (e) { box.innerHTML = `<h4>Agency sign-in</h4><p class="muted">${esc(e.message)}</p>`; return }
+  if (r?.missing) { box.innerHTML = '<h4>Agency sign-in</h4><p class="muted">Run <b>supabase/keep-agency-accounts.sql</b> once in Supabase (SQL Editor) first.</p>'; return }
+  const has = !r.none
+  box.innerHTML = `<h4>Agency sign-in</h4>
+    <p>${has ? `Username <b class="code">${esc(r.username)}</b> · ${r.disabled ? '<span class="pill rejected">off</span>' : '<span class="pill approved">on</span>'} · set ${esc(ago(r.updated_at))} ago`
+      : '<span class="num warn">Not set yet</span> — its PCs and windows that are in stay in; new devices cannot sign in until it is set.'}</p>
+    <form class="addform" id="agLogin"><input id="agUser" placeholder="Username" value="${has ? esc(r.username) : ''}" autocomplete="off"><input id="agPass" type="password" placeholder="${has ? 'New password' : 'Password'}" autocomplete="new-password"><button class="go">${has ? 'Save' : 'Set the sign-in'}</button>
+    ${has ? `<button type="button" class="${r.disabled ? 'go' : 'danger'}" id="agOff">${r.disabled ? 'Turn on' : 'Turn off'}</button>` : ''}</form>
+    <p class="muted" style="font-size:12px">Every PC and phone of the agency signs in with it once and stays signed in. Tell the password to the agency yourself: it is not shown again.</p>`
+  const set = async (b) => { try { await api('/api/agency-login/set', { agency: A.id, ...b }); toast('Saved — its PCs take it within 5 minutes'); agencySignIn(A, el) } catch (e) { tell('Not saved', e.message) } }
+  $('#agLogin').onsubmit = (e) => {
+    e.preventDefault()
+    const u = $('#agUser').value.trim(), p = $('#agPass').value
+    if (!has && !p) return tell('A password is needed', 'Type the password the agency will use.')
+    set({ username: u, ...(p ? { password: p } : {}) })
+  }
+  if ($('#agOff')) $('#agOff').onclick = async () => {
+    if (!r.disabled && !(await ask({ title: `Turn ${A.name}'s sign-in off?`, text: 'New devices cannot sign in, and the devices that signed in with it are suspended.', ok: 'Turn off', danger: true }))) return
+    set({ disabled: !r.disabled })
+  }
 }

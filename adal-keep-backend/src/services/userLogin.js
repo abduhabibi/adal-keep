@@ -1,18 +1,16 @@
 /**
- * Sign in with a username and password (2026-12-01, the owner: "the 5 digit code is removed for
- * ever … we will be using username and password … it will be signed in always, and this page
- * appears at the start only").
+ * Sign in to the agency (2026-12-01, the owner: "the password that the login page is asking for is not the password
+ * we set before for employee, it is a username and password for a specific agency, and the other passwords are also in
+ * supabase but it will be asked once you are in the agency dashboard").
  *
- * The accounts are the agency's Adal Keep users (users: username + bcrypt password, the
- * Employees page). This PC checks a password itself, so a sign-in works with no internet, and
- * answers with a long-lived sign-in (a token signed with the user's own login_secret — the users
- * table is the same on every PC of the agency, so every one of them takes it). The device keeps
- * it; nothing but Log out takes it away.
+ * One account per agency (e.g. "nuzla" for Adal Nuzla), made and reset in Adal Keep Admin and held in Supabase
+ * (keep_agency_accounts, adal-admin/supabase/keep-agency-accounts.sql). Every PC of the agency keeps a copy of it
+ * (settings "agency_login": the username, the bcrypt hash, on/off and its own signing key — the settings table is the
+ * same on every PC), so a sign-in works with no internet. The answer is a long-lived sign-in signed with that key: the
+ * device keeps it, every PC of the agency takes it, a new password does not end it, only Log out (or Admin turning the
+ * account off) does. Employee passwords are not used here: they stay as they are, asked inside the dashboard.
  *
- * Online (Supabase, adal-admin/supabase/keep-users.sql): the users go up to keep_users, so a new
- * phone or PC signs in from anywhere (keep_login) and finds this PC's addresses (keep_pcs, beaten
- * here). Adal Keep Admin makes, resets and turns users off there; this PC takes that in first.
- *
+ * Until Admin made the agency's account, nothing changes: a PC or window that is in stays in (the old door).
  * Off: ADAL_USER_LOGIN=0 (the 5-digit page again).
  */
 import crypto from 'crypto'
@@ -21,83 +19,74 @@ import bcrypt from 'bcryptjs'
 
 export const userLoginOn = () => process.env.ADAL_USER_LOGIN !== '0'
 const norm = (u) => String(u || '').trim().toLowerCase()
+const ACCOUNT_KEY = 'agency_login'
 
-/** The user with this username (or work phone), or null. */
+/** The agency's sign-in kept on this PC: { username, pass_hash, disabled, secret } or null. */
+export async function agencyAccount(db) {
+  const row = await db('settings').where({ key: ACCOUNT_KEY }).first().catch(() => null)
+  try { const a = JSON.parse(row?.value || 'null'); return a?.username && a?.pass_hash ? a : null } catch { return null }
+}
+/** Admin's account in (username, hash, on/off): the signing key stays (a new password never signs anyone out). */
+export async function saveAgencyAccount(db, { username, pass_hash, disabled = false }) {
+  const old = await agencyAccount(db)
+  const a = { username: norm(username), pass_hash, disabled: !!disabled, secret: old?.secret || crypto.randomBytes(32).toString('base64url'), updated_at: new Date().toISOString() }
+  if (old && old.username === a.username && old.pass_hash === a.pass_hash && !!old.disabled === a.disabled) return old
+  const now = new Date().toISOString()
+  if (await db('settings').where({ key: ACCOUNT_KEY }).first()) await db('settings').where({ key: ACCOUNT_KEY }).update({ value: JSON.stringify(a), updated_at: now })
+  else await db('settings').insert({ key: ACCOUNT_KEY, value: JSON.stringify(a), created_at: now, updated_at: now })
+  return a
+}
+export async function hasAgencyAccount(db) { const a = await agencyAccount(db); return !!a && !a.disabled }
+
+/** The agency's username and password, right and on: the account; else null (never another agency's: only its own is here). */
+export async function checkAgency(db, username, password) {
+  const a = await agencyAccount(db)
+  if (!a || a.disabled || norm(username) !== a.username) return null
+  return (await bcrypt.compare(String(password || ''), a.pass_hash)) ? a : null
+}
+
+/** An employee (Admin resets their password; they sign in inside the dashboard, not here). */
 export async function findUser(db, username) {
   const u = norm(username)
   if (!u) return null
-  return (await db('users').whereRaw('LOWER(username) = ?', [u]).orWhere('phone_work', String(username).trim()).first()) || null
+  return (await db('users').whereRaw('LOWER(username) = ?', [u]).first()) || null
 }
 
-/** Right username and password, and not turned off: the user; else null. */
-export async function checkPassword(db, username, password) {
-  const user = await findUser(db, username)
-  if (!user?.password || user.login_disabled) return null
-  return (await bcrypt.compare(String(password || ''), user.password)) ? user : null
-}
-
-async function secretOf(db, user) {
-  if (user.login_secret) return user.login_secret
-  const s = crypto.randomBytes(32).toString('base64url')
-  await db('users').where({ id: user.id }).update({ login_secret: s, updated_at: new Date().toISOString() })
-  user.login_secret = s
-  return s
-}
 const sign = (secret, body) => crypto.createHmac('sha256', secret).update(body).digest('base64url')
-
-/** The long-lived sign-in for this user (kept on the device until Log out). */
-export async function issueToken(db, user) {
-  const body = Buffer.from(JSON.stringify({ u: norm(user.username), i: Date.now() })).toString('base64url')
-  return `${body}.${sign(await secretOf(db, user), body)}`
+/** The long-lived sign-in (kept on the device until Log out). */
+export function issueToken(a) {
+  const body = Buffer.from(JSON.stringify({ a: a.username, i: Date.now() })).toString('base64url')
+  return `${body}.${sign(a.secret, body)}`
 }
-
-/** A sign-in made by any PC of this agency: its user (still allowed), else null. */
+/** A sign-in made by any PC of this agency, the account still on: the account; else null. */
 export async function checkToken(db, token) {
   const [body, mac] = String(token || '').split('.')
   if (!body || !mac) return null
   let u = ''
-  try { u = JSON.parse(Buffer.from(body, 'base64url').toString()).u } catch { return null }
-  const user = await findUser(db, u)
-  if (!user?.login_secret || user.login_disabled) return null
-  const want = Buffer.from(sign(user.login_secret, body)), got = Buffer.from(mac)
-  return want.length === got.length && crypto.timingSafeEqual(want, got) ? user : null
-}
-
-/** Does the agency have any user who can sign in? (None yet: the first one is made once.) */
-export async function anyAccount(db) {
-  return !!(await db('users').whereNotNull('password').where(q => q.whereNull('login_disabled').orWhere('login_disabled', false)).first().catch(() => null))
-}
-
-/** The first sign-in of an agency that has none (asked once, after the update). */
-export async function makeFirst(db, { username, password, name }) {
-  const u = String(username || '').trim()
-  if (!u || /\s/.test(u) || u.length < 2) throw Object.assign(new Error('Type a username (no spaces)'), { status: 400 })
-  if (String(password || '').length < 6) throw Object.assign(new Error('Use a password of 6 characters or more'), { status: 400 })
-  if (await findUser(db, u)) throw Object.assign(new Error('That username is taken'), { status: 400 })
-  const company = await db('companies').first().catch(() => null)
-  const branch = company ? await db('branches').where({ company_id: company.id }).first().catch(() => null) : null
-  const now = new Date().toISOString()
-  const [id] = await db('users').insert({ username: u, name: String(name || u).slice(0, 60), password: await bcrypt.hash(String(password), 10), role: 'owner',
-    company_id: company?.id ?? null, branch_id: branch?.id ?? null, created_at: now, updated_at: now })
-  return db('users').where({ id }).first()
+  try { u = JSON.parse(Buffer.from(body, 'base64url').toString()).a } catch { return null }
+  const a = await agencyAccount(db)
+  if (!a?.secret || a.disabled || u !== a.username) return null
+  const want = Buffer.from(sign(a.secret, body)), got = Buffer.from(mac)
+  return want.length === got.length && crypto.timingSafeEqual(want, got) ? a : null
 }
 
 // --------------------------------------------------------------- online
-/** Adal Keep Admin's changes (made, new password, off/on) into this PC's users. */
+/** The agency's account as Adal Keep Admin set it (keep_agency_accounts) into this PC. True when there is one. */
+export async function takeAgencyAccount(db, call, agency) {
+  const [r] = await call('GET', `/rest/v1/keep_agency_accounts?agency_id=eq.${agency}&select=username,pass_hash,disabled`) || []
+  if (!r?.username || !r?.pass_hash) return false
+  await saveAgencyAccount(db, r)
+  return true
+}
+
+/** Adal Keep Admin's changes to employees (a new password, off/on) into this PC's users. */
 export async function takeAdminChanges(db, call, agency) {
   const rows = await call('GET', `/rest/v1/keep_users?agency_id=eq.${agency}&made_by=eq.admin&select=username,pass_hash,name,disabled`)
   let n = 0
   for (const r of Array.isArray(rows) ? rows : []) {
-    const now = new Date().toISOString()
     const user = await findUser(db, r.username)
-    if (user) {
-      await db('users').where({ id: user.id }).update({ password: r.pass_hash, login_disabled: !!r.disabled, ...(r.name ? { name: r.name } : {}), updated_at: now })
-    } else {
-      const company = await db('companies').first().catch(() => null)
-      const branch = company ? await db('branches').where({ company_id: company.id }).first().catch(() => null) : null
-      await db('users').insert({ username: r.username, name: r.name || r.username, password: r.pass_hash, login_disabled: !!r.disabled, role: 'owner',
-        company_id: company?.id ?? null, branch_id: branch?.id ?? null, created_at: now, updated_at: now })
-    }
+    if (!user) continue   // (employees are made in the dashboard, Employees page)
+    await db('users').where({ id: user.id }).update({ password: r.pass_hash, login_disabled: !!r.disabled, ...(r.name ? { name: r.name } : {}), updated_at: new Date().toISOString() })
     n++
   }
   return n
@@ -135,6 +124,7 @@ export async function loginRound(db) {
     const call = (method, p, body) => cloudCall(db, method, p, body)
     const agency = await cloudAgencyId(db)
     if (!agency) return
+    await takeAgencyAccount(db, call, agency).catch(e => { if (!/keep_agency_accounts|does not exist|404/.test(e.message)) throw e })
     await takeAdminChanges(db, call, agency).catch(e => { if (!/keep_users|does not exist|404/.test(e.message)) throw e })
     loginStatus.taken = await publishUsers(db, call).catch(e => { console.warn('[login] users online:', e.message); return loginStatus.taken })
     if (loginStatus.taken.length) console.warn(`[login] taken by another agency (rename them): ${loginStatus.taken.join(', ')}`)

@@ -1,5 +1,5 @@
 /**
- * Signed in with a username and password (2026-12-01, the owner: "the 5 digit code is removed
+ * Signed in to the agency with its own username and password — not an employee's (2026-12-01, the owner: "the 5 digit code is removed
  * for ever … it will be signed in always, and this page appears at the start only").
  *
  * The window keeps the PC's long-lived sign-in (localStorage adal_login). Nothing takes it away
@@ -34,13 +34,6 @@ export async function signIn(post, { username, password, name }) {
   const { data } = await post('/login', { username, password, name })
   saveLogin(data.user, data.token)
   return { user: data.user, key: data.key || null }
-}
-
-/** The agency's first sign-in (an agency that has none, asked once after the update). */
-export async function makeFirst(post, { username, password }) {
-  const { data } = await post('/login/first', { username, password })
-  saveLogin(data.user, data.token)
-  return { user: data.user }
 }
 
 /**

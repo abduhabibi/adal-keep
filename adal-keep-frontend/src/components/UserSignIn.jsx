@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import api, { joinInfo, rememberJoin } from '../services/api'
-import { signIn, makeFirst } from '../lib/userLogin'
+import { signIn } from '../lib/userLogin'
 
 /**
  * The sign-in page (2026-12-01, the owner): Username and Password, nothing else. At the first
  * start only — the sign-in is kept on this computer until Log out (lib/userLogin.js).
- * `first`: a window that is in already (from before the update): asked once — the person's Adal
- * Keep username and password, or a new username with a password of their choice (nobody locked out).
+ * The agency's own username and password (Adal Keep Admin sets them), never an employee's: those are asked inside.
  */
-export default function UserSignIn({ first = false, onIn }) {
+export default function UserSignIn({ onIn }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -21,11 +20,8 @@ export default function UserSignIn({ first = false, onIn }) {
     let name = ''
     try { name = localStorage.getItem('adal_pc_name') || '' } catch {}
     try {
-      if (first) await makeFirst(api.post, { username: username.trim(), password })
-      else {
-        const r = await signIn(api.post, { username: username.trim(), password, name: name || 'Office PC' })
-        if (r.key) rememberJoin(joinInfo(), r.key)
-      }
+      const r = await signIn(api.post, { username: username.trim(), password, name: name || 'Office PC' })
+      if (r.key) rememberJoin(joinInfo(), r.key)
       onIn?.()
     } catch (er) {
       setPassword('')
@@ -40,7 +36,6 @@ export default function UserSignIn({ first = false, onIn }) {
       <form onSubmit={go} className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl dark:bg-slate-800" autoComplete="on">
         <img src="/adal-logo.png" alt="Adal" className="mx-auto h-16 w-16 rounded-2xl object-cover shadow" draggable={false} />
         <h1 className="mt-3 text-xl font-bold text-slate-900 dark:text-white">Adal Keep</h1>
-        {first && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Once: your username and password — or choose new ones.</p>}
         <div className="mt-5 space-y-3 text-left">
           <input className={field} value={username} onChange={e => setUsername(e.target.value)} placeholder="Username" aria-label="Username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus />
           <input className={field} value={password} onChange={e => setPassword(e.target.value)} placeholder="Password" aria-label="Password" name="password" type="password" autoComplete="current-password" />

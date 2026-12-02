@@ -43,6 +43,7 @@ import Segmented from '../components/shared/Segmented'
 import { w, Say } from '../lib/shortWords'
 import PortalAccountsCard from '../components/PortalAccountsCard'
 import { portalsOn } from '../lib/portalAccounts'
+import { pcsTabOn } from '../lib/pcsTab'
 import { onCompanionOnline, phoneCloud } from '../lib/phoneMode'
 
 // The tabs of Settings: [id, name].
@@ -51,6 +52,7 @@ import { onCompanionOnline, phoneCloud } from '../lib/phoneMode'
 const isPhoneView = () => !onCompanionOnline() && (!!window.Capacitor?.isNativePlatform?.() || import.meta.env.VITE_PHONE === '1')
 const SETTINGS_TABS = [
   ['agency', 'Agency'],
+  ...(pcsTabOn() ? [['pcs', 'PCs']] : []),
   ['portals', 'Portals'],
   ['health', 'Health'],
   ['thispc', 'This PC'],
@@ -240,7 +242,7 @@ export default function SettingsPage() {
       </div>
       {tab === 'agency' && <>
       {phoneCloud() && <ErrorBoundary small name="This phone"><PhoneCard /></ErrorBoundary>}
-      {!window.__ADAL_CLOUD && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Connected devices"><ConnectedDevices /></ErrorBoundary>}
+      {!pcsTabOn() && !window.__ADAL_CLOUD && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Connected devices"><ConnectedDevices /></ErrorBoundary>}
       <ErrorBoundary small name="Log out"><LogOutCard /></ErrorBoundary>
       {!window.__ADAL_CLOUD && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Startup"><StartupCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Remote support"><SupportCard /></ErrorBoundary>}
@@ -275,11 +277,16 @@ export default function SettingsPage() {
             <span className="font-mono text-lg font-bold tracking-[0.2em]">{subscription?.pcNumber || '—'}</span>
           </div>
       </Card>
-      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="The agency's PCs"><AgencyPCsCard /></ErrorBoundary>}
+      {!pcsTabOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="The agency's PCs"><AgencyPCsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Office PC & phones"><MainPCCard /></ErrorBoundary>}
-      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="PCs working together"><SharePowerCard /></ErrorBoundary>}
+      {!pcsTabOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="PCs working together"><SharePowerCard /></ErrorBoundary>}
       {/* An Adal Companion only: log out of its office PC, connect to another. */}
       <CompanionSwitchCard />
+      </>}
+      {tab === 'pcs' && pcsTabOn() && <>
+      {!window.__ADAL_CLOUD && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Connected devices"><ConnectedDevices /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="The agency's PCs"><AgencyPCsCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="PCs working together"><SharePowerCard /></ErrorBoundary>}
       </>}
       {tab === 'portals' && <>
       {portalsOn() && <ErrorBoundary small name="Accounts"><PortalAccountsCard /></ErrorBoundary>}

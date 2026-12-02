@@ -19,3 +19,12 @@ With the switch off every line shows exactly as before. Pages/components: WhatsA
 PcAccessGate, EmployeeSignIn, PassportFirst, CVTemplateDesignPage, RefineCompare, HelpButton, ProfileAutomations, OneTab, WhatsAppNotice, AgencyMobile, StaffRoles,
 WaitingRuns, SmsCodesSwitch, SiteBoards, WhatsAppConnect. Found by scanning JSX for long plain-text lines; text inside strings/arrays/props and the release-note
 lists were not reached: the next batches.
+
+## Short words, batch 2 (2026-12-02)
+The examples in input placeholders ("e.g. Adal Recruitment", "e.g. +251 911 000 000", the Help box's example, the template-name example) go with the
+short words (`w('', old)`; the old placeholder with the switch off). PageHeader never shows `subtitle` (its comment says so), so the long subtitles are not on screen
+and were left alone. Still not reached: text inside string tables (labels.js, stageActions) and the print/export HTML.
+
+## UI check (headless, 2026-12-02)
+Notes folder `ui-check/`: Portals add/default/edit/delete, PCs tab, the profile's account pickers (by name only, no "+ Add", no 👁), the off switches
+(portals, pcstab, tailscale, shortwords) and 24 pages: 0 page errors, 0 console errors; nothing to fix.

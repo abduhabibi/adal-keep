@@ -1,4 +1,4 @@
-import { Say } from '../lib/shortWords'
+import { Say, w } from '../lib/shortWords'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -134,7 +134,7 @@ export default function CVTemplateDesignPage() {
         <div className="space-y-4">
           <div className="panel space-y-3 p-4">
             <p className="text-sm font-bold">1. The agency</p>
-            <input className="field w-full" placeholder="Agency / template name (e.g. AL-NOOR)" value={name} onChange={e => setName(e.target.value)} />
+            <input className="field w-full" placeholder={w('Template name', 'Agency / template name (e.g. AL-NOOR)')} value={name} onChange={e => setName(e.target.value)} />
             <input className="field w-full text-right" dir="rtl" placeholder="الاسم بالعربية (اختياري)" value={nameAr} onChange={e => setNameAr(e.target.value)} />
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => pickHeader(e.target.files?.[0])} />
             <button type="button" onClick={() => fileRef.current?.click()}

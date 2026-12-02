@@ -1,4 +1,4 @@
-import { Say } from '../lib/shortWords'
+import { Say, w } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import api from '../services/api'
@@ -102,7 +102,7 @@ export default function HelpButton({ phone = false }) {
             </div>
             <Say className="text-xs text-gray-500 dark:text-gray-400 mb-2" info>Write what is wrong. This PC's version and recent logs go with it (no passwords).</Say>
             <textarea value={text} onChange={e => setText(e.target.value)} rows={4} maxLength={2000} autoFocus
-              placeholder="e.g. The Musaned robot stops at the contract page…"
+              placeholder={w('', 'e.g. The Musaned robot stops at the contract page…')}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent p-2" />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pick(e.target.files?.[0])} />

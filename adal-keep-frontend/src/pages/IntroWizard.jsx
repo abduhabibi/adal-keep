@@ -1,3 +1,4 @@
+import { w } from '../lib/shortWords'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
@@ -55,19 +56,19 @@ export default function IntroWizard() {
           <div className="space-y-6 animate-fade-in">
             <div>
               <label className="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Company / Agency Name</label>
-              <input required value={form.companyName} onChange={set('companyName')} placeholder="e.g. Adal Recruitment" className={inp} />
+              <input required value={form.companyName} onChange={set('companyName')} placeholder={w('', 'e.g. Adal Recruitment')} className={inp} />
             </div>
             <div>
               <label className="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">Company Phone Number</label>
-              <input required type="tel" value={form.companyPhone} onChange={set('companyPhone')} placeholder="e.g. +251 911 000 000" className={inp} />
+              <input required type="tel" value={form.companyPhone} onChange={set('companyPhone')} placeholder={w('', 'e.g. +251 911 000 000')} className={inp} />
             </div>
             <div>
               <label className="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">CEO / Owner Name</label>
-              <input value={form.ceoName} onChange={set('ceoName')} placeholder="e.g. Abdurahman Surur" className={inp} />
+              <input value={form.ceoName} onChange={set('ceoName')} placeholder={w('', 'e.g. Abdurahman Surur')} className={inp} />
             </div>
             <div>
               <label className="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">CEO / Owner Phone</label>
-              <input type="tel" value={form.ceoPhone} onChange={set('ceoPhone')} placeholder="e.g. +251 922 111 111" className={inp} />
+              <input type="tel" value={form.ceoPhone} onChange={set('ceoPhone')} placeholder={w('', 'e.g. +251 922 111 111')} className={inp} />
             </div>
             <button onClick={next} disabled={!form.companyName.trim() || !form.companyPhone.trim()} className="w-full py-4 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 disabled:opacity-40 text-white font-semibold rounded-2xl text-lg transition-all shadow-lg">
               Continue →

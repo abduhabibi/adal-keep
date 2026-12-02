@@ -61,6 +61,18 @@ export async function askDevices(ms = 600, opts = {}) {
 export const knownDevices = () => { hear(); return devices.size }
 /** The Companions heard lately, with the address of their own door (:47810): peerUpdate.js asks them. */
 export const deviceDoors = () => { hear(); return [...devices.values()].map(d => ({ name: d.name, url: `http://${d.ip}:${d.port || 47810}` })) }
+/**
+ * Is that PC there at all — its adal-companion answers (/robot/now, 3 s)? (2026-12-02: "DESKTOP-10RD4GN went away"
+ * written on a Musaned run while that PC was on and answering: its browser had missed three 5-s looks.) A run is told
+ * its PC went away only when the PC itself does not answer; a browser slow to answer on a PC that does gets a minute
+ * more. Off: ADAL_GONE_CHECK=0 (as before: the browser's looks alone).
+ */
+export const goneCheckOn = () => process.env.ADAL_GONE_CHECK !== '0'
+export async function pcAnswers(id, ms = 3000) {
+  const d = devices.get(String(id))
+  if (!d) return false
+  try { const r = await fetch(`${base(d)}/robot/now`, { headers: { 'x-adal-robot': d.token }, signal: AbortSignal.timeout(ms) }); return r.ok } catch { return false }
+}
 /** Its PC went away (switched off, off the network) in the last `ms`? */
 export const lostLately = (id, ms = 5 * 60e3, now = Date.now()) => now - (lost.get(String(id)) || 0) < ms
 
@@ -233,8 +245,8 @@ export async function browserForDevice(id, { quiet = false } = {}) {
  * A PC switched off or off the network closes nothing: its browser is asked every 5 s, and after 15 s without an answer
  * it is let go — everything waiting on it ends at once, so the run ends (one try) instead of hanging for minutes.
  */
-export function watchOver(b, d, { everyMs = 5000, misses = 3, ask = null } = {}) {
-  let n = 0, asking = false, own = null
+export function watchOver(b, d, { everyMs = 5000, misses = 3, ask = null, answers = null } = {}) {
+  let n = 0, asking = false, own = null, grace = 0
   // (Asked over a session: puppeteer answers browser.version() from its own memory.)
   ask = ask || (async () => { own = own || await b.target().createCDPSession(); await own.send('Browser.getVersion') })
   const t = setInterval(async () => {
@@ -244,6 +256,11 @@ export function watchOver(b, d, { everyMs = 5000, misses = 3, ask = null } = {})
     asking = false
     n = ok ? 0 : n + 1
     if (n < misses) return
+    // The PC answers: its browser is only slow (a busy PC, the Wi-Fi) — up to a minute more before letting go.
+    if (goneCheckOn() && grace < 4 && await (answers || (() => pcAnswers(d.id)))()) {
+      if (!grace) console.warn(`[remote-browser] ${d.name}'s browser is slow to answer, the PC answers — waiting`)
+      grace++; n = misses - 1; return
+    }
     clearInterval(t)
     console.warn(`[remote-browser] ${d.name} does not answer any more — let go`)
     try { await b.disconnect() } catch {}

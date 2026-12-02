@@ -581,6 +581,8 @@ async function pcGone(db, job) {
     const rb = await import('./remoteBrowsers.js')
     if (!rb.lostLately(dev)) return ''
     const name = rb.nameOf(dev) || 'The other PC'
+    // Its PC answers: it did not go away (the run's own error stands) — remoteBrowsers.pcAnswers; off: ADAL_GONE_CHECK=0.
+    if (rb.goneCheckOn() && await rb.pcAnswers(dev)) { console.warn(`[worker] run #${job.id}: ${name}'s browser connection broke, the PC is there — not "went away"`); return '' }
     // Started again by a person, it chooses anew.
     let ctx = {}
     try { ctx = JSON.parse(job.context || '{}') } catch {}

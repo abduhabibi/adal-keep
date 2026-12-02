@@ -34,7 +34,9 @@ export default function NotificationsPage() {
 
   const handleDelete = async (id) => {
     try {
-      await api.delete(`/notifications/${id}`)
+      // A 🔑 sign-in code: its toast and tasks row go too, on every PC and phone (backend codeNotices.js).
+      if (notifications.find(n => n.id === id)?.type === 'sign_in_code') await api.delete(`/codes/notices/${id}`, { params: { from: 'notification' } }).catch(() => api.delete(`/notifications/${id}`))
+      else await api.delete(`/notifications/${id}`)
       setNotifications(notifications.filter(n => n.id !== id))
       offPhone({ id: Number(id) })
       toast.success('ማሳወቂያ ተሰርዟል')
@@ -64,6 +66,7 @@ export default function NotificationsPage() {
       case 'captha_detected': return '🔒'
       case 'passport_unreadable': return '🛂'
       case 'wakala': return '💰'
+      case 'sign_in_code': return '🔑'
       default: return '📢'
     }
   }

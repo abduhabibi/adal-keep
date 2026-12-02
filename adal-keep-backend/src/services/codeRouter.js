@@ -131,6 +131,8 @@ export async function sendToAgency(db, r, code, { deliver = null, ownAgency = nu
     const [t] = await db('tasks').insert({ type: 'automation', title, description: `chosen|0|CODE ${r.site} ${Date.now()}`, status: 'pending', assigned_to: 1, is_ai_created: true, created_at: new Date().toISOString(), payload: JSON.stringify({ run: r.run, code: true }) })
     id = Number(t?.id ?? t) || 0
   } catch (e) { console.warn('[codes] notice:', e.message) }
+  // Only the newest code of a site and account shows; ✕ removes it (codeNotices.js; off: ADAL_CODE_NOTICE_ONE=0).
+  if (id) await import('./codeNotices.js').then(N => N.newCodeNotice(db, { taskId: id, title })).catch(e => console.warn('[codes] older notices:', e.message))
   import('./liveChannel.js').then(L => L.broadcast({ t: 'chosen', id, profile_id: 0, name: r.account || '', stage: 'code', title })).catch(() => {})
   import('./fcmPush.js').then(F => F.pushToPhones(db, { type: 'chosen', profile_id: 0, name: r.account || '', stage: 'code', title })).catch(() => {})
   console.log(`[codes] ${SITE_NAME[r.site] || r.site} code → ${r.account || 'its account'} (agency ${r.agency}), every PC and phone of it`)

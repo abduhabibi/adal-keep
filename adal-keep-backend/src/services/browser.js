@@ -372,7 +372,14 @@ export async function getBrowser(fresh = false) {
   if (open) {
     // Only Adal Browser: the PC's Chrome or Brave on this port is never used.
     _browser = await onlyOurs(open, { closeOld: true })
-    if (_browser) { console.log('[browser] connected to the open browser at', cdpUrl); return _browser }
+    if (_browser) {
+      console.log('[browser] connected to the open browser at', cdpUrl)
+      // Started by an older Adal Robots out of sight (-32000,-32000): its windows come onto the screen, minimized — no
+      // restart, no tab lost (2026-12-02, DESKTOP-1ACAO6S: the robots took the browser from before the update and no
+      // window showed). Its next fresh start has the visible flags (BROWSER_ARGS).
+      if (robotWindow()) bringOnScreen(_browser).catch(e => console.warn('[browser] onto the screen:', e.message))   // (not waited for: the runs go on)
+      return _browser
+    }
   }
 
   // A Companion (robotsEverywhere.js): the Companion's own robot browser — the one the main PC drives — started by the
@@ -502,6 +509,31 @@ async function makeAnchor(page) {
 // and a click away, never over what a person is typing. It comes to the front only for "Open the robot window" or a
 // person's step (raiseForPerson). Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (out of sight, as before).
 export const ON_SCREEN = { left: 40, top: 20, width: 1366, height: 860 }
+/** Out of sight: a window placed far off the screen (Pure). */
+export const offScreen = (b) => !!b && b.windowState !== 'minimized' && (Number(b.left) < -10000 || Number(b.top) < -10000)
+/**
+ * Every window of the robot browser that is off the screen → on it, minimized (on the taskbar, nothing pops up).
+ * → how many were moved. Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (robotWindow() false: never called).
+ */
+export async function bringOnScreen(browser, { log = (m) => console.log(m) } = {}) {
+  const cdp = await browser.target().createCDPSession()
+  let moved = 0
+  try {
+    const seen = new Set()
+    for (const t of browser.targets().filter(t => t.type() === 'page')) {
+      const r = await Promise.race([cdp.send('Browser.getWindowForTarget', { targetId: t._targetId }), new Promise(res => setTimeout(() => res(null), 3000))]).catch(() => null)
+      if (!r || seen.has(r.windowId)) continue
+      seen.add(r.windowId)
+      if (!offScreen(r.bounds)) continue
+      await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: { windowState: 'normal' } }).catch(() => {})
+      await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: ON_SCREEN })
+      await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: { windowState: 'minimized' } }).catch(() => {})
+      moved++
+    }
+  } finally { cdp.detach().catch(() => {}) }
+  if (moved) log(`[browser] the robot window is on this PC's screen (minimized) — ${moved} window${moved === 1 ? '' : 's'} brought from out of sight`)
+  return moved
+}
 async function tuckAway() {
   if (!HIDDEN && robotWindow()) {
     const browser = await openBrowserIfAny()
@@ -510,6 +542,7 @@ async function tuckAway() {
     if (/^(about:blank|chrome:\/\/newtab|brave:\/\/newtab)/.test(page.url())) await makeAnchor(page).catch(() => {})
     const w = await windowOf(page).catch(() => null)
     if (w) await w.cdp.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'minimized' } }).catch(() => {})
+    console.log('[browser] the robot window is on this PC\'s screen (minimized)')
     return
   }
   if (!HIDDEN) return

@@ -352,6 +352,29 @@ async function onlyOurs(b, { closeOld = false } = {}) {
   throw e
 }
 
+/** A Companion PC's robot browser (adal-companion's): a window on the screen, minimized, with its 5 site tabs (see below). */
+async function companionWindow(puppeteer) {
+  const { startCompanionBrowser } = await import('./robotsEverywhere.js')
+  // (2026-12-02, DESKTOP-10RD4GN: adal-companion had started it headless — the 5 site tabs, no window.) Headless and no
+  // run in it: closed (its profile and sign-ins kept) and started again as a window, once. Off: ADAL_ROBOT_WINDOW_VISIBLE=0.
+  if (await isHeadless(_browser) && !companionRestarted && !(await import('./tabManager.js').then(T => T.runsWithTabs?.() || []).catch(() => [])).length) {
+    companionRestarted = true
+    console.log('[browser] the robot browser runs without a window — started again as a window on this PC\'s screen (its sign-ins kept)')
+    const old = _browser
+    _browser = null
+    await old.close().catch(() => old.disconnect().catch(() => {}))
+    await new Promise(r => setTimeout(r, 4000))   // its profile let go (asking its address now would start it again too early)
+    await startCompanionBrowser()
+    _browser = await connectTo(puppeteer, process.env.ADAL_ROBOT_CDP)
+  }
+  // Its window to the taskbar, once a start of Adal Robots: on the screen a click away, never over Adal Keep.
+  if (!companionTucked && !(await isHeadless(_browser))) {
+    companionTucked = true
+    const n = await minimizeAll(_browser).catch(() => 0)
+    console.log(`[browser] robot window on this PC's screen (minimized), 5 site tabs${n ? '' : ' (no window found to minimize)'}`)
+  }
+}
+
 /**
  * Get the shared browser. Connects to the Adal Keep browser when it is
  * already open (the launcher may have opened it); otherwise starts it, with
@@ -377,7 +400,8 @@ export async function getBrowser(fresh = false) {
       // Started by an older Adal Robots out of sight (-32000,-32000): its windows come onto the screen, minimized — no
       // restart, no tab lost (2026-12-02, DESKTOP-1ACAO6S: the robots took the browser from before the update and no
       // window showed). Its next fresh start has the visible flags (BROWSER_ARGS).
-      if (robotWindow()) bringOnScreen(_browser).catch(e => console.warn('[browser] onto the screen:', e.message))   // (not waited for: the runs go on)
+      if (robotWindow() && process.env.ADAL_ROBOT_CDP) await companionWindow(puppeteer).catch(e => console.warn('[browser] robot window:', e.message))
+      else if (robotWindow()) bringOnScreen(_browser).catch(e => console.warn('[browser] onto the screen:', e.message))   // (not waited for: the runs go on)
       return _browser
     }
   }
@@ -389,6 +413,7 @@ export async function getBrowser(fresh = false) {
     await startCompanionBrowser()
     _browser = await connectTo(puppeteer, process.env.ADAL_ROBOT_CDP)
     console.log('[browser] connected to the Companion\'s robot browser at', process.env.ADAL_ROBOT_CDP)
+    if (robotWindow()) await companionWindow(puppeteer).catch(e => console.warn('[browser] robot window:', e.message))
     return _browser
   }
   // (Tests: only their own browser, never one started here.)
@@ -509,6 +534,27 @@ async function makeAnchor(page) {
 // and a click away, never over what a person is typing. It comes to the front only for "Open the robot window" or a
 // person's step (raiseForPerson). Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (out of sight, as before).
 export const ON_SCREEN = { left: 40, top: 20, width: 1366, height: 860 }
+let companionRestarted = false, companionTucked = false
+/** A browser with no window at all (started --headless). */
+export const isHeadless = async (b) => /headless/i.test(await b.version().catch(() => '')) || /HeadlessChrome/.test(await b.userAgent().catch(() => ''))
+/** Every window of the browser to the taskbar (minimized). → how many. */
+export async function minimizeAll(browser) {
+  const cdp = await browser.target().createCDPSession()
+  let n = 0
+  try {
+    const seen = new Set()
+    for (const t of browser.targets().filter(t => t.type() === 'page')) {
+      const r = await Promise.race([cdp.send('Browser.getWindowForTarget', { targetId: t._targetId }), new Promise(res => setTimeout(() => res(null), 3000))]).catch(() => null)
+      if (!r || seen.has(r.windowId)) continue
+      seen.add(r.windowId)
+      if (r.bounds?.windowState === 'minimized') continue
+      if (offScreen(r.bounds)) await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: ON_SCREEN }).catch(() => {})
+      await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: { windowState: 'minimized' } }).catch(() => {})
+      n++
+    }
+  } finally { cdp.detach().catch(() => {}) }
+  return n
+}
 /** Out of sight: a window placed far off the screen (Pure). */
 export const offScreen = (b) => !!b && b.windowState !== 'minimized' && (Number(b.left) < -10000 || Number(b.top) < -10000)
 /**

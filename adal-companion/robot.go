@@ -111,13 +111,27 @@ func robotArgs(profile string, quiet bool) []string {
 		"--disable-component-update", "--disable-sync", "--disable-default-apps", "--disable-domain-reliability",
 		"--disable-features=Translate,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion,SpareRendererForSitePerProcess,AutofillServerCommunication,IntensiveWakeUpThrottling,BackForwardCache",
 	}
-	if quiet {
+	switch {
+	case robotWindowVisible():
+		// A normal window on this PC's screen (the owner, 2026-12-01: "every running robot should be in another available
+		// to see browser"; DESKTOP-10RD4GN: started headless, no window, the 5 site tabs nowhere to see). Placed on the
+		// screen; Adal Robots minimizes it to the taskbar at once (nothing pops up over Adal Keep).
+		a = append(a, "--window-position=40,20", "--window-size=1366,860")
+	case quiet:
 		a = append(a, "--headless=new", "--window-size=1366,900")
-	} else {
+	default:
 		a = append(a, "--start-maximized")
 	}
 	return append(a, "about:blank")
 }
+
+// robotWindowVisible: the robot browser is a window on this PC's screen (Windows; off: ADAL_ROBOT_WINDOW_VISIBLE=0 —
+// headless for another PC's work, as before).
+func robotWindowVisible() bool {
+	return robotGOOS == "windows" && os.Getenv("ADAL_ROBOT_WINDOW_VISIBLE") != "0"
+}
+
+var robotGOOS = runtime.GOOS // (tests)
 
 func robotLocal(path string) string {
 	return fmt.Sprintf("http://127.0.0.1:%d%s", robotDebugPort, path)
@@ -161,7 +175,11 @@ func ensureRobotBrowser(root string, quiet bool) (map[string]any, error) {
 	}
 	robotCmd = cmd
 	go cmd.Wait()
-	log.Printf("🤖 robot browser opened for the main PC (%s)", filepath.Base(exe))
+	if robotWindowVisible() {
+		log.Printf("🤖 robot browser opened as a window on this PC's screen (%s) — Adal Robots puts it on the taskbar with the 5 site tabs", filepath.Base(exe))
+	} else {
+		log.Printf("🤖 robot browser opened for the main PC (%s)", filepath.Base(exe))
+	}
 	for i := 0; i < 60; i++ {
 		time.Sleep(500 * time.Millisecond)
 		if v, err := robotVersion(); err == nil {

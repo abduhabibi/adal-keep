@@ -56,3 +56,22 @@ func TestRobotBrowserOutOfSight(t *testing.T) {
 		t.Fatal("Adal Browser first")
 	}
 }
+
+// Windows (2026-12-01, DESKTOP-10RD4GN): the robot browser is a window on the screen — never headless, never off it —
+// even when asked quietly; ADAL_ROBOT_WINDOW_VISIBLE=0: headless for another PC's work, as before.
+func TestRobotBrowserVisibleWindow(t *testing.T) {
+	old := robotGOOS
+	robotGOOS = "windows"
+	defer func() { robotGOOS = old }()
+	t.Setenv("ADAL_ROBOT_WINDOW_VISIBLE", "")
+	for _, quiet := range []bool{true, false} {
+		a := strings.Join(robotArgs("p", quiet), " ")
+		if strings.Contains(a, "--headless") || strings.Contains(a, "-32000") || !strings.Contains(a, "--window-position=40,20") {
+			t.Fatalf("quiet=%v: %s", quiet, a)
+		}
+	}
+	t.Setenv("ADAL_ROBOT_WINDOW_VISIBLE", "0")
+	if !strings.Contains(strings.Join(robotArgs("p", true), " "), "--headless=new") {
+		t.Fatal("off: headless as before")
+	}
+}

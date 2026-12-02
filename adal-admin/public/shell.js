@@ -363,6 +363,7 @@ async function agencyMore(A, pc) {
   const el = $('#aMore')
   if (!el) return
   agencySignIn(A, el).catch(() => {})
+  branchLinks(A, el).catch(() => {})
   signIns(A, el).catch(() => {})
   backupsList(A, el).catch(() => {})
   const head = document.querySelector('.apage')
@@ -621,6 +622,18 @@ async function backupsList(A, el) {
       }, 2000)
     } catch (err) { tell('Not done', err.message) }
   })
+}
+
+// Branches linked with one password (2026-12-02): which agencies this one shares profiles with, and what went lately.
+async function branchLinks(A, el) {
+  const r = await api('/api/branch-links?agency=' + encodeURIComponent(A.id))
+  if (r?.missing || (!r.links.length && !r.shared.length)) return
+  let box = $('#aBranchLinks')
+  if (!box) { el.insertAdjacentHTML('afterend', '<div class="g pad" id="aBranchLinks" style="margin-top:14px"></div>'); box = $('#aBranchLinks') }
+  const mb = (n) => n ? `${(n / 1048576).toFixed(1)} MB` : ''
+  box.innerHTML = `<h4>Linked branches</h4>
+    <p>${r.links.length ? r.links.map(l => `🔗 <b>${esc(l.name)}</b> <span class="muted">since ${esc(ago(l.since))} ago</span>`).join('<br>') : '<span class="muted">None now.</span>'}</p>
+    ${r.shared.length ? `<p class="muted" style="font-size:12px;margin-top:8px">${r.shared.map(m => `${m.out ? '→' : '←'} ${esc(m.name || 'a profile')} ${m.out ? 'to' : 'from'} ${esc(m.with)} · ${esc(ago(m.at))} ago ${mb(m.bytes)} · ${m.taken ? 'arrived' : 'on its way'}`).join('<br>')}</p>` : ''}`
 }
 
 // The agency's own sign-in (2026-12-01): the username and password the sign-in page asks for, one per agency —

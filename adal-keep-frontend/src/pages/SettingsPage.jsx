@@ -44,6 +44,7 @@ import { w, Say } from '../lib/shortWords'
 import PortalAccountsCard from '../components/PortalAccountsCard'
 import { portalsOn } from '../lib/portalAccounts'
 import { pcsTabOn } from '../lib/pcsTab'
+import { BranchesCard } from '../components/BranchShare'
 import { onCompanionOnline, phoneCloud } from '../lib/phoneMode'
 
 // The tabs of Settings: [id, name].
@@ -279,6 +280,7 @@ export default function SettingsPage() {
       </Card>
       {!pcsTabOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="The agency's PCs"><AgencyPCsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Office PC & phones"><MainPCCard /></ErrorBoundary>}
+      {!isPhoneView() && <ErrorBoundary small name="Branches"><BranchesCard /></ErrorBoundary>}
       {!pcsTabOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="PCs working together"><SharePowerCard /></ErrorBoundary>}
       {/* An Adal Companion only: log out of its office PC, connect to another. */}
       <CompanionSwitchCard />

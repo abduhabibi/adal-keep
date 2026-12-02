@@ -361,6 +361,8 @@ async function initSystem() {
     // Every PC of the agency on its own full copy, kept the same (docs/companion-full.md).
     try { await import('./src/services/verification.js').then(v => v.ensureVerificationSchema(db)) } catch {}
     try { await startSync(db) } catch (e) { console.error('❌ The copying between PCs did not start:', e.message) }
+    // A run pressed here came in through the copying: this PC's Adal Robots looks at once (robotsNudge.js; off: ADAL_ROBOTS_NUDGE=0).
+    try { const [S, N, L] = await Promise.all([import('./src/services/sync/index.js'), import('./src/services/robotsNudge.js'), import('./src/services/robotsLink.js')]); N.startRobotsNudge({ node: S.syncNode(), ask: L.askRobots, robotsHere: ROBOTS_HERE }) } catch (e) { console.warn('[robots] nudge:', e.message) }
   } catch (err) {
     console.error('❌ System initialization failed:', err)
     process.exit(1)

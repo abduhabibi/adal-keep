@@ -4,7 +4,7 @@ One line per finding: what · why it matters · fixed (commit, off switch) or le
 
 - A "running" run whose PC died stayed "running" until that same PC started again · its card said "working", nobody could start it again · **fixed** 01384d05: every 5 min any PC ends a run silent 30 min that is not its own working one, with "look whether it is saved on the site, then start it again" (`ADAL_ORPHAN_SWEEP=0`).
 - Failed runs showed the browser's words ("Target closed", "Navigation timeout of 60000 ms exceeded") and no next step · staff could not tell what to do · **fixed** 079286c1: plain words + next step on the run card and the AI-actions list; the run and its log unchanged (`adal-off plain-failures`).
-- While a run works the card said only "working in its own browser tab" · the person did not know what is happening now · **fixed** (next commit): a "Now: …" line with its latest step from its own log (`adal-off now-line`).
+- While a run works the card said only "working in its own browser tab" · the person did not know what is happening now · **fixed** 436e6f9d: a "Now: …" line with its latest step from its own log (`adal-off now-line`).
 - Runs pressed on a PC tagged with the typed name ("Pressed on Office PC") waited for ever · **fixed earlier** in release-1202b (pressedPC.js: computer name, putting right every 30 s, the main PC's own browser).
 - A run's tab closed by another program sharing the browser (Yusra's robots closing the main PC's run tab) · **fixed earlier** (run-tab guard, `ADAL_RUN_TAB_GUARD=0`).
 - "Requesting main frame too early!" · false "went away" · slow start of a pressed run · **fixed earlier** (frameSafe, pcAnswers grace, robots nudge).

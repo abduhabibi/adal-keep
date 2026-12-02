@@ -666,7 +666,23 @@ async function newWindow(browser, bounds, background) {
  * A run's new tab, in the agents' window: no new window ever shows. A plain new
  * tab would go to the last used window, a person's.
  */
-export async function newRunTab(browser, space = null, { quiet = false } = {}) {
+/**
+ * A new tab only once its main frame is there (2026-12-02, a run in DESKTOP-10RD4GN's browser driven over the office
+ * network: "Requesting main frame too early!" at its first step — the tab made, its frame tree not come yet). Up to
+ * 10 s. Off: ADAL_FRAME_READY=0.
+ */
+export async function frameReady(page, { ms = 10000 } = {}) {
+  if (!page || process.env.ADAL_FRAME_READY === '0') return page
+  const until = Date.now() + ms
+  for (;;) {
+    try { page.mainFrame(); return page } catch (e) {
+      if (!/too early/i.test(String(e?.message)) || Date.now() > until) return page
+      await new Promise(r => setTimeout(r, 100))
+    }
+  }
+}
+export async function newRunTab(browser, space = null, opts = {}) { return frameReady(await newRunTabNow(browser, space, opts)) }
+async function newRunTabNow(browser, space = null, { quiet = false } = {}) {
   // An account's own space: a tab there (its window), signed in as that account.
   // (Out of sight too: a space's first tab is a window of its own, and a run is never seen working.)
   if (space && space !== browser.defaultBrowserContext?.()) {

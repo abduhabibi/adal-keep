@@ -101,6 +101,7 @@ function isClosed(page) {
  */
 export async function setupTab(page, { runId, mute = true } = {}) {
   if (!page) return page
+  await (await import('./browser.js')).frameReady(page)   // its main frame there first (a tab of a browser over the network)
   // A run takes a standing tab that was resting (siteTabs.restIdleTabs): awake again first.
   if (page.__adalFrozen && runId != null) await wakeTab(page).catch(() => {})
   // The tab remembers its run in the page itself, so after a server restart

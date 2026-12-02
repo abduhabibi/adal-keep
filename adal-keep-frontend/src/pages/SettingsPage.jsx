@@ -42,6 +42,8 @@ import EproSignatureCard from '../components/EproSignatureCard'
 import Segmented from '../components/shared/Segmented'
 import { w, Say } from '../lib/shortWords'
 import PortalAccountsCard from '../components/PortalAccountsCard'
+import SetupChecklistCard from '../components/SetupChecklistCard'
+import AgencyDetailsCard from '../components/AgencyDetailsCard'
 import { portalsOn } from '../lib/portalAccounts'
 import { pcsTabOn } from '../lib/pcsTab'
 import { BranchesCard } from '../components/BranchShare'
@@ -242,6 +244,8 @@ export default function SettingsPage() {
         <Segmented wrap options={TABS} value={tab} onChange={setTab} />
       </div>
       {tab === 'agency' && <>
+      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Setup checklist"><SetupChecklistCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Agency details"><AgencyDetailsCard /></ErrorBoundary>}
       {phoneCloud() && <ErrorBoundary small name="This phone"><PhoneCard /></ErrorBoundary>}
       {!pcsTabOn() && !window.__ADAL_CLOUD && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Connected devices"><ConnectedDevices /></ErrorBoundary>}
       <ErrorBoundary small name="Log out"><LogOutCard /></ErrorBoundary>

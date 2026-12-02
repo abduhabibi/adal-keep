@@ -305,6 +305,16 @@ router.put('/:id/password', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
+    // The last Admin is never deleted (final-day review, 2026-12-02): nobody would be left to manage the employees,
+    // roles and Settings. Off: ADAL_LAST_ADMIN_GUARD=0.
+    if (process.env.ADAL_LAST_ADMIN_GUARD !== '0') {
+      const db = req.app.locals.db
+      const admin = (await listRoles(db)).find(r => r.preset === 'admin')
+      const users = await db('users').select('id', 'role_id')
+      const isAdmin = (u) => (u.role_id ?? admin?.id) === admin?.id
+      const me = users.find(u => String(u.id) === String(req.params.id))
+      if (admin && me && isAdmin(me) && users.filter(isAdmin).length <= 1) return res.status(400).json({ error: 'This is the last Admin. Make another employee Admin first, then delete this one.' })
+    }
     const { moveToTrash } = await import('../services/trash.js')
     await moveToTrash(req.app.locals.db, 'employee', req.params.id, req)
     res.json({ success: true })

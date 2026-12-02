@@ -40,12 +40,52 @@ function lastFreeze() {
   } catch { return null }
 }
 
+// More of the PC's health in plain words (2026-12-02 review; off: ADAL_HEALTH_MORE=0): copying with another PC
+// stopped a day ago, no good backup for 2 days, the database still busy after every try in the last hour.
+export const healthMoreOn = () => process.env.ADAL_HEALTH_MORE !== '0'
+const HOUR = 3600 * 1000
+export async function moreHealth({ now = Date.now(), node, backup, fails = [] } = {}) {
+  const out = []
+  try {
+    if (node?.engine?.db) {
+      const me = node.engine.pcId
+      const pcs = await node.engine.db.raw(`SELECT pc_id, name, seen_at FROM sync_pcs WHERE revoked_at IS NULL AND suspended_at IS NULL`)
+      for (const p of pcs) {
+        if (p.pc_id === me) continue
+        const seen = Math.max(p.seen_at ? Date.parse(p.seen_at) || 0 : 0, Number(node.peerState?.get(p.pc_id)?.seen) || 0)   // (never seen: not said)
+        if (seen && now - seen > DAY) out.push({ kind: 'copy', name: p.name || 'another PC', since: new Date(seen).toISOString() })
+      }
+    }
+  } catch {}
+  if (backup && backup.enabled !== false && backup.mine) {
+    const good = (backup.last_good_at || backup.last_ok) ? Date.parse(backup.last_good_at || backup.last_ok) || 0 : 0
+    if (now - good > 2 * DAY) out.push({ kind: 'backup', since: good ? new Date(good).toISOString() : null, why: backup.last_error || null })
+  }
+  const n = fails.filter(t => now - t < HOUR).length
+  if (n) out.push({ kind: 'busy', n })
+  return out
+}
+async function gatherMore() {
+  if (!healthMoreOn()) return []
+  const sync = await import('./sync/index.js').catch(() => null)
+  const node = sync?.syncNode?.() || null
+  let backup = null
+  try {
+    const b = (await import('./telegramBackup.js')).getConfig()
+    const { notMainPC } = await import('./mainPC.js')
+    backup = { ...b, mine: node ? node.roles.isMain() : !notMainPC() }   // (the backups are the main role's)
+  } catch {}
+  const { busyFails } = await import('./dbSteady.js')
+  return moreHealth({ node, backup, fails: busyFails })
+}
+
 export async function checkPC(db, { withDatabase = true } = {}) {
   state = {
     at: new Date().toISOString(),
     disk: diskFree(),
     database: withDatabase ? await checkDatabase(db) : state.database,
     freeze: lastFreeze(),
+    more: await gatherMore().catch(() => []),
   }
   if (state.disk && state.disk.free_mb < LOW_DISK_MB) console.error(`[pc] the disk is almost full: ${state.disk.free_mb} MB free`)
   if (state.database && !state.database.ok) console.error(`[pc] the database check failed: ${state.database.why}`)
@@ -58,6 +98,12 @@ export const pcStatus = () => state
 export function pcCalls(s = state) {
   const out = []
   if (s.disk && s.disk.free_mb < LOW_DISK_MB) out.push({ run_id: -101, full_name: 'This PC', title: `The disk is almost full: ${(s.disk.free_mb / 1024).toFixed(1)} GB left`, body: 'Free some space (empty the Recycle Bin, move old files away), or documents and backups stop being saved.', at: Date.parse(s.at) || Date.now(), image: null })
+  const when = (iso) => { const h = Math.round((Date.now() - Date.parse(iso)) / HOUR); return h < 48 ? `${h} hours ago` : `${Math.round(h / 24)} days ago` }
+  for (const m of healthMoreOn() ? s.more || [] : []) {
+    if (m.kind === 'copy') out.push({ run_id: -103, full_name: 'This PC', title: `${m.name} has not copied with this PC since ${when(m.since)}`, body: `Turn ${m.name} on (with Adal Keep open) on the office network: the two then catch up by themselves — profiles, documents and updates. Nothing is lost meanwhile.`, at: Date.parse(s.at) || Date.now(), image: null })
+    if (m.kind === 'backup') out.push({ run_id: -104, full_name: 'This PC', title: m.since ? `No backup to Telegram since ${when(m.since)}` : 'No backup to Telegram yet', body: `${m.why ? `It said: ${String(m.why).slice(0, 120)}. ` : ''}Keep this PC on with internet for an hour; if it stays, open Settings → Backup & updates.`, at: Date.parse(s.at) || Date.now(), image: null })
+    if (m.kind === 'busy') out.push({ run_id: -105, full_name: 'This PC', title: `The database was too busy ${m.n} time${m.n === 1 ? '' : 's'} in the last hour`, body: 'Something you saved may not have been kept: look at your last change once more. Adal has been told.', at: Date.parse(s.at) || Date.now(), image: null })
+  }
   if (s.database && !s.database.ok) out.push({ run_id: -102, full_name: 'This PC', title: 'The database check found a problem', body: 'Adal has been told. Keep working; do not turn the PC off while it saves. The backup has a good copy.', at: Date.parse(s.database.at) || Date.now(), image: null })
   return out
 }

@@ -14,6 +14,8 @@ export const dbSteadyOn = () => process.env.ADAL_DB_STEADY !== '0'
 export const BUSY_MS = () => (dbSteadyOn() ? 30000 : 8000)
 export const APPLY_PIECE = 400
 
+// Writes that still found it locked after every try (for the health line: services/pcHealth.js).
+export const busyFails = []
 const busy = (err) => err && (err.code === 'SQLITE_BUSY' || /SQLITE_BUSY|database is locked/i.test(err.message || ''))
 const wait = (ms) => new Promise(r => setTimeout(r, ms))
 
@@ -23,6 +25,7 @@ export function steadyClient(Base) {
     async _query(connection, obj) {
       for (let i = 0; ; i++) {
         try { return await super._query(connection, obj) } catch (err) {
+          if (busy(err) && (i >= 4 || connection?.__knexTxId)) { busyFails.push(Date.now()); if (busyFails.length > 200) busyFails.shift() }
           if (!busy(err) || connection?.__knexTxId || i >= 4) throw err
           if (i === 0) console.warn(`[db] locked by another writer: tried again (${String(obj.sql).slice(0, 60)})`)
           await wait(250 * 2 ** i)

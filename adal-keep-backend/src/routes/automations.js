@@ -538,7 +538,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
       if (dev) accountContext.on_device = dev
       // Pressed at another office PC: that PC's own Adal Robots does it, in its own window (the owner, 2026-12-01:
       // all PCs equal). The run waits 90 s for it there, then this PC takes it as before (worker.pressedElsewhere).
-      if ((await import('../services/worker.js')).runWherePressed() && req.pcAccess.name) pressedOn = String(req.pcAccess.name).slice(0, 60)
+      if ((await import('../services/worker.js')).runWherePressed() && req.pcAccess.name) pressedOn = await (await import('../services/pressedPC.js')).pressedName(req.pcAccess)   // its computer name (pressedPC.js)
     }
 
     // "Run it on this PC" (pinned: true): no other PC is chosen for it (selfAssign) — the PC whose window started it.
@@ -1519,7 +1519,7 @@ router.post('/automations/:id/resume', async (req, res) => {
     // Continue pressed in another office PC's window: done there, like a Start pressed there (worker.pressedElsewhere;
     // 2026-12-01, an old run of .6 continued in DESKTOP-RPFQ8LN's window went back to the queue's PC). Off: ADAL_RUN_WHERE_PRESSED=0.
     const W = await import('../services/worker.js')
-    const pressedOn = W.runWherePressed() && req.pcAccess?.name && !req.body?.on_main ? String(req.pcAccess.name).slice(0, 60) : ''
+    const pressedOn = W.runWherePressed() && req.pcAccess?.name && !req.body?.on_main ? await (await import('../services/pressedPC.js')).pressedName(req.pcAccess) : ''
     if (row.status === 'paused') {
       await db('automation_queue').where('id', runId).andWhere('status', 'paused')
         .update({ status: 'pending', updated_at: new Date().toISOString(), ...(pressedOn ? { pause_reason: `${W.PRESSED}${pressedOn}` } : {}) })

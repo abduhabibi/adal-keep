@@ -1317,6 +1317,7 @@ initSystem().then(() => {
     import('./src/services/clipRelay.js').then(c => c.startClipRelay()).catch(e => console.warn('[clip]', e.message))   // a Companion: its crops reach its own window on the main PC's pages
     // New selections on Musaned, every hour, on ONE PC of the agency (the main PC picks the strongest).
     if (ROBOTS_HERE) import('./src/services/selectionCheck.js').then(s => s.startSelectionCheck(app.locals.db)).catch(e => console.warn('[selection-check]', e.message))
+    import('./src/services/pressedPC.js').then(s => s.startPressedRescue(app.locals.db)).catch(e => console.warn('[pressed]', e.message))   // a run pressed on a PC no robots answer to (off: ADAL_PRESSED_RESCUE=0)
     if (isFollower()) {
       // Another PC is the main PC: all work happens there, nothing here.
       console.log(`🔗 This PC follows the main PC at ${mainURL()} — no automations, no discovery here`)

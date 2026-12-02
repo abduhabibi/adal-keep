@@ -25,6 +25,7 @@ import { cachedGet } from '../lib/deviceCache'
 import { onPhone } from '../lib/phoneMode'
 import { simpleOn } from '../lib/simpleActions'
 import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
+import { waPageOn } from '../lib/waPage'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
 import { shows } from '../lib/stageActions'
 import { useDestination, goesTo } from '../lib/destination'
@@ -132,7 +133,8 @@ export default function ProfilesPage() {
       .catch(() => toast.error('Could not save the order', { id: 'journey-order' }))
   }
   // The steps in order (Unfit apart, at the end: an exception, not a step).
-  const PHASES = [...FIRST.filter(([k]) => k !== 'unfit'), ...after.map(([title, k, label]) => [k, label, title]), READY]
+  // The WhatsApp page instead of a "WhatsApp" tab (lib/waPage.js; off: ADAL_WA_PAGE=0).
+  const PHASES = [...FIRST.filter(([k]) => k !== 'unfit' && !(k === 'waiting' && waPageOn())), ...after.map(([title, k, label]) => [k, label, title]), READY]
   const UNFIT = null // no Unfit tab (2026-11-19): an UNFIT girl stays on Wafid, marked on her card
   const phaseOfP = (p) => phaseOf(journey.steps[p.id], p, after)
   // The tabs' counts: every profile (the search does not change them — greyed while searching).

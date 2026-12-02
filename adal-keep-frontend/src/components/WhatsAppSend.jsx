@@ -3,6 +3,7 @@
  * each gets her CV made with its own template. Shows where her CV is now —
  * out, chosen there, taken back.
  */
+import { waPageOn } from '../lib/waPage'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { waitToast, stopper, wasStopped } from './shared/StopX'
@@ -98,6 +99,10 @@ export default function WhatsAppSend({ profile }) {
       </div>
       {pick && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {waPageOn() && agents.length > 1 && (
+            <button type="button" data-wa-select-all onClick={() => setPick(pick.size === agents.length ? new Set() : new Set(agents.map(a => a.id)))}
+              className="rounded-full border border-emerald-400 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">{pick.size === agents.length ? 'None' : 'Select all'}</button>
+          )}
           {agents.map(a => (
             <button key={a.id} type="button" onClick={() => { const n = new Set(pick); n.has(a.id) ? n.delete(a.id) : n.add(a.id); setPick(n) }}
               title={everTo.has(a.id) ? `Already sent to ${a.name}: ${everTo.get(a.id).times}× · last ${day(everTo.get(a.id).last)}` : ''}

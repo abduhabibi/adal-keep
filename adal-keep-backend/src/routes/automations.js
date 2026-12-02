@@ -666,7 +666,7 @@ router.get('/profiles/:profileId/days', async (req, res) => {
     const days = await d.daysOf(db, id)
     // What went on WhatsApp that day (services/waProfile.js): "CV sent to <chat> on WhatsApp, 14:20".
     try {
-      for (const s of await (await import('../services/waProfile.js')).sendsFor(db, id)) {
+      for (const s of [...await (await import('../services/waProfile.js')).sendsFor(db, id), ...await (await import('../services/waAgentPage.js')).agentSendLines(db, id)]) {
         let day = days.find(x => x.day === s.day)
         if (!day) { day = { day: s.day, at: s.at, steps: {}, changes: [], first: false, whatsapp_only: true }; days.push(day) }
         day.changes = [...(day.changes || []), s.line]

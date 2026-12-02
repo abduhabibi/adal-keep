@@ -1114,7 +1114,7 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
         const f = made.get(tid)
         const media = wweb.MessageMedia.fromFilePath(f.path)
         media.filename = f.original_name
-        const msg = await c.sendMessage(a.chat_id, media, { sendMediaAsDocument: true, caption: `${p.full_name}${p.passport_number ? ' · ' + p.passport_number : ''}` })
+        const msg = await c.sendMessage(a.chat_id, media, { sendMediaAsDocument: true, caption: await (await import('./waAgentPage.js')).captionFor(db, a, `${p.full_name}${p.passport_number ? ' · ' + p.passport_number : ''}`) })
         await db('whatsapp_sends').insert({ ...row, message_id: msgIdOf(msg), status: 'sent' })
         out.push({ agent: a.name, template_id: tid, ok: true })
       } catch (e) {

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { waPageOn } from '../../lib/waPage'
 import { useAuth } from '../../context/AuthContext'
 import BrowsersSection from '../BrowsersSection'
 import { onPhone, onCompanionOnline } from '../../lib/phoneMode'
@@ -72,7 +73,8 @@ export const historyLink = {
 
 /** CVs sent to agents on WhatsApp. */
 export const whatsappLink = {
-  to: '/whatsapp-sent',
+  // The WhatsApp page (lib/waPage.js) — switched off: the sent list as before.
+  get to() { return waPageOn() ? '/whatsapp-send' : '/whatsapp-sent' },
   label: 'WhatsApp',
   icon: <Icon name="whatsapp" />,
 }

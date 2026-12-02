@@ -147,4 +147,9 @@ router.post('/whatsapp/send-profile', async (req, res) => {
   } catch (e) { failAs(res, e) }
 })
 
+// The WhatsApp page (services/waAgentPage.js): each agent's header text. Off: ADAL_WA_PAGE=0.
+const AP = () => import('../services/waAgentPage.js')
+router.get('/whatsapp/agent-headers', async (req, res) => { try { res.json(await (await AP()).headers(req.app.locals.db)) } catch (e) { failAs(res, e) } })
+router.post('/whatsapp/agent-headers/:id', async (req, res) => { try { res.json(await (await AP()).setHeader(req.app.locals.db, req.params.id, req.body?.text)) } catch (e) { failAs(res, e) } })
+
 export default router

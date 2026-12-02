@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import { wa } from '../lib/whatsapp'
+import { waPageOn } from '../lib/waPage'
+import WhatsAppSendPicked from './WhatsAppSendPicked'
 
 const err = (e) => e?.response?.data?.error || (e?.response ? e.message : 'The PC with the WhatsApp link does not answer — is it on?')
 const ALL = [['cv', 'CV (PDF)'], ['photo', 'Photo'], ['full_body', 'Full body photo'], ['passport', 'Passport'], ['text', 'Short text']]
@@ -32,8 +34,30 @@ export default function SendProfileButton({ ids = [], className = '', label = '�
     <>
       <button type="button" data-wa-send-profile onClick={() => setOpen(true)}
         className={className || 'rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700'}>{label}</button>
-      {open && createPortal(<SendDialog ids={ids} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(ids.length === 1 && waPageOn() ? <OneGirl id={ids[0]} onClose={() => setOpen(false)} /> : <SendDialog ids={ids} onClose={() => setOpen(false)} />, document.body)}
     </>
+  )
+}
+
+/**
+ * One girl, with the WhatsApp page on (lib/waPage.js, the owner 2026-12-02): her agents first — ticks and
+ * Select all, each agent's CV design and header, the agents' send as on the WhatsApp page — or any chat.
+ */
+function OneGirl({ id, onClose }) {
+  const [mode, setMode] = useState('agents')
+  const [name, setName] = useState('')
+  useEffect(() => { wa.get(`/profiles/${id}/whatsapp/items`).then(r => setName(r.data?.name || '')).catch(() => {}) }, [id])
+  if (mode === 'chat') return <SendDialog ids={[id]} onClose={onClose} />
+  return (
+    <div className="fixed inset-0 z-[96] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="w-full max-w-md space-y-3 rounded-t-2xl bg-white p-4 shadow-2xl dark:bg-slate-900 sm:rounded-2xl" onClick={e => e.stopPropagation()} data-wa-one>
+        <div className="flex gap-2 text-sm">
+          <span className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white">Agents</span>
+          <button type="button" onClick={() => setMode('chat')} className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-600">Any chat</button>
+        </div>
+        <WhatsAppSendPicked picked={[{ id, full_name: name }]} onClose={onClose} />
+      </div>
+    </div>
   )
 }
 

@@ -23,7 +23,7 @@ import { profilesList, lastProfiles } from '../lib/profilesCache'
 import { prefetchProfile, prefetchRecent } from '../lib/profileCache'
 import { cachedGet } from '../lib/deviceCache'
 import { onPhone } from '../lib/phoneMode'
-import { simpleOn } from '../lib/simpleActions'
+import { simpleOn, fiveOn, FIVE, fiveOf, fiveCounts } from '../lib/simpleActions'
 import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
 import { waPageOn } from '../lib/waPage'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
@@ -146,15 +146,21 @@ export default function ProfilesPage() {
   // No stage tabs (lib/simpleActions.js; off: adal-off "simple-actions"): one list, the stage one more filter.
   const flat = simpleOn()
   const [stageF, setStageF] = useState('')
-  const filtered = searching ? allRows.filter(found) : flat ? allRows.filter(p => !stageF || phaseOfP(p) === stageF) : allRows.filter(p => phaseOfP(p) === phase)
+  // The five tabs on top of it (lib/simpleActions.js; off: adal-off "five-tabs"): CV · Musaned · Selected · Wafid · Robots.
+  const five = flat && fiveOn()
+  const [tab, setTab] = useState(() => { try { return localStorage.getItem('adal-list-five') || 'cv' } catch { return 'cv' } })
+  const pickTab = (k) => { setTab(k); setStep(null); setStageF(''); try { localStorage.setItem('adal-list-five', k) } catch {} }
+  const tabCounts = five ? fiveCounts(allRows.map(phaseOfP)) : {}
+  const inTab = (p) => !five || fiveOf(phaseOfP(p)) === tab
+  const filtered = searching ? allRows.filter(found) : flat ? allRows.filter(p => inTab(p) && (!stageF || phaseOfP(p) === stageF)) : allRows.filter(p => phaseOfP(p) === phase)
   // 100 a page: quick to draw on any phone.
   const PAGE = 100
   const [page, setPage] = useState(1)
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE))
   // Back to page 1 only when the tab, the search or a filter changes (not on the 5-second refresh).
-  useEffect(() => { setPage(1) }, [step, phase, stageF, term, status, brokerId, filterKey, dest])
+  useEffect(() => { setPage(1) }, [step, phase, tab, stageF, term, status, brokerId, filterKey, dest])
   // Only the Waiting tab sends CVs to agents on WhatsApp.
-  const listPhase = flat ? (stageF || null) : phase   // (flat: the stage filter; none → every stage's buttons)
+  const listPhase = flat ? (stageF || (five && ['cv', 'selected', 'wafid'].includes(tab) ? tab : null)) : phase   // (flat: the stage filter; none → every stage's buttons)
   const waitingHere = !searching && listPhase === 'waiting'
   const rows = filtered.slice((Math.min(page, pages) - 1) * PAGE, Math.min(page, pages) * PAGE)
 
@@ -240,6 +246,8 @@ export default function ProfilesPage() {
       <div className="mb-4 space-y-2">
         {!flat && <StageSteps phases={PHASES} unfit={UNFIT} counts={phaseCounts} phase={phase} searching={searching}
           onPick={(k) => { setPhase(k); setStep(null) }} dragging={dragging} setDragging={setDragging} dropOn={dropOn} />}
+        {five && <StageSteps phases={FIVE} unfit={null} counts={tabCounts} phase={tab} searching={searching}
+          onPick={pickTab} dragging={null} setDragging={() => {}} dropOn={() => {}} />}
         {!flat && <MusanedStageCounts />}
         <div className="flex flex-wrap items-center gap-2">
         {/* The same profiles by status, drag a card to change it (pages/StatusBoardPage.jsx; off: ADAL_STATUS_BOARD=0). */}
@@ -310,7 +318,7 @@ export default function ProfilesPage() {
         {flat && (
           <GlassSelect className={`field col-span-2 sm:col-span-1 ${showFilters ? '' : 'hidden'}`} value={stageF} onChange={(e) => setStageF(e.target.value)} data-stage-filter>
             <option value="">All stages</option>
-            {PHASES.map(([k, label]) => <option key={k} value={k}>{label}{phaseCounts[k] ? ` (${phaseCounts[k]})` : ''}</option>)}
+            {PHASES.filter(([k]) => !five || searching || fiveOf(k) === tab).map(([k, label]) => <option key={k} value={k}>{label}{phaseCounts[k] ? ` (${phaseCounts[k]})` : ''}</option>)}
           </GlassSelect>
         )}
 

@@ -10,7 +10,7 @@
  *
  * Off (as before) on a PC: localStorage 'adal-off' with "simple-actions" (or once ?adal_off=simple-actions).
  */
-import { off } from './offSwitch'
+import { off } from './offSwitch.js'
 
 export const simpleOn = () => !off('simple-actions')
 
@@ -31,3 +31,21 @@ export const FIT_ACTIONS = [
   ['mofa_pay', 'Visa · Pay visa fees'],
   ['police_certificate', 'LMIS · Police certificate'],
 ]
+
+/**
+ * The five tabs (the owner, 2026-12-02: "I need the CV, musaned, selected and wafid statuses and after that every
+ * thing will be mixed up, and will be named robots"): CV · Musaned · Selected · Wafid · Robots — Robots every girl
+ * past Wafid FIT (LMIS, EPRO, Tasheer, Visa, Insurance, Police, Ready) in one list. The WhatsApp girls (on Musaned,
+ * not chosen yet) are in Musaned here; they have the WhatsApp page. Off on a PC: adal-off "five-tabs" (one list).
+ */
+export const fiveOn = () => simpleOn() && !off('five-tabs')
+export const FIVE = [['cv', 'CV'], ['musaned', 'Musaned'], ['selected', 'Selected'], ['wafid', 'Wafid'], ['robots', 'Robots']]
+const TO_FIVE = { cv: 'cv', musaned: 'musaned', waiting: 'musaned', selected: 'selected', wafid: 'wafid' }
+/** Her tab of the five, from her phase (lib/phase.js). */
+export const fiveOf = (phase) => TO_FIVE[phase] || 'robots'
+/** Each tab's count. → { cv: n, … } (every girl in exactly one). */
+export function fiveCounts(phases = []) {
+  const c = Object.fromEntries(FIVE.map(([k]) => [k, 0]))
+  for (const ph of phases) c[fiveOf(ph)]++
+  return c
+}

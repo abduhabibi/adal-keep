@@ -42,7 +42,7 @@ process.env.ADAL_BRANCH_PIECE = String(64 * 1024)   // (several pieces, as a lar
 const bs = await import('../src/services/branchShare.js')
 
 // ── A stand-in Supabase: the two agencies, the rules of keep-branch-share.sql ──
-const cloud = { codes: new Map(), pairs: [], mail: [], names: { A: 'Addis branch', B: 'Dubai branch' } }
+const cloud = { codes: new Map(), pairs: [], mail: [], names: { A: 'Addis branch', B: 'Dubai branch', C: 'Riyadh branch' } }
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex')
 const rpcAs = (me) => async (name, b) => {
   if (name === 'keep_branch_code') { cloud.codes.set(b.p_hash, { agency: me }); return 'tomorrow' }
@@ -156,6 +156,37 @@ test('shared again: matched by passport, nothing twice, nothing overwritten', as
   assert.equal(t.added, 0); assert.equal(t.documents, 0); assert.equal(t.same, 2)
   assert.equal(await B('profiles').where({ passport_number: 'EP1234567' }).count('* as n').first().then(r => r.n), 1)
   assert.equal((await B('profiles').where({ passport_number: 'EP1234567' }).first()).phone_number, '0922')
+})
+
+test('several girls to several branches with one Send: 3 girls to 2 branches, no duplicates on a resend', async () => {
+  const C = await agencyDb('c'), rpcC = rpcAs('C')
+  try {
+    const { code } = await bs.makeCode(A, rpcA)
+    await bs.joinCode(C, rpcC, code)
+    const third = bytes(70 * 1024)
+    const [g3] = await A('profiles').insert({ full_name: 'Sara Bekele', passport_number: 'EP7654321', photo_path: write('sara.jpg', third) })
+    const girls = [herId, (await A('profiles').where({ passport_number: 'EP0000001' }).first()).id, g3]
+    const count = async (db) => ({
+      profiles: Number((await db('profiles').count('* as n').first()).n),
+      files: Number((await db('files').count('* as n').first()).n),
+    })
+    for (let round = 1; round <= 2; round++) {
+      const { total } = bs.shareMany(A, rpcA, { profileIds: girls, to: ['B', 'C'], chat: '-100agencyA' })
+      assert.equal(total, 6)
+      assert.throws(() => bs.shareMany(A, rpcA, { profileIds: girls, to: ['B'], chat: '-100agencyA' }), /Still sending/)
+      await bs.sendJob.promise
+      assert.deepEqual([bs.sendJob.done, bs.sendJob.sent.length, bs.sendJob.errors], [6, 6, []])
+      await bs.receiveRound(B, rpcB); await bs.receiveRound(C, rpcC)
+      assert.deepEqual(await count(B), { profiles: 3, files: 2 }, `B, round ${round}`)   // (Amina was there already: still one of her)
+      assert.deepEqual(await count(C), { profiles: 3, files: 2 }, `C, round ${round}`)
+    }
+    const { storedPath } = await import('../src/services/trash.js')
+    const sara = await C('profiles').where({ passport_number: 'EP7654321' }).first()
+    assert.ok(fs.readFileSync(storedPath(sara.photo_path)).equals(third))
+    // "Sent to <branch>" on each girl's record.
+    for (const g of girls) assert.deepEqual((await bs.sentOf(A, g, { B: 'Dubai branch', C: 'Riyadh branch' })).map(x => x.name).sort(), ['Dubai branch', 'Riyadh branch'])
+    assert.throws(() => bs.shareMany(A, rpcA, { profileIds: [], to: ['B'] }), /at least one/)
+  } finally { await bs.unlink(A, rpcA, 'C'); await C.destroy() }
 })
 
 test('a wrong key never takes anything in; unlinked, nothing more goes', async () => {

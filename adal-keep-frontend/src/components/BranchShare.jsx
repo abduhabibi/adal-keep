@@ -1,7 +1,9 @@
 /**
  * Branches linked with one password, a profile shared with one click (backend: services/branchShare.js).
  *   BranchesCard         Settings → Agency: make a link password / type the other branch's / the linked ones.
- *   ShareToBranchButton  her profile page: sends all of her (text, documents, photos as they are) to a linked branch.
+ *   ShareToBranchButton  her profile page, or the Profiles list's selection: sends all of each (text, documents, photos
+ *                        as they are) to the linked branches picked.
+ *   SentToBranches       "Sent to <branch>" on her page.
  * Off: localStorage 'adal-off' holding "branchshare" (or ?adal_off=branchshare) — neither shows; ADAL_BRANCH_SHARE=0 on
  * the PC turns the whole part off.
  */
@@ -10,6 +12,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 import Card from './shared/Card'
 import Button from './shared/Button'
+import Modal from './shared/Modal'
 import { off } from '../lib/offSwitch'
 import { useCan } from '../lib/staffPerms'
 
@@ -88,27 +91,70 @@ export function BranchesCard() {
   )
 }
 
-export function ShareToBranchButton({ profileId }) {
+/**
+ * Her profile, or several picked on the Profiles list, to one or more linked branches: pick the branches, Send. Each
+ * one goes as a single Share does (one after another, in the background); "Sent to <branch>" shows on her page.
+ */
+export function ShareToBranchButton({ profileId, ids, className = '', label }) {
+  const list = ids?.length ? ids.map(Number) : [Number(profileId)]
   const [links, setLinks] = useState([])
+  const [open, setOpen] = useState(false)
+  const [to, setTo] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
   const can = useCan('export_backup')
   useEffect(() => { if (branchShareOn()) loadLinks().then(s => setLinks((s.links || []).filter(l => l.ready))).catch(() => {}) }, [])
   if (!branchShareOn() || !can || !links.length) return null
 
-  const share = async () => {
-    let to = links[0]
-    if (links.length > 1) {
-      const n = prompt(`Share to which branch?\n${links.map((l, i) => `${i + 1}. ${l.name || 'A branch'}`).join('\n')}`, '1')
-      to = links[Number(n) - 1]
-      if (!to) return
-    } else if (!confirm(`Share her whole profile with ${to.name || 'the linked branch'}? Text, documents and photos.`)) return
+  const names = (set) => links.filter(l => set.has(l.id)).map(l => l.name || 'a branch').join(', ')
+  const send = async () => {
     setBusy(true)
-    const t = toast.loading(`Sending to ${to.name || 'the branch'}…`)
+    const t = toast.loading(`Sending ${list.length === 1 ? 'her' : `${list.length} profiles`} to ${names(to)}…`)
     try {
-      const r = (await api.post('/branch-share/send', { profileId: Number(profileId), to: to.id }, { timeout: 15 * 60_000 })).data
-      toast.success(`${r.name} sent to ${to.name || 'the branch'} (${(r.bytes / 1048576).toFixed(1)} MB): it arrives there within a few minutes.`, { id: t, duration: 8000 })
+      await api.post('/branch-share/send-many', { profileIds: list, to: [...to] })
+      setOpen(false)
+      for (;;) {
+        await new Promise(r => setTimeout(r, 2000))
+        const j = (await api.get('/branch-share/send-many')).data
+        if (j.running) { toast.loading(`Sending to ${names(to)}… ${j.done} of ${j.total}`, { id: t }); continue }
+        if (j.errors?.length) toast.error(`${j.sent.length} sent, ${j.errors.length} not: ${j.errors[0].error}`, { id: t, duration: 10000 })
+        else toast.success(`Sent to ${names(to)}: ${list.length === 1 ? 'it arrives' : `${list.length} profiles arrive`} there within a few minutes.`, { id: t, duration: 8000 })
+        window.dispatchEvent(new Event('adal-branch-sent'))
+        break
+      }
     } catch (e) { toast.error(err(e), { id: t }) }
     setBusy(false)
   }
-  return <Button variant="secondary" isLoading={busy} onClick={share} title="Share to a linked branch">🔗<span className="hidden 2xl:inline"> Share to branch</span></Button>
+  const pick = () => { setTo(new Set(links.length === 1 ? [links[0].id] : [])); setOpen(true) }
+  return <>
+    <Button variant="secondary" className={className} isLoading={busy} onClick={pick} title="Send to a linked branch">{label || <>🔗<span className="hidden 2xl:inline"> Send to branch</span></>}</Button>
+    <Modal isOpen={open} onClose={() => setOpen(false)} title={list.length === 1 ? 'Send to branch' : `Send ${list.length} profiles to branch`} size="sm">
+      <p className="text-sm text-slate-500 dark:text-slate-400">The whole profile{list.length === 1 ? '' : 's'}: text, documents and photos.</p>
+      <div className="mt-3 space-y-1">
+        {links.map(l => (
+          <label key={l.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800">
+            <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={to.has(l.id)}
+              onChange={() => setTo(s => { const n = new Set(s); n.has(l.id) ? n.delete(l.id) : n.add(l.id); return n })} />
+            <span className="text-sm">🔗 {l.name || 'A branch'}</span>
+          </label>
+        ))}
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+        <Button disabled={!to.size} onClick={send}>Send</Button>
+      </div>
+    </Modal>
+  </>
+}
+
+/** "Sent to <branch>" on her page. */
+export function SentToBranches({ profileId }) {
+  const [sent, setSent] = useState([])
+  useEffect(() => {
+    if (!branchShareOn()) return
+    const load = () => api.get(`/branch-share/sent/${profileId}`).then(r => setSent(r.data || [])).catch(() => {})
+    load(); window.addEventListener('adal-branch-sent', load)
+    return () => window.removeEventListener('adal-branch-sent', load)
+  }, [profileId])
+  if (!branchShareOn() || !sent.length) return null
+  return <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">🔗 {sent.map(x => `Sent to ${x.name || 'a branch'} · ${new Date(x.at).toLocaleDateString()}`).join(' · ')}</p>
 }

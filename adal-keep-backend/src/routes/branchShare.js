@@ -5,10 +5,13 @@
  *   POST /branch-share/join   {code}       the other branch's link password: linked
  *   POST /branch-share/unlink {other}
  *   POST /branch-share/send   {profileId, to}
+ *   POST /branch-share/send-many {profileIds: [], to: []}   several girls to several branches, in the background
+ *   GET  /branch-share/send-many                             its progress
+ *   GET  /branch-share/sent/:profileId                       "Sent to <branch>" on her record
  * Linking needs "change settings", sharing "export and back up". Off: ADAL_BRANCH_SHARE=0 (404).
  */
 import express from 'express'
-import { branchShareOn, makeCode, joinCode, links, unlink, shareProfile, agencyRpc, shareStatus } from '../services/branchShare.js'
+import { branchShareOn, makeCode, joinCode, links, unlink, shareProfile, shareMany, sendJob, sentOf, agencyRpc, shareStatus } from '../services/branchShare.js'
 import { permsFor } from '../services/staffRoles.js'
 import { getConfig } from '../services/telegramBackup.js'
 
@@ -32,5 +35,16 @@ router.post('/branch-share/join', may('change_settings'), run((db, rpc, req) => 
 router.post('/branch-share/unlink', may('change_settings'), run(async (db, rpc, req) => { await unlink(db, rpc, String(req.body?.other || '')); return { ok: true } }))
 router.post('/branch-share/send', may('export_backup'), run((db, rpc, req) =>
   shareProfile(db, rpc, { profileId: Number(req.body?.profileId), to: String(req.body?.to || ''), chat: getConfig().chat_id })))
+
+router.post('/branch-share/send-many', may('export_backup'), run((db, rpc, req) =>
+  shareMany(db, rpc, { profileIds: req.body?.profileIds || [], to: req.body?.to || [], chat: getConfig().chat_id })))
+router.get('/branch-share/send-many', (req, res) => { const { promise, ...j } = sendJob; res.json(j) })
+router.get('/branch-share/sent/:profileId', async (req, res) => {
+  const db = req.app.locals.db
+  try {
+    const names = Object.fromEntries((await agencyRpc(db).then(rpc => links(db, rpc)).catch(() => [])).map(l => [l.id, l.name]))
+    res.json(await sentOf(db, Number(req.params.profileId), names))
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }) }
+})
 
 export default router

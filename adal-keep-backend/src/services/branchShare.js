@@ -162,7 +162,42 @@ export async function shareProfile(db, rpc, { profileId, to, chat }) {
   const pieces = await sendPieces(chat, locked, `p${profileId}`)
   const name = unpack(pkg).name
   await rpc('keep_branch_send', { p_to: to, p_name: name, p_pieces: pieces, p_bytes: locked.length })
+  await markSent(db, profileId, to).catch(() => {})
   return { name, pieces: pieces.length, bytes: locked.length }
+}
+
+// "Sent to <branch>" on her record: settings "branch_sent" { profileId: { branchId: time } } (synced to every PC).
+async function markSent(db, profileId, to) {
+  const sent = await readSetting(db, 'branch_sent')
+  sent[profileId] = { ...(sent[profileId] || {}), [to]: new Date().toISOString() }
+  await writeSetting(db, 'branch_sent', sent)
+}
+/** Where she was sent: [{ id, name, at }] (names from the links; an unlinked branch keeps its time). */
+export async function sentOf(db, profileId, names = {}) {
+  const mine = (await readSetting(db, 'branch_sent'))[profileId] || {}
+  return Object.entries(mine).map(([id, at]) => ({ id, name: names[id] || null, at })).sort((a, b) => a.at < b.at ? 1 : -1)
+}
+
+/**
+ * Several girls to several linked branches (the owner, 2026-12-02: "select it and click send"): each one as the single
+ * Share does, one after another, in the background. Progress: sendJob.
+ */
+export const sendJob = { running: false }
+export function shareMany(db, rpc, { profileIds = [], to = [], chat }) {
+  if (sendJob.running) throw Object.assign(new Error('Still sending the last ones — wait for them first.'), { status: 409 })
+  const ids = [...new Set(profileIds.map(Number).filter(n => n > 0))], tos = [...new Set(to.map(String).filter(Boolean))]
+  if (!ids.length || !tos.length) throw Object.assign(new Error('Pick at least one profile and one branch.'), { status: 400 })
+  if (ids.length > 200) throw Object.assign(new Error('At most 200 profiles at a time.'), { status: 400 })
+  Object.assign(sendJob, { running: true, total: ids.length * tos.length, done: 0, sent: [], errors: [], started_at: new Date().toISOString(), finished_at: null })
+  const run = (async () => {
+    for (const id of ids) for (const t of tos) {
+      try { const r = await shareProfile(db, rpc, { profileId: id, to: t, chat }); sendJob.sent.push({ profileId: id, to: t, name: r.name }) }
+      catch (e) { sendJob.errors.push({ profileId: id, to: t, error: e.message }) }
+      sendJob.done++
+    }
+  })().finally(() => { sendJob.running = false; sendJob.finished_at = new Date().toISOString() })
+  sendJob.promise = run
+  return { total: sendJob.total }
 }
 
 // ── Taking in what came ─────────────────────────────────────────────────────

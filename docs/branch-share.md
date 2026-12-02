@@ -20,6 +20,12 @@ With this design:
 - Supabase knows only "who sent to whom, when". Neither Telegram, Supabase nor Adal can read a profile: only the two
   linked branches hold the key.
 
+## Several at once (2026-12-02, the owner: "select it and click send")
+On the Profiles list, select girls → **Send to branch** → tick one or more linked branches → **Send**. Each girl goes to
+each branch exactly as the single Share does, one after another in the background, with progress shown. A resend
+adds nothing twice: she is matched by passport and her documents by their contents. Her page shows "Sent to <branch>"
+(settings `branch_sent`, synced). The off switch is the same.
+
 ## Parts and off switches
 | Part | Where | Off |
 | --- | --- | --- |

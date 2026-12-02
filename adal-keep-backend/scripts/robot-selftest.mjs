@@ -6,7 +6,8 @@
  *   cd C:\AdalKeepCompanion\server\backend
  *   node scripts/robot-selftest.mjs --pressed-here          one run
  *   node scripts/robot-selftest.mjs --parallel 2            two at once (parallel runs)
- *   (--hold 60  seconds each run holds its tab; --wait 240  seconds to wait in all)
+ *   (--hold 60  seconds each run holds its tab; --wait 240  seconds to wait in all; --db <file>  the database —
+ *    by itself SQLITE_PATH, else data\data.sqlite when there)
  *
  * What it does: puts 'robot_selftest' runs on this PC's queue tagged "Pressed on <this PC>" (the tag a press here
  * gets, worker.pressedHereTags), then watches them: this PC's Adal Robots must take them (the run's log names the PC
@@ -16,6 +17,8 @@
  * Prints PASS or FAIL, where each ran and why. Exit 0 on PASS.
  */
 import os from 'os'
+import fs from 'fs'
+import path from 'path'
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true) }
 const n = Math.max(1, Math.min(4, Number(arg('--parallel', 1)) || 1))
@@ -35,6 +38,13 @@ async function main() {
   say(`Adal Robots on ${host}: pid ${health.pid}, up ${health.up_s} s, may run here: ${JSON.stringify(health.here?.ok ?? health.here)}, capacity ${health.capacity?.n ?? '?'} at once`)
   if (n > 1 && health.capacity?.n && health.capacity.n < n) say(`note: this PC says ${health.capacity.n} at once now — the runs may go one after the other`)
 
+  // The PC's own database: --db, else SQLITE_PATH (what Adal Keep is started with), else data\data.sqlite when it is
+  // there (a Companion's own copy; 2026-12-02 on DESKTOP-10RD4GN the knexfile's default backend\data.sqlite was an
+  // empty one, and the runs were "never taken"), else the knexfile's.
+  const dbArg = arg('--db', null)
+  const inData = path.resolve('data', 'data.sqlite')
+  if (typeof dbArg === 'string') process.env.SQLITE_PATH = path.resolve(dbArg)
+  else if (!process.env.SQLITE_PATH && fs.existsSync(inData)) process.env.SQLITE_PATH = inData
   const knex = (await import('knex')).default
   const cfg = (await import('../knexfile.js')).default.development
   const db = knex({ ...cfg, pool: { min: 0, max: 2 } })

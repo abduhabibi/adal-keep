@@ -20,6 +20,7 @@ import { shows } from '../lib/stageActions'
 import { markDone as markStepDone, untick, DONE_LABEL } from '../lib/markDone'
 import { useCan } from '../lib/staffPerms'
 import RunOnPc from './RunOnPc'
+import { plainFailure } from '../lib/plainFailure'
 import { simpleOn, wafidFit, FIT_ACTIONS } from '../lib/simpleActions'
 import { fastStepOn, STAGE_ACTIONS } from '../lib/fastStep'
 import { cached, keep, fastPanelOn } from '../lib/panelCache'
@@ -93,7 +94,7 @@ function describeRun(run) {
       : `${n} is paused: ${run.pause_reason || 'no reason given'}`
     case 'done': return `${n} is complete.`
     case 'cancelled': return `${n} was cancelled.`
-    case 'failed': return `${n} failed: ${run.pause_reason || 'no reason given'}`
+    case 'failed': return `${n} failed: ${plainFailure(run.pause_reason) || 'no reason given'}`
     default: return `${n}: ${run.status}`
   }
 }
@@ -689,12 +690,12 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
             : st === 'paused' ? ['Needs you', 'text-amber-700 dark:text-amber-400']
             : st === 'pending' ? ['In line', 'text-sky-700 dark:text-sky-400']
             : st === 'done' ? ['✓ Done', 'text-emerald-700 dark:text-emerald-400']
-            : st === 'failed' ? ['Failed', 'text-red-600']
+            : st === 'failed' ? ['Failed', 'text-red-600', plainFailure(latest?.pause_reason)]
             : null
           return (
             <li key={w.id} className="flex items-center gap-3 px-3 py-2">
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white" title={w.description || w.name}>{name}</span>
-              {word && <span className={`shrink-0 text-[11px] font-semibold ${word[1]}`}>{word[0]}</span>}
+              {word && <span className={`shrink-0 text-[11px] font-semibold ${word[1]}`} title={word[2] || undefined}>{word[0]}</span>}
               <button type="button" data-run={w.id} disabled={!!sending[w.id]}
                 onClick={() => live ? openRun(latest.id) : start(w.id)}
                 className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 ${live ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-teal-600 hover:bg-teal-700'}`}>

@@ -3,7 +3,7 @@ import ChosenToasts from '../ChosenToasts'
 import AskCards from '../AskCards'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { rememberPlace } from '../../lib/lastPlace'
+import { rememberPlace, placePoster } from '../../lib/lastPlace'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar'
 import ProfileSearchPad from '../ProfileSearchPad'
@@ -61,7 +61,7 @@ export default function MainLayout() {
     for (const e of all) window.addEventListener(e, used, { passive: true, capture: true })
     return () => { for (const e of all) window.removeEventListener(e, used, { capture: true }) }
   }, [])
-  useEffect(() => { api.adalVisit?.(); visit.current = { path: pathname, at: Date.now(), redone: false, used: false }; setNewer(false); rememberPlace(pathname + window.location.search) }, [pathname])
+  useEffect(() => { api.adalVisit?.(); visit.current = { path: pathname, at: Date.now(), redone: false, used: false }; setNewer(false); placePoster(api.post); rememberPlace(pathname + window.location.search) }, [pathname])
   useEffect(() => {
     let timer = null
     const on = () => {

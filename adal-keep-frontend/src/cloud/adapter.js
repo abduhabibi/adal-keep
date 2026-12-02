@@ -131,6 +131,9 @@ async function rest(method, p, body, headers = {}, again = false) {
   return t ? JSON.parse(t) : null
 }
 
+/** A Supabase function as this phone (lib/phoneStaff.js: keep_employee_login). */
+export const cloudRpc = (name, body) => rest('POST', `/rest/v1/rpc/${name}`, body)
+
 function httpError(status, message) {
   const e = new Error(message)
   e.response = { status, data: { error: message } }

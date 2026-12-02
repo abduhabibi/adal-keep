@@ -39,6 +39,7 @@ import { MusanedState, useMusanedAsk } from '../components/MusanedState'
 import '../components/solidPop.css'
 import { useCan } from '../lib/staffPerms'
 import DataRights from '../components/DataRights'
+import { ShareToBranchButton, SentToBranches } from '../components/BranchShare'
 
 // Her father's name as the emergency contact: his name and his father's (her surname),
 // e.g. "ABAGOLE KEDIR". A saved name that was only his first name gets the surname too.
@@ -319,6 +320,7 @@ export default function ProfileDetailPage() {
               ✏️ Edit
             </Button>
             {import.meta.env.VITE_DEMO !== '1' && <SendProfileButton ids={[Number(id)]} />}
+            <ShareToBranchButton profileId={id} />
             {canDelete && (
               <Button
                 className="bg-red-600 hover:bg-red-700 text-white"
@@ -332,6 +334,7 @@ export default function ProfileDetailPage() {
         }
       />
 
+      <SentToBranches profileId={id} />
       <DataRights profile={profile} onChanged={(v) => setProfile(p => ({ ...p, ...v }))} />
 
       {/* Labor ID — first thing on the page */}

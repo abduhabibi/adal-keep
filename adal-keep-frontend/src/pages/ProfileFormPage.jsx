@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { childrenOrZero } from '../lib/childrenCount'
 import GlassSelect from '../components/shared/GlassSelect'
 import { useEffect, useRef, useState } from 'react'
@@ -893,7 +894,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
           <div className="mt-5">
         {/* ---- Appointment slips: Tasheer (visa biometrics) and the Wafid medical — a reminder the day before ---- */}
         <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">📅 Appointments <span className="font-normal text-xs text-slate-500">— a reminder comes the day before; the slips go in Documents (Tasheer Slip; the Wafid one in Appointment Slip)</span></p>
+          <p className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">📅 Appointments <Say as="span" className="font-normal text-xs text-slate-500">— a reminder comes the day before; the slips go in Documents (Tasheer Slip; the Wafid one in Appointment Slip)</Say></p>
           {[['tasheer', 'Tasheer (visa biometrics)', ['tasheer_date', 'tasheer_time', 'tasheer_center', 'tasheer_ref'], 'Reference number'],
             ['wafid', 'Wafid medical', ['wafid_appt_date', 'wafid_appt_time', 'wafid_center', 'wafid_slip_number'], 'Slip number']].map(([k, title, [d, t, c, r], refLabel]) => (
             <div key={k} className="mb-3 last:mb-0">

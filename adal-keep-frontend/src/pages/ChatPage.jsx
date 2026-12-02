@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -554,7 +555,7 @@ export default function ChatPage() {
         {status.off && window.__ADAL_CLOUD
           ? <>
               <h2 className="mt-2 text-lg font-bold">The office PC is off</h2>
-              <p className="mt-1 text-sm text-slate-500">The chat goes through the office PC. It opens here by itself as soon as the PC is on.</p>
+              <Say className="mt-1 text-sm text-slate-500">The chat goes through the office PC. It opens here by itself as soon as the PC is on.</Say>
             </>
           : <>
               <h2 className="mt-2 text-lg font-bold">The chat is not connected on this PC yet</h2>

@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import api from '../services/api'
@@ -99,7 +100,7 @@ export default function HelpButton({ phone = false }) {
               <h2 className="text-base font-semibold">Help — ask Adal support</h2>
               <button type="button" className="text-gray-500 px-2" onClick={() => setOpen(false)} aria-label="Close">✕</button>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Write what is wrong. This PC's version and recent logs go with it (no passwords).</p>
+            <Say className="text-xs text-gray-500 dark:text-gray-400 mb-2" info>Write what is wrong. This PC's version and recent logs go with it (no passwords).</Say>
             <textarea value={text} onChange={e => setText(e.target.value)} rows={4} maxLength={2000} autoFocus
               placeholder="e.g. The Musaned robot stops at the contract page…"
               className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent p-2" />

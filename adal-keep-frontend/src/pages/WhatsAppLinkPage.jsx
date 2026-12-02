@@ -7,6 +7,7 @@
  * A QR stays as the fallback (another phone's camera). The bell's "WhatsApp is
  * no longer linked" notice opens this page: the same one tap links it again.
  */
+import { Say } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { wa } from '../lib/whatsapp'
@@ -75,7 +76,7 @@ export default function WhatsAppLinkPage() {
               <p className="truncate text-sm text-slate-500">{s.me?.name || 'WhatsApp'}{s.me?.number ? ` · +${s.me.number}` : ''}</p>
             </div>
           </div>
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">The office PC is linked and stays linked: after restarts and when the internet comes back, it connects by itself.</p>
+          <Say className="mt-3 text-sm text-slate-600 dark:text-slate-300">The office PC is linked and stays linked: after restarts and when the internet comes back, it connects by itself.</Say>
           {s.timing?.ready_s != null && <p className="mt-2 text-xs text-slate-500">Linked in {s.timing.linked_s}s · ready in {s.timing.ready_s}s</p>}
           <Link to="/whatsapp/chats" className="mt-4 inline-flex rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Open the chats →</Link>
         </Card>
@@ -100,7 +101,7 @@ export default function WhatsAppLinkPage() {
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full w-1/2 animate-pulse rounded-full bg-emerald-500" /></div>
         </Card>
       ) : s.status === 'web' ? (
-        <Card><p className="text-sm">WhatsApp's own window is open on the PC: finish there, or close it and come back.</p></Card>
+        <Card><Say className="text-sm" info>WhatsApp's own window is open on the PC: finish there, or close it and come back.</Say></Card>
       ) : (
         <Card>
           <p className="text-lg font-bold">Connect WhatsApp</p>
@@ -123,7 +124,7 @@ export default function WhatsAppLinkPage() {
             <div className="mt-3 flex flex-col items-center gap-2">
               {s.status === 'qr' && s.qr ? <img src={s.qr} alt="WhatsApp QR code" className="h-64 w-64 rounded-xl bg-white p-2" />
                 : <div className="flex h-64 w-64 items-center justify-center rounded-xl bg-slate-100 p-4 text-xs text-slate-500 dark:bg-slate-800">{s.status === 'code' ? 'A code is shown above: use it, or wait for it to end.' : 'The PC is opening WhatsApp… the QR shows here in a moment.'}</div>}
-              <p className="text-xs text-slate-500">WhatsApp → ⋮ → Linked devices → Link a device → point the camera here.</p>
+              <Say className="text-xs text-slate-500" info>WhatsApp → ⋮ → Linked devices → Link a device → point the camera here.</Say>
             </div>
           )}
         </div>

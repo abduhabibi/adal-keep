@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../services/api'
@@ -69,7 +70,7 @@ function ScanView({ busy, step, secs, moving, onPhone, onStop }) {
           <div key={k} className={`h-1 flex-1 rounded-full transition-colors ${i <= at ? 'bg-sky-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
         ))}
       </div>
-      {secs >= 6 && <p className="text-xs text-slate-500">This page is harder to read — the form fills as soon as the numbers are sure.</p>}
+      {secs >= 6 && <Say className="text-xs text-slate-500">This page is harder to read — the form fills as soon as the numbers are sure.</Say>}
     </div>
   )
 }

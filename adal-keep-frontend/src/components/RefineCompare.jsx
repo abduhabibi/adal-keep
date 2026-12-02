@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
@@ -85,7 +86,7 @@ export default function RefineCompare({ file, fieldName, onClose, onKept }) {
           <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Refine — {fieldName}</h2>
           <button type="button" onClick={onClose} className="text-xl leading-none text-slate-500" aria-label="Close">×</button>
         </div>
-        <p className="text-sm text-slate-600 dark:text-slate-300">Cleans the picture and keeps her exactly as she is: no new face, no lighter skin, no change of shape. The original stays. Her photo does not leave this PC.</p>
+        <Say className="text-sm text-slate-600 dark:text-slate-300" info>Cleans the picture and keeps her exactly as she is: no new face, no lighter skin, no change of shape. The original stays. Her photo does not leave this PC.</Say>
         <div className="grid gap-2 sm:grid-cols-3">
           {sizes.map(([k, label, note]) => (
             <label key={k} className={`cursor-pointer rounded-xl border p-3 text-sm ${size === k ? 'border-teal-500 bg-teal-50 dark:bg-teal-900/20' : 'border-slate-300 dark:border-slate-600'}`}>
@@ -97,7 +98,7 @@ export default function RefineCompare({ file, fieldName, onClose, onKept }) {
         {offer && (
           <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-300 dark:border-slate-600 p-3 text-sm">
             <input type="checkbox" className="mt-1" checked={ai} onChange={e => setAi(e.target.checked)} />
-            <span><b>A very little AI cleaning</b><span className="block text-xs text-slate-500">A small part (10–30%) of an AI upscaler's cleaning is mixed in, only while the picture stays the same as the original. Runs on this PC; can take up to 3 minutes.</span></span>
+            <span><b>A very little AI cleaning</b><Say as="span" className="block text-xs text-slate-500" info>A small part (10–30%) of an AI upscaler's cleaning is mixed in, only while the picture stays the same as the original. Runs on this PC; can take up to 3 minutes.</Say></span>
           </label>
         )}
         {err && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{err}</p>}

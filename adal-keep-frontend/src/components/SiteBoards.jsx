@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useCallback, useEffect, useState } from 'react'
 import api from '../services/api'
 
@@ -60,7 +61,7 @@ export default function SiteBoards() {
                 <h2 className="font-display text-base font-bold">{s.name}</h2>
                 {label && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>}
               </div>
-              {tab?.state === 'sign-in-needed' && <p className="mt-1 text-xs text-amber-700">Sign in once in its tab (Watch robots). The robot never types the password or the code.</p>}
+              {tab?.state === 'sign-in-needed' && <Say className="mt-1 text-xs text-amber-700" info>Sign in once in its tab (Watch robots). The robot never types the password or the code.</Say>}
               <p className="mt-2 text-xs font-semibold uppercase text-slate-400">In line · {working.length} working, {waiting.length} waiting</p>
               {s.queue.length ? <ul className="divide-y divide-slate-100 dark:divide-slate-700">{[...working, ...waiting].slice(0, 8).map(t => <Task key={t.id} t={t} />)}</ul>
                 : <p className="py-1.5 text-xs text-slate-400">Nothing in line.</p>}

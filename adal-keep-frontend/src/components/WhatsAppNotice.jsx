@@ -3,6 +3,7 @@
  * WhatsApp: to her phone or her broker's. Typed (with {name} and
  * {selected_by} — the office that selected her) or a voice note recorded here.
  */
+import { Say } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { wa } from '../lib/whatsapp'
@@ -77,7 +78,7 @@ export default function WhatsAppNotice({ picked, onClose }) {
       </div>
       <textarea value={text} onChange={e => setText(e.target.value)} rows={3}
         className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900" />
-      {to === 'agent' && <p className="text-[10px] leading-tight text-emerald-800 dark:text-emerald-300">Sent in the chat of the agent she was chosen from, under her CV there — her name and passport go under the message.</p>}
+      {to === 'agent' && <Say className="text-[10px] leading-tight text-emerald-800 dark:text-emerald-300">Sent in the chat of the agent she was chosen from, under her CV there — her name and passport go under the message.</Say>}
       <p className="text-[10px] leading-tight text-slate-500">{'{name}'} · {'{selected_by}'} (who selected her) · {'{passport}'}{example && <><br />e.g. “{example.slice(0, 120)}”</>}</p>
       <div className="flex items-center gap-1.5">
         <button type="button" onClick={record}

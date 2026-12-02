@@ -3,6 +3,7 @@
  * another computer's Adal Companion ("Sign in to the main PC"). Set on the
  * main PC only. The PIN is shown here once, to write down — it is kept hashed.
  */
+import { Say } from '../lib/shortWords'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -45,12 +46,12 @@ export default function EmployeeSignIn({ emp, onSaved }) {
         <div onClick={(e) => e.stopPropagation()} className="space-y-3">
           {done ? (
             <>
-              <p className="text-sm text-slate-600 dark:text-slate-300">Saved. On the other office PC's Adal Keep ("Sign in to the office PC") type:</p>
+              <Say className="text-sm text-slate-600 dark:text-slate-300" info>Saved. On the other office PC's Adal Keep ("Sign in to the office PC") type:</Say>
               <div className="rounded-xl bg-teal-50 dark:bg-teal-900/30 p-4 font-mono text-lg">
                 <div>Username: <b>{done.username}</b></div>
                 <div>PIN: <b>{done.pin}</b></div>
               </div>
-              <p className="text-xs text-slate-500">Write the PIN down now: it is not shown again (a new one can be set any time here).</p>
+              <Say className="text-xs text-slate-500" info>Write the PIN down now: it is not shown again (a new one can be set any time here).</Say>
               <button type="button" onClick={() => setOpen(false)} className="w-full rounded-lg bg-teal-600 py-2 font-semibold text-white">Done</button>
             </>
           ) : (

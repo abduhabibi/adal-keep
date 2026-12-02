@@ -5,6 +5,7 @@
  * Admin. Flag off, or already signed up → the normal first-start wizard.
  * SignupBanner tells the agency where it stands until Adal presses Ready.
  */
+import { Say } from '../lib/shortWords'
 import { useEffect, useState } from 'react'
 import api from '../services/api'
 import IntroWizard from './IntroWizard'
@@ -31,7 +32,7 @@ export default function SignUpAgency() {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-4">
       <form onSubmit={send} className="panel w-full max-w-md p-6 space-y-4">
         <h1 className="text-xl font-bold text-slate-800 dark:text-white">Welcome to Adal Keep</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">Tell us who you are. Adal Keep prepares your agency's setup for you — you do not need to do anything else.</p>
+        <Say className="text-sm text-slate-600 dark:text-slate-300">Tell us who you are. Adal Keep prepares your agency's setup for you — you do not need to do anything else.</Say>
         <label className="block text-sm">Agency name<input className={input} value={f.name} onChange={set('name')} autoFocus required maxLength={120} /></label>
         <label className="block text-sm">Phone<input className={input} value={f.phone} onChange={set('phone')} inputMode="tel" placeholder="09…" required /></label>
         <label className="block text-sm">E-mail<input className={input} value={f.email} onChange={set('email')} type="email" required /></label>

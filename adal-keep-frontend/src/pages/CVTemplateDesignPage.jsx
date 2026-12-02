@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -158,7 +159,7 @@ export default function CVTemplateDesignPage() {
                     </button>
                   ))}
                 </div>
-              ) : <p className="text-[11px] text-slate-400">None yet — a move from another system cuts its CV header out by itself, or press ✂ and give two or more CVs of the same agency.</p>}
+              ) : <Say className="text-[11px] text-slate-400">None yet — a move from another system cuts its CV header out by itself, or press ✂ and give two or more CVs of the same agency.</Say>}
             </div>
           </div>
 

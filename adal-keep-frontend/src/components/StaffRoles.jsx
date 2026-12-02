@@ -3,6 +3,7 @@
  * services/staffRoles.js). Admin always has everything; Office and Data
  * entry come ready and can be changed; new roles can be added.
  */
+import { Say } from '../lib/shortWords'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -33,7 +34,7 @@ export default function StaffRoles({ roles, labels, onChanged }) {
   return (
     <section className="panel p-4">
       <p className="ak-card-title mb-1">Roles</p>
-      <p className="mb-3 text-xs text-slate-500">What each role may do. Adding and editing profiles and uploading files is open to every role. Give an employee a role with ✎ on their card.</p>
+      <Say className="mb-3 text-xs text-slate-500">What each role may do. Adding and editing profiles and uploading files is open to every role. Give an employee a role with ✎ on their card.</Say>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

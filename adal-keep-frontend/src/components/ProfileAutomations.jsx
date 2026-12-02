@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import LiveTab from './LiveTab'
 import RobotWindow from './RobotWindow'
 import { noInnerBrowser } from '../lib/noInnerBrowser'
@@ -638,7 +639,7 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
             )
           })}
         </div>
-        <p className="mt-1.5 text-[10px] text-slate-500">Drag a step to change the order — every girl follows it. Done steps fold away.</p>
+        <Say className="mt-1.5 text-[10px] text-slate-500">Drag a step to change the order — every girl follows it. Done steps fold away.</Say>
       </div>
 
       {done.length > 0 && fold(showDone, setShowDone, `${done.length} done: ${done.map(g => BOX_SHORT[g.title] || g.title).join(' · ')}`)}

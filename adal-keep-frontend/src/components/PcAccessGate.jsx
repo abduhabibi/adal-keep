@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useEffect, useState } from 'react'
 import api, { joinInfo, rememberJoin, forgetJoin } from '../services/api'
 import { byItself } from '../lib/windowNote'
@@ -104,7 +105,7 @@ export default function PcAccessGate({ onIn, onOut, onAsk }) {
         <div className="text-5xl">🔐</div>
         <form onSubmit={signIn} className="space-y-3">
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">PC number</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">The other PC's number (5 digits, in its Settings → Office PC, e.g. 47040).</p>
+          <Say className="text-sm text-slate-500 dark:text-slate-400" info>The other PC's number (5 digits, in its Settings → Office PC, e.g. 47040).</Say>
           <input value={number} onChange={e => setNumber(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required
             inputMode="numeric" placeholder="••••••"
             className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-3 text-center font-mono text-2xl tracking-[0.4em]" />
@@ -172,7 +173,7 @@ export function SuspendedScreen() {
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl text-center space-y-3" data-suspended="">
         <div className="text-5xl">⛔</div>
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">Suspended by the other office PC</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">This device can no longer open the agency's Adal Keep: the other office PC suspended it. Ask at the other office PC: Settings → Agency → Connected devices → Allow again.</p>
+        <Say className="text-sm text-slate-500 dark:text-slate-400" info>This device can no longer open the agency's Adal Keep: the other office PC suspended it. Ask at the other office PC: Settings → Agency → Connected devices → Allow again.</Say>
         <button type="button" onClick={() => location.reload()} className="w-full rounded-xl bg-teal-600 hover:bg-teal-700 py-3 font-bold text-white">Try again</button>
       </div>
     </div>

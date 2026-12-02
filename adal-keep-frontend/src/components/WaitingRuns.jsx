@@ -1,3 +1,4 @@
+import { Say } from '../lib/shortWords'
 import { useCallback, useEffect, useState } from 'react'
 import api from '../services/api'
 
@@ -23,7 +24,7 @@ export default function WaitingRuns() {
     <div className="panel rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
       <div className="border-b border-slate-200 p-4 dark:border-slate-700">
         <h2 className="font-display text-base font-bold">Waiting to start</h2>
-        <p className="text-xs text-slate-500">The robot takes the first one in line. Move a run up or down, or make it run next.</p>
+        <Say className="text-xs text-slate-500">The robot takes the first one in line. Move a run up or down, or make it run next.</Say>
         {error && <p className="mt-1 text-xs text-amber-700">{error}</p>}
       </div>
       <ul className="divide-y divide-slate-100 dark:divide-slate-700">

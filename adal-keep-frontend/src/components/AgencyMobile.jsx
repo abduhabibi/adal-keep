@@ -1,4 +1,5 @@
 /** Under the pop-up's mobile box: where the shown number comes from, and the agency's saved one — save it, change it, remove it. */
+import { Say } from '../lib/shortWords'
 import { Component, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -16,7 +17,7 @@ function Line({ shown, saved, onSaved }) {
   const link = 'font-semibold text-teal-700 hover:underline disabled:opacity-50 dark:text-teal-300'
   if (edit !== null) return (
     <span className="mt-2 block rounded-xl border border-slate-200 p-2 font-normal dark:border-slate-700">
-      <span className="block text-xs text-slate-600 dark:text-slate-300">The agency's number, for every girl with none (girls who have one keep it)</span>
+      <Say as="span" className="block text-xs text-slate-600 dark:text-slate-300" info>The agency's number, for every girl with none (girls who have one keep it)</Say>
       <span className="mt-1 flex flex-wrap items-center gap-3">
         <input autoFocus inputMode="tel" aria-label="The agency's number" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800" value={edit}
           onChange={e => setEdit(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (mobileOk(edit)) put(edit) } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation?.(); setEdit(null) } }} />

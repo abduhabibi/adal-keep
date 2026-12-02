@@ -6,6 +6,7 @@
  * This computer's own WhatsApp on: its own card signs in, this one stays out of the way.
  * Off: ADAL_WA_GATE=0 on the main PC (the cv-log answer carries gate: false).
  */
+import { Say } from '../lib/shortWords'
 import { Component, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { wa } from '../lib/whatsapp'
@@ -60,7 +61,7 @@ function Connect({ onReady }) {
           {s.status === 'qr' && s.qr ? (
             <div className="flex flex-col items-center gap-2">
               <img src={s.qr} alt="WhatsApp QR code" width="240" height="240" className="rounded-xl bg-white p-2" />
-              <p className="text-center text-sm text-slate-600 dark:text-slate-300">On the phone: WhatsApp → ⋮ → Linked devices → Link a device → point the camera here.</p>
+              <Say className="text-center text-sm text-slate-600 dark:text-slate-300" info>On the phone: WhatsApp → ⋮ → Linked devices → Link a device → point the camera here.</Say>
             </div>
           ) : s.status === 'code' && s.code ? (
             <p className="text-sm">Type this code in WhatsApp on the phone: <b className="font-mono text-2xl tracking-widest" translate="no">{s.code}</b></p>

@@ -12,6 +12,7 @@
  * account that the OTP is sent"): a choice made while it is off is kept and
  * used when it is turned on.
  */
+import { Say } from '../lib/shortWords'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -81,7 +82,7 @@ export default function SmsCodesSwitch() {
         <input type="checkbox" checked={!!st?.on} onChange={flip} className="h-5 w-5 accent-teal-600" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">📩 Send LMIS codes to Adal Keep</span>
-          <span className="block text-xs text-slate-500">LMIS's code is typed in by itself, on the PC that pressed Sign In. Only LMIS messages are read.</span>
+          <Say as="span" className="block text-xs text-slate-500" info>LMIS's code is typed in by itself, on the PC that pressed Sign In. Only LMIS messages are read.</Say>
         </span>
       </label>
       {st?.on && (
@@ -90,7 +91,7 @@ export default function SmsCodesSwitch() {
             <input type="checkbox" checked={!!st.all} onChange={() => setAdal({ all: !st.all })} className="h-5 w-5 accent-teal-600" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">This phone receives codes for all agencies</span>
-              <span className="block text-xs text-slate-500">Only for the Adal number. Each code goes to the one agency whose sign-in waits for it. Only the site and the code are sent, never the message.</span>
+              <Say as="span" className="block text-xs text-slate-500" info>Only for the Adal number. Each code goes to the one agency whose sign-in waits for it. Only the site and the code are sent, never the message.</Say>
             </span>
           </label>
           {st.all && [1, 2].map(n => (

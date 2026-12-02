@@ -209,10 +209,13 @@ app.get('/api/app/fast-edit', (req, res) => res.set('Cache-Control', 'no-store')
 app.get('/api/app/short-words', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_SHORT_WORDS !== '0' }))   // Only the words a person needs, the rest behind ⓘ (frontend lib/shortWords.jsx); off: ADAL_SHORT_WORDS=0
 app.get('/api/app/no-inner-browser', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_NO_INNER_BROWSER !== '0' }))   // no browser view inside Adal Keep, the robot's own window on a click (frontend lib/noInnerBrowser.js); off: ADAL_NO_INNER_BROWSER=0
 app.get('/api/app/wa-page', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_WA_PAGE !== '0' }))   // the WhatsApp page instead of the Profiles tab (services/waAgentPage.js); off: ADAL_WA_PAGE=0
+app.get('/api/app/dismiss-notice', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_DISMISS_NOTICE !== '0' }))   // a "passport read" / "already has a profile" notice clicked or ✕ is gone for good (frontend lib/dismissNotice.js); off: ADAL_DISMISS_NOTICE=0
+app.get('/api/app/fast-step', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_STEP !== '0' }))   // the step pop-up shows its action at once, never a lasting "…"; the AI actions on the Musaned stage (frontend lib/fastStep.js); off: ADAL_FAST_STEP=0
 app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourIdRule.js); off: ADAL_LABOUR_ID_RULE=0
 app.use('/api/system', aiKeysRouter)   // Settings → Photo refining keys (this PC only)
 app.use("/api/quick-links", quickLinksRouter)
 app.use("/api/auth", authRouter)
+app.use('/api', (await import('./src/services/agencyPassword.js')).agencyPasswordRoutes(express))   // Settings → Portals: one password for every portal account without its own (off: ADAL_AGENCY_PASSWORD=0)
 app.use('/api/lmis', lmisAccountsRouter)
 app.use('/api/musaned', musanedAccountsRouter)
 app.use('/api/visa', accountsRouter('visa_accounts', 'visa_account'))
@@ -298,6 +301,7 @@ async function initSystem() {
         import('./src/services/browser.js').then(b => b.startBrowserQuietly())
       }
       import('./src/services/secretStore.js').then(s => s.moveSecretsToVault())
+      import('./src/services/agencyPassword.js').then(a => a.keepAgencyPasswordFresh(db)).catch(e => console.warn('[portals]', e.message))   // off: ADAL_AGENCY_PASSWORD=0
       import('./src/services/accountVault.js').then(async v => {
         const lock = () => v.sealStored(db).catch(e => console.warn('[vault]', e.message))
         // First: the key really opens this database's passwords (else the kept copy

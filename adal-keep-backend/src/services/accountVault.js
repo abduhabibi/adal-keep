@@ -91,8 +91,13 @@ export function open(value) {
   }
 }
 
+let afterOpen = null
+/** services/agencyPassword.js: an account with no password of its own gets the agency's. */
+export const setAfterOpen = (f) => { afterOpen = f }
+
 function openRow(r) {
   if (r && typeof r === 'object') for (const k of ['password', 'context']) if (typeof r[k] === 'string' && r[k].startsWith(MARK)) r[k] = open(r[k])
+  if (afterOpen) afterOpen(r)
   return r
 }
 

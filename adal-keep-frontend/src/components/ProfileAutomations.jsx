@@ -21,6 +21,7 @@ import { markDone as markStepDone, untick, DONE_LABEL } from '../lib/markDone'
 import { useCan } from '../lib/staffPerms'
 import RunOnPc from './RunOnPc'
 import { simpleOn, wafidFit, FIT_ACTIONS } from '../lib/simpleActions'
+import { fastStepOn, STAGE_ACTIONS } from '../lib/fastStep'
 import { cached, keep, fastPanelOn } from '../lib/panelCache'
 
 // What a paused run is waiting for, in words.
@@ -675,7 +676,9 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
   // The clean list (lib/simpleActions.js; off: adal-off "simple-actions"): one row a robot after Wafid FIT, one button.
   const simple = simpleOn()
   const simpleList = () => {
-    const rows = FIT_ACTIONS.map(([id, name]) => [workflows.find(w => w.id === id), name]).filter(([w]) => w)
+    // Before Wafid FIT with the fast step on (lib/fastStep.js): that stage's robots, so the Musaned stage has its actions too.
+    const list = !wafidFit(phase) && fastStepOn() ? (STAGE_ACTIONS[phase] || []) : FIT_ACTIONS
+    const rows = list.map(([id, name]) => [workflows.find(w => w.id === id), name]).filter(([w]) => w)
     return (
       <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700/60 dark:border-slate-700" data-simple-actions>
         {rows.map(([w, name]) => {
@@ -705,7 +708,7 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
   }
 
   if (loading || !phase) return null
-  if (simple && !wafidFit(phase)) return null
+  if (simple && !wafidFit(phase) && !(fastStepOn() && STAGE_ACTIONS[phase])) return null
 
   const running = queue?.running || []
   const max = queue?.max || 3

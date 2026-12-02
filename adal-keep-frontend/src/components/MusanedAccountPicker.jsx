@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 
 /** Login accounts of a portal: Musaned by default, or another (`endpoint`, `what`). */
-export default function MusanedAccountPicker({ value, onChange, endpoint = '/musaned/accounts', what = 'Musaned', placeholder = 'Nuzla Musaned', userLabel = 'Username (email or ID)' }) {
+export default function MusanedAccountPicker({ value, onChange, endpoint = '/musaned/accounts', what = 'Musaned', placeholder = 'Nuzla Musaned', userLabel = 'Username (email or ID)', pickOnly = false, manageOnly = false }) {
   const [accounts, setAccounts] = useState([])
   const [editing, setEditing] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
@@ -55,7 +55,7 @@ export default function MusanedAccountPicker({ value, onChange, endpoint = '/mus
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <GlassSelect
+        {!manageOnly && <GlassSelect
           className="field min-w-0 flex-1"
           value={value || ''}
           onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}
@@ -68,9 +68,9 @@ export default function MusanedAccountPicker({ value, onChange, endpoint = '/mus
               {a.is_default ? ' (default)' : ''}
             </option>
           ))}
-        </GlassSelect>
+        </GlassSelect>}
 
-        {selected && (
+        {selected && !manageOnly && !pickOnly && (
           <button
             type="button"
             onClick={() => remove(selected.id)}
@@ -81,17 +81,17 @@ export default function MusanedAccountPicker({ value, onChange, endpoint = '/mus
           </button>
         )}
 
-        <button
+        {!pickOnly && <button
           type="button"
           onClick={() => setShowAdd(true)}
           className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700"
         >
           + Add
-        </button>
+        </button>}
       </div>
 
-      {accounts.length > 0 && (
-        <details className="text-xs text-slate-500">
+      {accounts.length > 0 && !pickOnly && (
+        <details open={manageOnly} className="text-xs text-slate-500">
           <summary className="cursor-pointer hover:text-teal-600">
             Manage accounts ({accounts.length})
           </summary>
@@ -133,7 +133,7 @@ export default function MusanedAccountPicker({ value, onChange, endpoint = '/mus
         </details>
       )}
 
-      {(showAdd || editing) && (
+      {!pickOnly && (showAdd || editing) && (
         <MusanedAccountForm
           key={editing?.id || 'new'}
           initial={editing || { name: '', username: '', password: '', phone: '', notes: '', is_default: accounts.length === 0 }}

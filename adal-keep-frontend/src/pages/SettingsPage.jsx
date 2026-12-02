@@ -41,6 +41,8 @@ import TransitionsCard from '../components/TransitionsCard'
 import EproSignatureCard from '../components/EproSignatureCard'
 import Segmented from '../components/shared/Segmented'
 import { w, Say } from '../lib/shortWords'
+import PortalAccountsCard from '../components/PortalAccountsCard'
+import { portalsOn } from '../lib/portalAccounts'
 import { onCompanionOnline, phoneCloud } from '../lib/phoneMode'
 
 // The tabs of Settings: [id, name].
@@ -63,7 +65,7 @@ export default function SettingsPage() {
   // Which tab: ?tab=… (links like "Settings → WhatsApp" open it), else the agency.
   const [params, setParams] = useSearchParams()
   // ?tab=whatsapp (older links) opens Integrations, where WhatsApp now is.
-  const asked = params.get('tab') === 'whatsapp' ? 'integrations' : params.get('tab')
+  const asked = params.get('tab') === 'whatsapp' ? (portalsOn() ? 'portals' : 'integrations') : params.get('tab')
   // A phone has no Transitions (moving from another system is done on a PC).
   // (Backups and software updates are the PC's too: the phone's own update is in This phone.)
   const TABS = phoneCloud() || isPhoneView() ? SETTINGS_TABS.filter(([id]) => id !== 'transitions' && id !== 'thispc' && !(isPhoneView() && id === 'backup')) : SETTINGS_TABS
@@ -280,19 +282,22 @@ export default function SettingsPage() {
       <CompanionSwitchCard />
       </>}
       {tab === 'portals' && <>
+      {portalsOn() && <ErrorBoundary small name="Accounts"><PortalAccountsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Portals now"><PortalsHealthCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned authenticator"><MusanedAuthenticatorCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Wafid"><WafidCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Insurance"><InsuranceCard /></ErrorBoundary>}
+      {portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
+      {portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Telegram"><TelegramChannelCard /></ErrorBoundary>}
       </>}
       {tab === 'health' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Health"><AutomationHealthCard /></ErrorBoundary>}
       {tab === 'thispc' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="This PC"><RobotCapacity /><ThisPcCard /></ErrorBoundary>}
       {tab === 'integrations' && <>
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned code"><MusanedCodesCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="EPRO signature"><EproSignatureCard /></ErrorBoundary>}
-      {import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
+      {!portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Photo refining keys"><AiKeysCard /></ErrorBoundary>}
-      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Telegram"><TelegramChannelCard /></ErrorBoundary>}
+      {!portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Telegram"><TelegramChannelCard /></ErrorBoundary>}
       </>}
       {tab === 'transitions' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Transitions"><TransitionsCard /></ErrorBoundary>}
       {tab === 'backup' && <>

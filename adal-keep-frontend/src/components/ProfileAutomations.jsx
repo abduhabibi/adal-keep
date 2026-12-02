@@ -12,6 +12,7 @@ import { waitToast, stopper, wasStopped } from './shared/StopX'
 import api from '../services/api'
 import LmisAccountPicker from './LmisAccountPicker'
 import MusanedAccountPicker from './MusanedAccountPicker'
+import { portalsOn } from '../lib/portalAccounts'
 import { usePlan, lockedFor, planName, wantFeature } from '../lib/plan'
 import { phoneCloud } from '../lib/phoneMode'
 import { shows } from '../lib/stageActions'
@@ -516,11 +517,11 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
     : { endpoint: '/visa/accounts', id: visaAccountId }
   // Each portal's sign-in account, in its own box.
   const loginOf = (title) =>
-    /^LMIS/.test(title) ? <LmisAccountPicker value={accountId} onChange={setAccountId} />
-    : title === 'Musaned' ? <MusanedAccountPicker value={musanedAccountId} onChange={setMusanedAccountId} />
-    : title === 'Tasheer' ? <MusanedAccountPicker value={tasheerAccountId} onChange={setTasheerAccountId} endpoint="/tasheer/accounts" what="Tasheer" placeholder="Nuzla Tasheer" userLabel="Username" />
-    : title === 'Insurance' ? <MusanedAccountPicker value={insuranceAccountId} onChange={setInsuranceAccountId} endpoint="/insurance/accounts" what="insurance" placeholder="Nuzla FetaP" userLabel="Username / email" />
-    : /^Enjaz/.test(title) ? <MusanedAccountPicker value={visaAccountId} onChange={setVisaAccountId} endpoint="/visa/accounts" what="visa platform" placeholder="Nuzla visa" userLabel="Login Name" />
+    /^LMIS/.test(title) ? <LmisAccountPicker value={accountId} onChange={setAccountId} pickOnly={portalsOn()} />
+    : title === 'Musaned' ? <MusanedAccountPicker value={musanedAccountId} onChange={setMusanedAccountId} pickOnly={portalsOn()} />
+    : title === 'Tasheer' ? <MusanedAccountPicker value={tasheerAccountId} onChange={setTasheerAccountId} endpoint="/tasheer/accounts" what="Tasheer" placeholder="Nuzla Tasheer" userLabel="Username" pickOnly={portalsOn()} />
+    : title === 'Insurance' ? <MusanedAccountPicker value={insuranceAccountId} onChange={setInsuranceAccountId} endpoint="/insurance/accounts" what="insurance" placeholder="Nuzla FetaP" userLabel="Username / email" pickOnly={portalsOn()} />
+    : /^Enjaz/.test(title) ? <MusanedAccountPicker value={visaAccountId} onChange={setVisaAccountId} endpoint="/visa/accounts" what="visa platform" placeholder="Nuzla visa" userLabel="Login Name" pickOnly={portalsOn()} />
     : null
 
   // One portal's box: its login and its robots' cards (and the open run's controls).
@@ -840,7 +841,7 @@ function SignInChip({ runId }) {
   const [a, setA] = useState(null)
   const [see, setSee] = useState(false)
   useEffect(() => { let alive = true; api.get(`/automations/${runId}/login`).then(r => alive && setA(r.data)).catch(() => {}); return () => { alive = false } }, [runId])
-  if (!a?.user && !a?.password) return null
+  if (portalsOn() || (!a?.user && !a?.password)) return null   // passwords: Settings → Portals
   const copy = (v, what) => { navigator.clipboard?.writeText(v).then(() => toast.success(`${what} copied`, { duration: 1500 })).catch(() => {}) }
   return (
     <span className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px] dark:border-slate-700 dark:bg-slate-800" title={a.name ? `Account: ${a.name}` : 'Sign-in'}>
@@ -896,7 +897,8 @@ function AccountPassword({ endpoint, id }) {
   if (!a) return null
   const user = a.login_value || a.username || a.phone || ''
   const pass = a.password || ''
-  if (!user && !pass) return null
+  if (portalsOn() || (!user && !pass)) return null   // passwords: Settings → Portals
+
   const copy = (v, what) => navigator.clipboard?.writeText(v).then(() => toast.success(`${what} copied`, { duration: 1500 })).catch(() => {})
   return (
     <span className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-800" title={a.name ? `Account: ${a.name}` : 'Sign-in'}>

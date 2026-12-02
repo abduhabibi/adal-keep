@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 
-export default function LmisAccountPicker({ value, onChange }) {
+export default function LmisAccountPicker({ value, onChange, pickOnly = false, manageOnly = false }) {
   const [accounts, setAccounts] = useState([])
   const [editing, setEditing] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
@@ -54,7 +54,7 @@ export default function LmisAccountPicker({ value, onChange }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <GlassSelect
+        {!manageOnly && <GlassSelect
           className="field min-w-0 flex-1"
           value={value || ''}
           onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}
@@ -67,9 +67,9 @@ export default function LmisAccountPicker({ value, onChange }) {
               {a.is_default ? ' (default)' : ''}
             </option>
           ))}
-        </GlassSelect>
+        </GlassSelect>}
 
-        {selected && (
+        {selected && !manageOnly && !pickOnly && (
           <button
             type="button"
             onClick={() => remove(selected.id)}
@@ -80,17 +80,17 @@ export default function LmisAccountPicker({ value, onChange }) {
           </button>
         )}
 
-        <button
+        {!pickOnly && <button
           type="button"
           onClick={() => setShowAdd(true)}
           className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700"
         >
           + Add
-        </button>
+        </button>}
       </div>
 
-      {accounts.length > 0 && (
-        <details className="text-xs text-slate-500">
+      {accounts.length > 0 && !pickOnly && (
+        <details open={manageOnly} className="text-xs text-slate-500">
           <summary className="cursor-pointer hover:text-teal-600">
             Manage accounts ({accounts.length})
           </summary>
@@ -124,7 +124,7 @@ export default function LmisAccountPicker({ value, onChange }) {
         </details>
       )}
 
-      {(showAdd || editing) && (
+      {!pickOnly && (showAdd || editing) && (
         <AccountForm
           initial={
             editing || {

@@ -3,6 +3,7 @@
  * Which PC holds the agency's data, the addresses other PCs and phones use,
  * bringing another branch's data in, and how to set up the private link.
  */
+import { tailscaleSetupShown } from '../lib/tailscaleSetup'
 import { IN_PHONE_APP, PAIR_PAGE } from '../lib/phoneApp'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -205,7 +206,9 @@ export default function MainPCCard() {
         <div className="space-y-1.5 mb-5" translate="no">
           <h3 className="font-semibold text-sm mb-1">Addresses of this PC</h3>
           {(info.lan || []).map(u => <Addr key={u} label="In the office" url={u} />)}
-          {ts.ip
+          {!tailscaleSetupShown()
+            ? null
+            : ts.ip
             ? <>
                 <Addr label={w('Tailscale', 'Private link (Tailscale)')} url={`http://${ts.ip}:${info.port}`} note={w(null, 'from the other branch and from home')} />
                 {ts.name && <Addr label={w('Tailscale name', 'Private name')} url={`http://${ts.name}:${info.port}`} />}
@@ -284,7 +287,7 @@ export default function MainPCCard() {
 
       {msg && <p translate="no" className={`mb-3 text-sm ${msg.ok ? 'text-teal-700 dark:text-teal-300' : 'text-red-600'}`}>{msg.text}</p>}
 
-      <div className="border-t border-slate-200 dark:border-slate-700 pt-3" translate="no">
+      {tailscaleSetupShown() && <div className="border-t border-slate-200 dark:border-slate-700 pt-3" translate="no">
         <button type="button" onClick={() => setGuide(g => !g)} className="text-sm font-semibold text-teal-700 dark:text-teal-300 hover:underline">
           {guide ? '▾' : '▸'} {w('Tailscale setup', 'How to set up the private link (Tailscale) — step by step')}
         </button>
@@ -299,7 +302,7 @@ export default function MainPCCard() {
             <li className="text-xs text-slate-500">Tailscale's free plan is enough when the agency uses one account. If a PC can't connect: check Tailscale shows “Connected” on both PCs, then press Check again.</li>
           </ol>
         )}
-      </div>
+      </div>}
     </Card>
   )
 }

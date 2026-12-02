@@ -18,7 +18,7 @@ import { fileURLToPath } from 'url'
 
 const KEY_FILE = process.env.ACCOUNT_VAULT_KEY || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data', 'account-vault.key')
 const MARK = 'enc:v1:'
-const TABLES = ['musaned_accounts', 'lmis_accounts', 'visa_accounts', 'insurance_accounts', 'tasheer_accounts']
+const TABLES = ['musaned_accounts', 'lmis_accounts', 'visa_accounts', 'insurance_accounts', 'tasheer_accounts', 'agency_password']
 
 let key = null
 function keyOf() {

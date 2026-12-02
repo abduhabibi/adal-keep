@@ -218,6 +218,7 @@ app.use('/api/musaned', musanedAccountsRouter)
 app.use('/api/visa', accountsRouter('visa_accounts', 'visa_account'))
 app.use('/api/tasheer', accountsRouter('tasheer_accounts', 'tasheer_account'))
 app.use('/api/insurance', accountsRouter('insurance_accounts', 'insurance_account'))
+app.use('/api/portals', (await import('./src/routes/agencyPassword.js')).default)   // Settings → Portals: one password for the agency (off: ADAL_AGENCY_PASSWORD=0)
 app.use('/api/cv', cvRouter)
 app.use('/api', (await import('./src/routes/runClaims.js')).default)   // which PC runs which girl and site now (robots on every PC)
 app.use('/api', (await import('./src/routes/stepPopup.js')).default)   // the "Her CV" pop-up: the agency's mobile number

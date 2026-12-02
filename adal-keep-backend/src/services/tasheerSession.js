@@ -14,6 +14,7 @@
 import { getBrowser, openForPerson, openBrowserIfAny, sendAway } from './browser.js'
 import { START, hasPassword, fillLogin, concurrentShown, afterConcurrentLogin, captchaByNotice, loginCodeWanted } from './tasheer.js'
 import { askCaptcha as askCall, doneWith } from './attention.js'
+import { withAgencyPassword } from './agencyPassword.js'
 
 /** The notification bar's call for this sign-in (it has no run: a number no run has). */
 export const SIGNIN_CALL = -1
@@ -70,7 +71,7 @@ export async function tasheerNow(db) {
 export async function takeOver(db, { by = '', pc = '', accountId = null } = {}) {
   const working = await db('automation_queue').where('status', 'running').where('workflow_id', 'like', 'tasheer%').first('id').catch(() => null)
   if (working) throw new Error(`A Tasheer robot is working now (run #${working.id}) — wait until it is done, or stop it, then sign in.`)
-  const acct = await (accountId ? db('tasheer_accounts').where('id', Number(accountId)) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null)
+  const acct = await withAgencyPassword(db, await (accountId ? db('tasheer_accounts').where('id', Number(accountId)) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null))
   chosen = acct?.id || null
   if (!acct?.username || !acct?.password) throw new Error('No Tasheer account yet — add one under AI Actions → Tasheer → Login')
   const browser = await getBrowser()
@@ -111,7 +112,7 @@ function watch(db, page, who) {
         // "Concurrent Login": SUBMIT, the same name and password again, the
         // person types only the new captcha, LOGIN pressed for them.
         if (await concurrentShown(page)) {
-          const acct = await (chosen ? db('tasheer_accounts').where('id', chosen) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null)
+          const acct = await withAgencyPassword(db, await (chosen ? db('tasheer_accounts').where('id', chosen) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null))
           if (acct?.username && acct?.password) {
             const creds = { user: acct.username, pass: acct.password }
             const out = await afterConcurrentLogin(page, acct.username, acct.password, {
@@ -124,7 +125,7 @@ function watch(db, page, who) {
         }
         // The sign-in waits for its captcha: asked by notification (10 minutes; up to 6 times for wrong codes).
         if (asks < 6 && await loginCodeWanted(page)) {
-          const acct = await (chosen ? db('tasheer_accounts').where('id', chosen) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null)
+          const acct = await withAgencyPassword(db, await (chosen ? db('tasheer_accounts').where('id', chosen) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null))
           asks++
           const r = await captchaByNotice(page, codeCtx, {
             title: asks > 1 ? 'Not accepted: type the new Tasheer code' : 'Tasheer sign-in: type the code', press: 'login',
@@ -136,7 +137,7 @@ function watch(db, page, who) {
         }
         // The form came back empty (a wrong captcha, Cloudflare): filled again.
         if (await hasPassword(page)) {
-          const acct = await (chosen ? db('tasheer_accounts').where('id', chosen) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null)
+          const acct = await withAgencyPassword(db, await (chosen ? db('tasheer_accounts').where('id', chosen) : db('tasheer_accounts').orderBy('is_default', 'desc')).first().catch(() => null))
           const empty = await page.evaluate(() => ![...document.querySelectorAll('input[type="password"]')].some(i => i.value)).catch(() => false)
           if (acct && empty) await fillLogin(page, acct.username, acct.password).catch(() => {})
           continue

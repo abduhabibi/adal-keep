@@ -30,6 +30,7 @@ import { getBrowser, openBrowserIfAny } from './browser.js'
 import { pageGone } from './pageGone.js'
 import { directOn, freshHeaders, dropHeaders, timed } from './directRead.js'
 import { setupTab, borrowTab, borrowOpenTab, doneWithTab, activeRunIds, keepingRunIds } from './tabManager.js'
+import { withAgencyPassword } from './agencyPassword.js'
 
 const SAFE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data', 'SafeStorage')
 const LIST_URL = 'https://tawtheeq.musaned.com.sa/employment-requests?sort=createdAt,DESC&page=0&size=10'
@@ -988,7 +989,7 @@ async function musanedSignedInSomewhere(browser, log = () => {}) {
 }
 
 async function signInForCheck(db, page) {
-  const acct = await db('musaned_accounts').orderBy('is_default', 'desc').first().catch(() => null)
+  const acct = await withAgencyPassword(db, await db('musaned_accounts').orderBy('is_default', 'desc').first().catch(() => null))
   const log = (msg) => console.log(`[contracts] ${msg}`)
   const ctx = { musaned_username: acct?.username || '', musaned_password: acct?.password || '', account_id: acct?.id || null, onLog: (l, m) => log(m), profileName: 'Contract check' }
   const { beep } = await import('./worker.js')

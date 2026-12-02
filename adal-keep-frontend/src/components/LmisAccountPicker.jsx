@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 
-export default function LmisAccountPicker({ value, onChange, pickOnly = false, manageOnly = false }) {
+export default function LmisAccountPicker({ value, onChange, pickOnly = false, manageOnly = false, agencySet = false }) {
   const [accounts, setAccounts] = useState([])
   const [editing, setEditing] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
@@ -103,6 +103,7 @@ export default function LmisAccountPicker({ value, onChange, pickOnly = false, m
                 <span className="truncate">
                   {a.name} · {a.phone}
                   {a.is_default ? ' (default)' : ''}
+                  {agencySet && a.own_password === false ? ' · agency password' : ''}
                 </span>
                 <div className="flex gap-1 shrink-0">
                   <button
@@ -135,6 +136,7 @@ export default function LmisAccountPicker({ value, onChange, pickOnly = false, m
               is_default: accounts.length === 0,
             }
           }
+          agencySet={agencySet}
           onSave={save}
           onCancel={() => {
             setShowAdd(false)
@@ -146,7 +148,7 @@ export default function LmisAccountPicker({ value, onChange, pickOnly = false, m
   )
 }
 
-function AccountForm({ initial, onSave, onCancel }) {
+function AccountForm({ initial, onSave, onCancel, agencySet = false }) {
   const [form, setForm] = useState(initial)
   const upd = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const field =
@@ -182,6 +184,7 @@ function AccountForm({ initial, onSave, onCancel }) {
             className={field}
             value={form.password || ''}
             onChange={e => upd('password', e.target.value)}
+            placeholder={agencySet ? 'Empty = the agency password' : undefined}
           />
         </div>
         <div>

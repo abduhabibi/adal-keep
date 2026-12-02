@@ -18,6 +18,7 @@
 import { seal } from './accountVault.js'
 import { goneFromMusaned } from './runOutcome.js'
 import { isChosen } from './chosen.js'
+import { withAgencyPassword } from './agencyPassword.js'
 
 const PER_SCAN = 3                 // CVs made per scan (a PDF each: keep the PC free)
 const CV_RETRY_MS = 60 * 60 * 1000
@@ -133,7 +134,7 @@ export async function pushFirstStage(db, { log = console.log } = {}) {
   }
 
   // 2. Musaned: Add candidate, by itself.
-  const acct = await db('musaned_accounts').orderBy('is_default', 'desc').first().catch(() => null)
+  const acct = await withAgencyPassword(db, await db('musaned_accounts').orderBy('is_default', 'desc').first().catch(() => null))
   if (!acct) return done
   const { musanedMissing, photoOnFile } = await import('./musanedPreflight.js')
   for (const p of profiles) {

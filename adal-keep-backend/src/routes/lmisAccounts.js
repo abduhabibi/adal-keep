@@ -1,11 +1,12 @@
 import express from 'express'
 import { seal } from '../services/accountVault.js'
+import { agencyPassword, agencyPasswordOn, markOwnPassword } from '../services/agencyPassword.js'
 const router = express.Router()
 
 router.get('/accounts', async (req, res) => {
   try {
     const rows = await req.app.locals.db('lmis_accounts').orderBy('is_default', 'desc').orderBy('name')
-    res.json(rows)
+    res.json(agencyPasswordOn() ? markOwnPassword(rows) : rows)
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
@@ -25,7 +26,8 @@ router.post('/accounts', async (req, res) => {
     const b = req.body || {}
     if (!b.name || !String(b.name).trim()) return res.status(400).json({ error: 'Name is required' })
     if (!b.phone || !String(b.phone).trim()) return res.status(400).json({ error: 'Phone is required' })
-    if (!b.password || !String(b.password).trim()) return res.status(400).json({ error: 'Password is required' })
+    // An account may leave its password empty when the agency has one (services/agencyPassword.js).
+    if ((!b.password || !String(b.password).trim()) && !(await agencyPassword(db))) return res.status(400).json({ error: 'Password is required' })
 
     if (b.is_default) await db('lmis_accounts').update({ is_default: false })
 
@@ -33,7 +35,7 @@ router.post('/accounts', async (req, res) => {
       name: String(b.name).trim(),
       phone: String(b.phone).trim(),
       login_value: String(b.phone).trim(),      // phone is the login
-      password: seal(String(b.password)),
+      password: seal(String(b.password || '')),
       agency_name: b.agency_name || '',
       is_default: !!b.is_default,
       created_at: new Date().toISOString(),

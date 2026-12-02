@@ -19,6 +19,7 @@
 
 import { isAppLocked } from './subscription.js'
 import { seal } from './accountVault.js'
+import { withAgencyPassword } from './agencyPassword.js'
 
 const SCAN_INTERVAL_MS = 2 * 60 * 1000        // 2 minutes
 const WORKFLOW_ID = 'police_certificate'
@@ -73,7 +74,7 @@ async function findContractReady(db) {
 }
 
 async function getDefaultAccount(db) {
-  return await db('lmis_accounts').orderBy('is_default', 'desc').first()
+  return await withAgencyPassword(db, await db('lmis_accounts').orderBy('is_default', 'desc').first())
 }
 
 /**
@@ -90,7 +91,7 @@ export async function queueInsuranceFetch(db, now = Date.now()) {
     .where('created_at', '<=', dayAgo).where('created_at', '>=', tenDays)
     .distinct('profile_id').pluck('profile_id').catch(() => [])
   if (!asked.length) return 0
-  const acct = await db('insurance_accounts').orderBy('is_default', 'desc').first().catch(() => null)
+  const acct = await withAgencyPassword(db, await db('insurance_accounts').orderBy('is_default', 'desc').first().catch(() => null))
   if (!acct) return 0
   let queued = 0
   for (const profileId of asked) {

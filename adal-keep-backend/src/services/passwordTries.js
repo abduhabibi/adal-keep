@@ -7,7 +7,8 @@
 export const triesOn = (env = process.env) => env.ADAL_PASSWORD_TRIES !== '0'
 const MAX = 8, WINDOW = 10 * 60000
 const wrong = new Map()   // `${ip}|${employeeId}` → [times]
-const keyOf = (req) => `${String(req.socket?.remoteAddress || '')}|${Number(req.body?.employeeId) || 0}`
+// one employee (by id) or one username (the older /api/auth/login), from one computer
+const keyOf = (req) => `${String(req.socket?.remoteAddress || '')}|${Number(req.body?.employeeId) || String(req.body?.username || '').trim().toLowerCase()}`
 const recent = (k, now = Date.now()) => { const l = (wrong.get(k) || []).filter(t => now - t < WINDOW); if (l.length) wrong.set(k, l); else wrong.delete(k); return l }
 
 export function passwordTries(req, res, next) {

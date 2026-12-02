@@ -22,5 +22,8 @@ test('8 wrong passwords → wait; another employee is not held; a right one clea
     for (let i = 0; i < 3; i++) await go(3, 'x')
     assert.equal(await go(3, 'right'), 200)
     for (let i = 0; i < 7; i++) assert.equal(await go(3, 'y'), 401)   // the right one cleared the count
+    const byName = (username, password) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }) }).then(r => r.status)
+    for (let i = 0; i < 8; i++) await byName('Amina', 'g' + i)
+    assert.equal(await byName('amina', 'right'), 429)   // the older sign-in, by username
   } finally { delete process.env.ADAL_PASSWORD_TRIES; server.close() }
 })

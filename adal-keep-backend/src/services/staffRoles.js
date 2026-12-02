@@ -153,6 +153,12 @@ export async function whoIsAsking(db, req) {
     const d = verifyToken(String(key))
     return d?.staff ? byId(Number(d.staff), 'staff') : { kind: 'unknown' }
   }
+  // A phone with an employee signed in on it (routes/phoneStaff.js): her, not the PC's person. Off: ADAL_PHONE_STAFF=0.
+  const phoneKey = phone && process.env.ADAL_PHONE_STAFF !== '0' ? header(req, 'x-adal-phone-staff') : null
+  if (phoneKey) {
+    const d = verifyToken(String(phoneKey))
+    if (d?.staff) { const w = await byId(Number(d.staff), 'staff'); if (w.user) return w }
+  }
   if (phone) {
     const id = await pcStaffId(db)
     return id ? byId(id, 'phone').then(w => w.user ? w : { kind: 'phone', user: null }) : { kind: 'phone', user: null }

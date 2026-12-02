@@ -1,3 +1,4 @@
+import { phoneStaffKey } from '../lib/phoneStaff.js'
 /**
  * The instant link to the agency's PC (Supabase Realtime, a websocket) —
  * the phone side of adal-keep-backend services/liveChannel.js.
@@ -54,6 +55,7 @@ export function liveCall(method, path, body, ms = 9000) {
   return new Promise((resolve) => {
     const off = onLive((m) => { if (m.t === 'answer' && m.id === id) { off(); clearTimeout(timer); resolve(m) } })
     const timer = setTimeout(() => { off(); resolve(null) }, ms)
-    sendLive({ t: 'call', id, method: method.toUpperCase(), path, body: body ?? null })
+    const staff = phoneStaffKey()   // the employee signed in on this phone (lib/phoneStaff.js)
+    sendLive({ t: 'call', id, method: method.toUpperCase(), path, body: body ?? null, ...(staff ? { staff } : {}) })
   })
 }

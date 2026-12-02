@@ -168,7 +168,7 @@ async function onMessage(db, agency, ch, m) {
   relayStatus.lastCall = Date.now()   // a phone is busy: its uploads are filed at once
   if (m.t === 'call') {
     liveStatus.calls++
-    const c = { id: m.id, device_id: phone.user_id, method: m.method, path: m.path, body: m.body ?? null }
+    const c = { id: m.id, device_id: phone.user_id, method: m.method, path: m.path, body: m.body ?? null, ...(typeof m.staff === 'string' && m.staff.length < 2000 ? { staff: m.staff } : {}) }
     const a = await runCall(db, agency, c)
     const msg = { t: 'answer', id: m.id, to: phone.user_id, code: a.answer_code, type: a.answer_type, head: a.answer_head, data: a.answer ?? null, bin: a.answer_bin ?? null }
     if (JSON.stringify(msg).length < MAX_MSG) return ch.send(msg)

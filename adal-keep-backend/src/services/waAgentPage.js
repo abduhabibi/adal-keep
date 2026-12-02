@@ -47,3 +47,30 @@ export async function agentSendLines(db, profileId) {
     return { day: isNaN(t) ? '' : t.toLocaleDateString('en-CA'), at: r.sent_at, line: `CV sent to ${r.agent || 'an agent'} on WhatsApp${isNaN(t) ? '' : ', ' + t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` }
   })
 }
+
+/**
+ * Which agent has which girls to choose from (the owner, 2026-12-02: "show me which agents have which available
+ * profiles"): for each active agent, the ready girls (the page's own list — CV made, in Musaned's Waiting, not
+ * chosen) whose CV that agent was not sent yet (a failed send does not count as sent). Names only, no photos.
+ * The ready list once, then one query for every agent's sends — no round trip per agent.
+ * Off: ADAL_WA_AGENT_PROFILES=0 (or the whole page off) — 404, the page shows no "By agent" part.
+ */
+export const agentProfilesOn = (env = process.env) => waPageOn(env) && env.ADAL_WA_AGENT_PROFILES !== '0'
+export async function agentProfiles(db, key) {
+  if (!agentProfilesOn()) throw Object.assign(new Error('The agents\' list is switched off on this PC'), { status: 404 })
+  const W = await import('./whatsapp.js')
+  const [ready, agents] = await Promise.all([
+    W.available(db, key),
+    W.agentsOf(db, key).where('active', 1).orderBy('name').select('id', 'name', 'chat_id', 'musaned_office'),
+  ])
+  const had = new Map(agents.map(a => [a.id, new Set()]))
+  const ids = ready.map(r => r.id)
+  for (let i = 0; i < ids.length; i += 500) {
+    const rows = await db('whatsapp_sends').whereIn('profile_id', ids.slice(i, i + 500)).whereNot('status', 'failed').distinct('agent_id', 'profile_id')
+    for (const r of rows) had.get(r.agent_id)?.add(r.profile_id)
+  }
+  return agents.map(a => ({
+    id: a.id, name: a.name, number: String(a.chat_id || '').replace(/@.*$/, ''), office: a.musaned_office || '',
+    profiles: ready.filter(r => !had.get(a.id).has(r.id)).map(r => ({ id: r.id, full_name: r.full_name, passport_number: r.passport_number || '' })),
+  }))
+}

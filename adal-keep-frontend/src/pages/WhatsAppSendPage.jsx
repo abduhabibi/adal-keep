@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { wa } from '../lib/whatsapp'
 import WhatsAppSendPicked from '../components/WhatsAppSendPicked'
+import WhatsAppAgentProfiles from '../components/WhatsAppAgentProfiles'
 
 const err = (e) => e?.response?.data?.error || (e?.response ? e.message : 'The PC with the WhatsApp link does not answer — is it on?')
 
@@ -19,6 +20,7 @@ export default function WhatsAppSendPage() {
   const [picked, setPicked] = useState(() => new Map())
   const [sending, setSending] = useState(false)
   const [heads, setHeads] = useState(false)
+  const [sentAt, setSentAt] = useState(0)   // the By agent part reloads after a send here
   const load = () => wa.get('/whatsapp/available').then(r => setRows(r.data || [])).catch(e => { setRows([]); toast.error(err(e)) })
   useEffect(() => { load() }, [])
   const shown = useMemo(() => {
@@ -62,10 +64,11 @@ export default function WhatsAppSendPage() {
           ))}
         </ul>
       )}
+      <WhatsAppAgentProfiles reloadKey={sentAt} onSent={load} />
       {picked.size > 0 && (
         <div className="fixed bottom-4 left-1/2 z-40 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 space-y-2">
           {sending
-            ? <div className="rounded-2xl bg-white p-2 shadow-2xl dark:bg-slate-900"><WhatsAppSendPicked picked={[...picked.values()]} onClose={() => { setSending(false); load() }} /></div>
+            ? <div className="rounded-2xl bg-white p-2 shadow-2xl dark:bg-slate-900"><WhatsAppSendPicked picked={[...picked.values()]} onClose={() => { setSending(false); load(); setSentAt(Date.now()) }} /></div>
             : <button type="button" onClick={() => setSending(true)} data-wa-send-picked
                 className="w-full rounded-2xl bg-emerald-600 py-4 text-lg font-bold text-white shadow-2xl hover:bg-emerald-700">💬 Send {picked.size} to WhatsApp</button>}
         </div>

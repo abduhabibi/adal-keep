@@ -151,5 +151,7 @@ router.post('/whatsapp/send-profile', async (req, res) => {
 const AP = () => import('../services/waAgentPage.js')
 router.get('/whatsapp/agent-headers', async (req, res) => { try { res.json(await (await AP()).headers(req.app.locals.db)) } catch (e) { failAs(res, e) } })
 router.post('/whatsapp/agent-headers/:id', async (req, res) => { try { res.json(await (await AP()).setHeader(req.app.locals.db, req.params.id, req.body?.text)) } catch (e) { failAs(res, e) } })
+// Each agent's ready girls not sent to it yet (waAgentPage.agentProfiles). Off: ADAL_WA_AGENT_PROFILES=0.
+router.get('/whatsapp/agent-profiles', async (req, res) => { try { res.set('Cache-Control', 'no-store').json(await (await AP()).agentProfiles(req.app.locals.db, who(req))) } catch (e) { failAs(res, e) } })
 
 export default router

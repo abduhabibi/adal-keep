@@ -3,6 +3,7 @@ import { childrenOrZero } from '../lib/childrenCount'
 import GlassSelect from '../components/shared/GlassSelect'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ProfileWarnings, SamePassport } from '../components/ProfileChecks'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import PageHeader from '../components/shared/PageHeader'
@@ -598,6 +599,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
                   </div>
                 ))}
             </div>
+            <ProfileWarnings profile={{ date_of_birth: form.date_of_birth, passport_expiry_date: form.passport_expiry_date || pf.passport_expiry_date }} className="mt-3" />
           </div>
         )}
 
@@ -671,6 +673,7 @@ export default function ProfileFormPage({ embeddedId = null, onDone = null } = {
           <div>
             <label className={labelClass} htmlFor="passport_number">ፓስፖርት ቁጥር</label>
             <input id="passport_number" className={inputClass} value={form.passport_number} onChange={setField('passport_number')} />
+            <SamePassport number={form.passport_number} selfId={id} />
           </div>
           <div className="sm:col-span-2">
             <label className={labelClass} htmlFor="broker_id">ደላላ *</label>

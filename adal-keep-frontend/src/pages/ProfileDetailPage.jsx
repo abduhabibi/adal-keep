@@ -39,6 +39,7 @@ import { MusanedState, useMusanedAsk } from '../components/MusanedState'
 import { fastStepOn, STEP_HOLD_MS } from '../lib/fastStep'
 import '../components/solidPop.css'
 import { useCan } from '../lib/staffPerms'
+import { ProfileWarnings } from '../components/ProfileChecks'
 import DataRights from '../components/DataRights'
 import { ShareToBranchButton, SentToBranches } from '../components/BranchShare'
 
@@ -378,6 +379,7 @@ export default function ProfileDetailPage() {
         onSaved={(patch) => { setProfile(p => ({ ...p, ...patch })); window.dispatchEvent(new Event('adal-profile-changed')) }} />
 
       <MusanedState ask={ask} />
+      <ProfileWarnings profile={profile} />
       <ProfileJourney profileId={id} />
       {can('day_by_day') && !simpleOn() && <ProfileDays profileId={id} />}
 

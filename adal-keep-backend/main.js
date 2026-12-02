@@ -210,6 +210,7 @@ app.get('/api/app/short-words', (req, res) => res.set('Cache-Control', 'no-store
 app.get('/api/app/no-inner-browser', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_NO_INNER_BROWSER !== '0' }))   // no browser view inside Adal Keep, the robot's own window on a click (frontend lib/noInnerBrowser.js); off: ADAL_NO_INNER_BROWSER=0
 app.get('/api/app/wa-page', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_WA_PAGE !== '0' }))   // the WhatsApp page instead of the Profiles tab (services/waAgentPage.js); off: ADAL_WA_PAGE=0
 app.get('/api/app/dismiss-notice', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_DISMISS_NOTICE !== '0' }))   // a "passport read" / "already has a profile" notice clicked or ✕ is gone for good (frontend lib/dismissNotice.js); off: ADAL_DISMISS_NOTICE=0
+app.get('/api/app/profile-checks', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_PROFILE_CHECKS !== '0' }))   // passport expiry / age warnings, same passport on the form, sort by passport expiry (frontend lib/profileChecksOn.js); off: ADAL_PROFILE_CHECKS=0
 app.get('/api/app/fast-step', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_STEP !== '0' }))   // the step pop-up shows its action at once, never a lasting "…"; the AI actions on the Musaned stage (frontend lib/fastStep.js); off: ADAL_FAST_STEP=0
 app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourIdRule.js); off: ADAL_LABOUR_ID_RULE=0
 app.use('/api/system', aiKeysRouter)   // Settings → Photo refining keys (this PC only)
@@ -496,7 +497,8 @@ app.get('/api/profiles/list', async (req, res) => {
     res.json(await db('profiles')
       .leftJoin('brokers', 'profiles.broker_id', 'brokers.id')
       .select(...['id', 'full_name', 'phone_number', 'national_id', 'passport_number', 'labor_id', 'order_id', 'status', 'broker_id', 'created_by', 'created_at', 'updated_at',
-        'last_opened_at', 'work_experience', 'date_of_birth', 'marital_status', 'destination_country', 'skills', 'religion', 'chosen_at', 'musaned_stage'].map(c => `profiles.${c}`), 'brokers.name as broker_name')
+        'last_opened_at', 'work_experience', 'date_of_birth', 'marital_status', 'destination_country', 'skills', 'religion', 'chosen_at', 'musaned_stage',
+        ...(process.env.ADAL_PROFILE_CHECKS !== '0' ? ['passport_expiry_date'] : [])].map(c => `profiles.${c}`), 'brokers.name as broker_name')   // passport_expiry_date: the list's passport warning and sort (review 2026-12-02)
       .orderBy('profiles.created_at', 'desc'))
   } catch (err) {
     console.error(err)

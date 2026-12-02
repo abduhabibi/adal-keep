@@ -24,6 +24,8 @@ import { prefetchProfile, prefetchRecent } from '../lib/profileCache'
 import { cachedGet } from '../lib/deviceCache'
 import { onPhone } from '../lib/phoneMode'
 import { simpleOn, fiveOn, FIVE, fiveOf, fiveCounts } from '../lib/simpleActions'
+import { checkOn } from '../lib/profileChecksOn'
+import { profileWarnings } from '../lib/profileChecks'
 import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
 import { waPageOn } from '../lib/waPage'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
@@ -361,9 +363,17 @@ export default function ProfilesPage() {
               : 'የሰነዶች እና የሁኔታ ክትትል ለመጀመር የደንበኛ ፕሮፋይል ያክሉ።'
           }
           action={
-            <Button onClick={() => navigate('/profiles/new')}>
-              ፕሮፋይል ፍጠር
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {/* Found nothing because of a search or a filter: one press shows everyone again (review 2026-12-02; off: ?adal_off=emptyclear). */}
+              {checkOn('emptyclear') && (query || status !== 'all' || brokerId || filtering || step) && (
+                <Button variant="secondary" data-empty-clear onClick={() => { setQuery(''); clear(); setStep?.(''); setSearchParams(new URLSearchParams(), { replace: true }) }}>
+                  Show all profiles
+                </Button>
+              )}
+              <Button onClick={() => navigate('/profiles/new')}>
+                ፕሮፋይል ፍጠር
+              </Button>
+            </div>
           }
         />
       ) : (
@@ -391,6 +401,11 @@ export default function ProfilesPage() {
                   <p className="mt-0.5 truncate text-[11px] sm:text-sm text-slate-500">
                     {p.passport_number || p.phone_number || '—'}
                   </p>
+                  {/* Her passport or age needs a look (lib/profileChecks.js; off: ?adal_off=passportwarn). */}
+                  {checkOn('passportwarn') && (() => { const w = profileWarnings(p); return w.length ? (
+                    <p data-card-warning title={w.map(x => x.text).join('\n')} className={`mt-0.5 truncate text-[11px] font-semibold ${w.some(x => x.level === 'red') ? 'text-red-600' : 'text-amber-700 dark:text-amber-400'}`}>
+                      {w.some(x => x.level === 'red') ? '⛔' : '⚠️'} {w[0].kind === 'passport' ? (w[0].level === 'red' ? 'Passport expired' : 'Passport running out') : 'Check her age'}{w.length > 1 ? ` +${w.length - 1}` : ''}
+                    </p>) : null })()}
                 </div>
               </div>
 

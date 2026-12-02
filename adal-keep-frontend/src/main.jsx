@@ -3,6 +3,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import './lib/toastOnce'   // one box per error message, never five of the same
+import './lib/toastLimit'  // no loading box left for ever: 3 minutes at most (off: ?adal_off=toastlimit)
 // The fonts are part of the app (no waiting for Google Fonts, works offline).
 import '@fontsource-variable/hanken-grotesk/index.css'
 import '@fontsource-variable/sora/index.css'

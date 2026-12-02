@@ -25,10 +25,15 @@
         <td style="padding:4px 6px;text-align:right"><button type="button" data-day21-mark="${esc(a.key)}" style="border:0;border-radius:8px;background:#047857;color:#fff;padding:4px 10px;cursor:pointer">Paid / OK</button></td></tr>`).join('')}</table>` : ''}`
     box.querySelector('[data-day21-toggle]').onclick = () => { open = !open; draw() }
     for (const b of box.querySelectorAll('[data-day21-mark]')) b.onclick = async () => {
-      const days = prompt('Paid / OK. Count again from today for how many days?', '182')
-      if (days == null) return
+      // The panel's own question (index.html ask): the browser's prompt() can be switched off and then says nothing —
+      // "Paid / OK" did nothing at all (final-day review, 2026-12-02). Off: localStorage 'adm:day21-native' = 1.
+      const own = typeof window.ask === 'function' && (() => { try { return localStorage.getItem('adm:day21-native') !== '1' } catch { return true } })()
+      const a = due.find(x => String(x.key) === b.dataset.day21Mark)
+      const days = own ? await window.ask({ title: `${a?.name || 'Agency'}: paid / OK?`, text: 'Count again from today for how many days?', input: '182', ok: 'Save' }) : prompt('Paid / OK. Count again from today for how many days?', '182')
+      if (days == null || days === false) return
+      if (!(Number(days) > 0)) { own && typeof tell === 'function' ? tell('Not saved', 'Type a number of days, e.g. 182.') : alert('Type a number of days'); return }
       const r = await fetch('/api/day21/mark', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pc: b.dataset.day21Mark, days: Number(days) }) })
-      if (!r.ok) { alert((await r.json().catch(() => ({}))).error || 'Could not save'); return }
+      if (!r.ok) { const why = (await r.json().catch(() => ({}))).error || 'Could not save'; own && typeof tell === 'function' ? tell('Not saved', why) : alert(why); return }
       load()
     }
   }

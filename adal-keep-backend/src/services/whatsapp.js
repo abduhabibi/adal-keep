@@ -778,6 +778,7 @@ async function keepConnected() {
   }
   oneAccount().forEach((key, i) => setTimeout(async () => {
     const s = session(key), st = stateOf(key).status
+    import('./waWatch.js').then(m => m.noteState(dbRef, key, st, { error: s.state.error || '' })).catch(() => {})   // told when it stays down (ADAL_WA_DROP_NOTICE=0 off)
     const today = new Date().toLocaleDateString('en-CA')
     const n = readNote()
     if (st === 'ready' && s.client && new Date().getHours() >= DAILY_FROM && (n.daily || {})[key] !== today && !Object.values(bulk).some(b => b?.running)) {
@@ -818,6 +819,7 @@ export function startWhatsApp(db) {
   const n = readNote()
   // Before accounts.json: the one account in Adal Keep's Brave.
   if (!n.on?.length && fs.existsSync(path.join(BACKEND, 'data', 'whatsapp-on'))) { n.brave ||= 'owner'; n.on = ['owner']; writeNote(n) }
+  import('./waWatch.js').then(async m => { for (const f of fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(x => /^bulk-.*\.json$/.test(x)) : []) await m.interruptedBulk(db, path.join(DIR, f)) }).catch(() => {})   // a send cut by the last restart is told once
   setTimeout(() => keepConnected().catch(e => console.warn('[whatsapp]', e.message)), 10_000)
   setInterval(() => keepConnected().catch(e => console.warn('[whatsapp]', e.message)), 30_000).unref?.()
   setInterval(() => closeChosenSends().catch(() => {}), 30 * 60_000).unref?.()
@@ -1219,9 +1221,13 @@ export function sendMany(db, key, profileIds, agentIds, by = '', from = '') {
     return b
   }
   const b = bulk[key] = { running: true, total: profileIds.length, done: 0, sent: 0, failed: 0, current: '', errors: [], jobs: [job] }
+  const BULK_FILE = path.join(DIR, `bulk-${key}.json`)
+  const left = () => [...(b.jobs.flatMap(j => j.ids)), ...(b.cur?.slice(b.curAt) || [])]
+  const keep = () => { import('./waWatch.js').then(m => m.saveBulk(BULK_FILE, { key, remaining: left(), by, from })).catch(() => {}) }
   ;(async () => {
     while (b.jobs.length) {
       const { ids, agents, by, from } = b.jobs.shift()
+      b.cur = ids; b.curAt = 0; keep()
       for (const id of ids) {
         let name = ''
         try {
@@ -1231,9 +1237,10 @@ export function sendMany(db, key, profileIds, agentIds, by = '', from = '') {
           b.sent += r.filter(x => x.ok && !x.already && !x.video).length
           for (const x of r.filter(x => !x.ok)) { b.failed++; b.errors.push(`${name}: ${x.agent} — ${x.error}`) }
         } catch (e) { b.failed++; b.errors.push(`${name}: ${e.message}`) }
-        b.done++
+        b.done++; b.curAt++; keep()
       }
     }
+    import('./waWatch.js').then(m => m.clearBulk(BULK_FILE)).catch(() => {})
     b.running = false; b.current = ''; b.finished_at = new Date().toISOString()
   })()
   return b

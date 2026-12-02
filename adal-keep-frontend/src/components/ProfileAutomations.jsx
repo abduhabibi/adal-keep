@@ -21,6 +21,7 @@ import { markDone as markStepDone, untick, DONE_LABEL } from '../lib/markDone'
 import { useCan } from '../lib/staffPerms'
 import RunOnPc from './RunOnPc'
 import { plainFailure } from '../lib/plainFailure'
+import { off } from '../lib/offSwitch'
 import { simpleOn, wafidFit, FIT_ACTIONS } from '../lib/simpleActions'
 import { fastStepOn, STAGE_ACTIONS } from '../lib/fastStep'
 import { cached, keep, fastPanelOn } from '../lib/panelCache'
@@ -791,6 +792,11 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
                 {wfName(detail.workflow_id)} · Run #{detail.id}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-300">{describeRun(detail)}</p>
+              {/* What it does right now: its latest step from its log (off on a PC: adal-off "now-line"). */}
+              {['running', 'pending'].includes(detail.status) && !off('now-line') && (() => {
+                const l = [...(detail.log || [])].reverse().find(x => x?.msg && x.level !== 'error')
+                return l ? <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 truncate" data-now-line title={l.msg}>Now: {String(l.msg).replace(/^[✓✔️ℹ️🔔⏳\s]+/u, '')}</p> : null
+              })()}
               {detail.status === 'pending' && detail.queue && !isRetry(detail) && (
                 <p className="text-[11px] text-sky-700 dark:text-sky-400 mt-0.5">
                   ⏳ Waiting in line — {aheadText(detail.queue.ahead)} · {detail.queue.running} of {detail.queue.max} running.

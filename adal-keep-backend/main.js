@@ -135,6 +135,8 @@ app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false,
 app.use(cors((req, cb) => cb(null, { origin: originOk(req) ? (req.headers.origin || false) : false, credentials: true })))
 // From another computer: only one this PC said "Yes" to (services/networkGate.js).
 app.use(networkGate)
+// A scan from a computer this PC has not said Yes to goes to the file tray only (services/ingestGuard.js; off: ADAL_INGEST_GUARD=0).
+{ const { ingestGuard } = await import('./src/services/ingestGuard.js'); app.post('/api/companion/ingest', ingestGuard) }
 // The user's own uploads first: the online copy and the backup wait (services/userUploads.js).
 app.use(trackUserUploads)
 app.use(packAnswers)   // big answers go packed (services/packAnswers.js)

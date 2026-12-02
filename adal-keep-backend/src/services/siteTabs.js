@@ -71,7 +71,7 @@ export async function oneTabPerSite(browser, { log = (m) => console.log('[site-t
       for (const [i, p] of mine.entries()) {
         const l = look[i]
         if (p === keep || !l || l.typed || l.name === 'adal-agents-window' || isRunTab(p) || p.__adalBorrowed || p.__adalPerson || p.__adalShown || now - l.touched < 10 * 60e3) continue
-        if (/^adal-run-\d+$/.test(l.name || '') && p.__adalRunId !== undefined) continue
+        if (/^adal-run-\d+$/.test(l.name || '') && (p.__adalRunId !== undefined || runTabGuardOn())) continue   // (a run's, whoever runs it)
         p.__adalClosedBy = 'one tab a site (a second one of ' + s.name + ')'
         await p.close().catch(() => {})
         here++
@@ -177,6 +177,7 @@ export async function restIdleTabs(browser, { now = Date.now() } = {}) {
       try { url = p.url() } catch { continue }
       const s = STANDING.find(x => onSite(x, url))
       if (!s || signedInOn(s, url)) continue
+      if (await namedRun(p)) continue   // another program's run works in it
       const touched = Number(await Promise.race([p.evaluate(() => sessionStorage.getItem('adal-touched')).catch(() => 0), new Promise(r => setTimeout(() => r(now), 2000))])) || 0
       if (now - Math.max(touched, p.__adalStandbyAt || 0) < 10 * 60e3) continue
       const c = await p.createCDPSession().catch(() => null)
@@ -219,8 +220,23 @@ export async function companionSiteTabs(browser, { name = 'a Companion', log = (
 
 export const shrinkOn = (env = process.env) => siteTabsOn(env) && env.ADAL_MEMORY_SHRINK !== '0'
 export const CRITICAL_FREE_MB = () => Number(process.env.ADAL_CRITICAL_FREE_MB) || 250
+
 const PERSON_MS = 10 * 60e3
 
+/**
+ * A run's tab, whoever runs it (2026-12-02, DESKTOP-10RD4GN: the main PC's run worked in that PC's browser, and that
+ * PC's own Adal Robots — the same browser, its own tab list — took the run's Musaned sign-in tab for a spare one: closed
+ * after 29 s, "Target closed"). A tab named adal-run-N is a run's, never closed, frozen or counted spare here, whether
+ * this program opened it or not. Off: ADAL_RUN_TAB_GUARD=0 (only this program's own run tabs, as before).
+ */
+export const runTabGuardOn = () => process.env.ADAL_RUN_TAB_GUARD !== '0'
+const RUN_NAME = /^adal-run-\d+$/
+export async function namedRun(p, ms = 2000) {
+  if (!runTabGuardOn()) return false
+  let t
+  const n = await Promise.race([p.evaluate(() => window.name).catch(() => ''), new Promise(r => { t = setTimeout(() => r(null), ms) })]).finally(() => clearTimeout(t))
+  return n === null ? true : RUN_NAME.test(n || '')   // (a tab that does not answer: kept, as a run's)
+}
 /** Which tabs may close. Pure. tabs: [{ url, run, borrowed, shown, touched }] → indexes. */
 export function spareForMemory(tabs, now = Date.now()) {
   const go = [], keptSite = new Set()
@@ -245,7 +261,7 @@ export async function shrinkBrowser(browser) {
     const all = (await pagesOf(browser, 1500)).filter(p => !p.isClosed?.())
     const look = await Promise.all(all.map(async p => ({
       anchor: await Promise.race([p.evaluate(() => window.name === 'adal-agents-window').catch(() => false), new Promise(r => setTimeout(() => r(false), 2000))]),
-      url: p.url(), run: isRunTab(p) || p.__adalRunId !== undefined, borrowed: !!p.__adalBorrowed || !!p.__adalPerson, shown: !!p.__adalShown,
+      url: p.url(), run: isRunTab(p) || p.__adalRunId !== undefined || await namedRun(p), borrowed: !!p.__adalBorrowed || !!p.__adalPerson, shown: !!p.__adalShown,
       touched: Number(await Promise.race([p.evaluate(() => sessionStorage.getItem('adal-touched')).catch(() => 0), new Promise(r => setTimeout(() => r(Date.now()), 2000))])) || 0,
     })))
     const go = new Set(spareForMemory(look))

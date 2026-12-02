@@ -19,8 +19,23 @@ export default function LockScreen() {
             <h1 className="mt-4 text-2xl sm:text-3xl font-extrabold text-white">Adal Keep is locked</h1>
             <p className="mt-3 text-slate-300">Locked by Adal. Nothing is deleted.</p>
             {subscription?.suspendNote && <p className="mt-4 rounded-xl bg-white/10 px-4 py-3 text-white" data-lock-note>{subscription.suspendNote}</p>}
-            <p className="mt-5 text-slate-300">Call Adal: <a className="font-bold text-white" href={`tel:${phone}`}>{phone}</a> · PC <span className="font-mono font-bold text-white">{pc}</span></p>
-            {subscription?.suspendedAt && <p className="mt-2 text-xs text-slate-400">Since {new Date(subscription.suspendedAt).toLocaleString()}</p>}
+            {subscription?.thisPc !== undefined ? (
+              <>
+                {/* Which PC and why (2026-12-02): this PC's own number, and whose lock it is, with its time. */}
+                <p className="mt-5 text-slate-300">Call Adal: <a className="font-bold text-white" href={`tel:${phone}`}>{phone}</a> · This PC <span className="font-mono font-bold text-white" data-this-pc>{subscription.thisPc || '------'}</span></p>
+                <p className="mt-2 text-sm text-slate-300" data-lock-why>
+                  {subscription.lockHow === 'agency'
+                    ? <>Adal Admin locked the office PC <span className="font-mono font-bold text-white">{subscription.lockFrom}</span>; this PC follows it.</>
+                    : <>Adal Admin locked this PC.</>}
+                  {subscription.suspendedAt && <> Locked {new Date(subscription.suspendedAt).toLocaleString()}.</>}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-5 text-slate-300">Call Adal: <a className="font-bold text-white" href={`tel:${phone}`}>{phone}</a> · PC <span className="font-mono font-bold text-white">{pc}</span></p>
+                {subscription?.suspendedAt && <p className="mt-2 text-xs text-slate-400">Since {new Date(subscription.suspendedAt).toLocaleString()}</p>}
+              </>
+            )}
           </div>
         </div>
       </div>

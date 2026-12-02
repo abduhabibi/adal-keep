@@ -101,7 +101,8 @@ export const lockedAgencyNumbers = () => Object.keys(kept()).filter(n => agencyF
 // ── Locked or not ───────────────────────────────────────────────────────────
 let held = null   // the last signed lock seen while running
 const saidOld = {}
-const word = (x) => ({ at: x.at || null, note: x.note || '' })
+// from: the PC number whose licence Adal locked; how: 'this-pc' (its own licence) or 'agency' (another PC's, kept here).
+const word = (x, from = null, how = null) => ({ at: x.at || null, note: x.note || '', from, how })
 let saidAt = 0
 export function say(where, e) { if (Date.now() - saidAt > 60000) { saidAt = Date.now(); console.warn(`[licence] ${where}: ${e?.message || e} — Adal Keep stays open`) } }
 
@@ -126,11 +127,11 @@ export function lockNow({ pc, follow }) {
     const l = f?.licence
     open = liveWordOn() && !!l && l.suspended === false && !(l.adal?.license?.suspended) && !!l.from && l.from !== f.me   // another PC's word, not its own
   } catch (e) { say('the main PC\'s word', e) }
-  try { const own = licenseNow(pc())?.suspended; if (own) lock = word(own) } catch (e) { failed = true; say('this PC\'s licence', e) }
+  try { const own = licenseNow(pc())?.suspended; if (own) lock = word(own, String(pc() || ''), 'this-pc') } catch (e) { failed = true; say('this PC\'s licence', e) }
   if (!lock) try {
     const [n] = lockedAgencyNumbers()
     if (n && open) { if (!saidOld[n]) { saidOld[n] = 1; console.log(`[licence] an older lock kept from PC ${n} is not used: the agency's licence says it is open now`) } }
-    else if (n) lock = word(agencyFiles[n].license.suspended)
+    else if (n) lock = word(agencyFiles[n].license.suspended, n, 'agency')
   } catch (e) { failed = true; say('the agency\'s licence', e) }
   if (lock) return (held = lock)
   if (failed && held) return held

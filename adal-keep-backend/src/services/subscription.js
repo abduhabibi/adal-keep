@@ -301,6 +301,18 @@ function followed(s = readSide()) {
  */
 const lockedBy = () => lockNow({ pc: pcNumber, follow })
 
+/**
+ * The lock screen says which PC and why (2026-12-02: a lock showed "PC 028043", the number of the PC whose licence
+ * it followed, not its own): thisPc (this PC's own number), lockFrom (the PC Adal locked), lockHow ('this-pc' |
+ * 'agency'). Off: ADAL_LOCK_WHY=0 (the screen as before).
+ */
+function lockWhy(lock) {
+  if (process.env.ADAL_LOCK_WHY === '0') return {}
+  let thisPc = null
+  try { thisPc = pcNumber() } catch {}
+  return { thisPc, lockFrom: lock?.from || null, lockHow: lock?.how || null }
+}
+
 /** 'active' (paid) · 'trial' · 'ended' (the trial or the paid time is over: information only, everything works) · 'locked' (by Adal) */
 export function computeMode(s) {
   if (lockedBy()) return 'locked'
@@ -328,6 +340,7 @@ export function statusPayload(s) {
       mode: lock ? 'locked' : 'active', daysLeft: 0, trialDays: 0, trialEndsAt: null, pcNumber: pc, sellerPhone: null,
       clockBack: false, unlockedAt: null, forGood: true, paidUntil: null, paidDaysLeft: 0, priceEtb: null, paidMonths: 0, serverTime: Date.now(),
       suspended: !!lock, suspendedAt: lock?.at || null, suspendNote: lock?.note || '',
+      ...lockWhy(lock),
     }
   }
 }
@@ -339,6 +352,7 @@ function payloadOf(s, lock) {
     mode: lock ? 'locked' : 'active', daysLeft: 0, trialDays: 0, trialEndsAt: null, pcNumber: pc, sellerPhone: null,
     clockBack: false, unlockedAt: null, forGood: true, paidUntil: null, paidDaysLeft: 0, priceEtb: null, paidMonths: 0, serverTime: Date.now(),
     suspended: !!lock, suspendedAt: lock?.at || null, suspendNote: lock?.note || '',
+    ...lockWhy(lock),
   }
   const mode = lock ? 'locked' : modeOf(s)
   const locked = { suspended: !!lock, suspendedAt: lock?.at || null, suspendNote: lock?.note || '' }

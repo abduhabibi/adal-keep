@@ -107,12 +107,12 @@ export const _reset = () => { state = null }
  * the run's tab (else the first site tab) active. browser: this PC's robot browser, or an office PC's (remote).
  */
 export async function openRobotWindow(browser, runId = null) {
-  if (!browser) return { ok: false, why: 'No robot window is open on this PC yet — it opens with Adal Robots.' }
+  if (!browser) return { ok: false, why: 'No window is open on this PC yet — it opens when Adal Keep starts.' }
   const { tabOfRun } = await import('./tabManager.js')
   const pages = (await browser.pages().catch(() => [])).filter(p => !p.isClosed?.())
   const own = runId != null ? (tabOfRun(Number(runId)) || pages.find(p => Number(p.__adalRunId) === Number(runId))) : null
   const page = own || pages.find(p => /^https?:/.test(p.url())) || pages[0]
-  if (!page) return { ok: false, why: 'The robot window has no tab.' }
+  if (!page) return { ok: false, why: 'The window has no tab.' }
   if (page.__adalFrozen) await (await import('./tabManager.js')).wakeTab(page).catch(() => {})
   const c = await page.createCDPSession()
   try {

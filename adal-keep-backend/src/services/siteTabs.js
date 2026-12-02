@@ -81,6 +81,22 @@ export async function oneTabPerSite(browser, { log = (m) => console.log('[site-t
   return closed
 }
 
+/** A blank tab nobody uses (the browser's first one, the old anchor) in the robot window on the screen, or null. */
+async function spareBlank(browser) {
+  try {
+    const { robotWindow } = await import('./browser.js')
+    if (!robotWindow() || process.env.ADAL_SITE_TAB_BLANK === '0') return null
+    const { isRunTab } = await import('./tabManager.js')
+    for (const p of await browser.pages()) {
+      let u = ''
+      try { u = p.url() } catch { continue }
+      if (!/^(about:blank|chrome:\/\/newtab|brave:\/\/newtab)/.test(u) || isRunTab(p) || p.__adalRunId !== undefined || p.__adalBorrowed || p.__adalPerson || p.__adalStanding) continue
+      return p
+    }
+  } catch {}
+  return null
+}
+
 /** Opens the tab of each site that has none. → the keys opened. */
 // One round at a time (2026-12-01: on a busy PC a round still opening its tabs — each a few seconds — met the next one,
 // which opened the sites the first had not reached yet: Tasheer twice). A round that finds another still going opens
@@ -113,7 +129,9 @@ async function ensureSiteTabsNow(browser, { log = (m) => console.log('[site-tabs
         const pages = await pagesNow(browser)
         if (pages.some(p => { try { return onSite(s, p.url()) } catch { return false } })) continue
       }
-      const p = await newRunTab(browser, null, { quiet: true })
+      // The window's first blank tab becomes the first site tab (one window, exactly the 5 tabs — the owner, 2026-12-02).
+      const blank = await spareBlank(browser)
+      const p = blank || await newRunTab(browser, null, { quiet: true })
       try { standing.set(s.key, p.target()._targetId) } catch {}
       await setupTab(p).catch(() => {})
       p.__adalStanding = s.key
@@ -173,7 +191,7 @@ export function startSiteTabs() {
   if (!siteTabsOn() || timer) return
   const round = async () => {
     try { if ((await import('./runFocus.js')).held('the standing site tabs')) return } catch {}
-    try { const b = await (await import('./browser.js')).getBrowser(); await oneTabPerSite(b); await ensureSiteTabs(b); await restIdleTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
+    try { const b = await (await import('./browser.js')).getBrowser(); await (await import('./browser.js')).oneWindowOnly(b).catch(() => {}); await oneTabPerSite(b); await ensureSiteTabs(b); await restIdleTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
   }
   setTimeout(round, 20000).unref?.()
   timer = setInterval(round, EVERY_MS)

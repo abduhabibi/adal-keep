@@ -114,8 +114,8 @@ func robotArgs(profile string, quiet bool) []string {
 	switch {
 	case robotWindowVisible():
 		// A normal window on this PC's screen (the owner, 2026-12-01: "every running robot should be in another available
-		// to see browser"; DESKTOP-10RD4GN: started headless, no window, the 5 site tabs nowhere to see). Placed on the
-		// screen; Adal Robots minimizes it to the taskbar at once (nothing pops up over Adal Keep).
+		// to see browser"; 2026-12-02: "just open window … 1 window with 5 tabs in it"; DESKTOP-10RD4GN: started headless,
+		// no window). One normal window on the screen, opened behind Adal Keep; Adal Robots keeps it the only one.
 		a = append(a, "--window-position=40,20", "--window-size=1366,860")
 	case quiet:
 		a = append(a, "--headless=new", "--window-size=1366,900")
@@ -176,7 +176,7 @@ func ensureRobotBrowser(root string, quiet bool) (map[string]any, error) {
 	robotCmd = cmd
 	go cmd.Wait()
 	if robotWindowVisible() {
-		log.Printf("🤖 robot browser opened as a window on this PC's screen (%s) — Adal Robots puts it on the taskbar with the 5 site tabs", filepath.Base(exe))
+		log.Printf("🤖 the window is open on this PC's screen (%s): one window, the 5 site tabs", filepath.Base(exe))
 	} else {
 		log.Printf("🤖 robot browser opened for the main PC (%s)", filepath.Base(exe))
 	}

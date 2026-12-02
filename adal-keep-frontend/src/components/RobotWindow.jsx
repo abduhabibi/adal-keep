@@ -14,10 +14,10 @@ export function openRobotWindow(runId) {
   const id = /^\d+$/.test(String(runId)) ? Number(runId) : undefined
   return api.post('/automations/robot-window', { run_id: id })
     .then(({ data }) => {
-    if (data?.ok) toast.success(onServerPc() ? 'The robot window is in front' : `The robot window is open on ${data.pc}`)
-    else toast(data?.why || 'No robot window now', { icon: 'ℹ️' })
+    if (data?.ok) toast.success(onServerPc() ? 'The window is in front' : `The window is open on ${data.pc}`)
+    else toast(data?.why || 'No window open now', { icon: 'ℹ️' })
     return data
-  }).catch(e => { toast.error(e?.response?.data?.error || 'Could not open the robot window'); return null })
+  }).catch(e => { toast.error(e?.response?.data?.error || 'Could not open the window'); return null })
 }
 
 export default function RobotWindow({ runId, run = null, line = '', onClose }) {
@@ -42,7 +42,8 @@ export default function RobotWindow({ runId, run = null, line = '', onClose }) {
   const needsYou = st?.status === 'paused'
   // The short words for the one thing a person does most (the box); anything else as the run says it.
   const text = st?.status === 'paused' && /captcha|robot/i.test(st?.pause_reason || '') ? statusLine(st) : (line || statusLine(st))
-  const label = !where || onServerPc() ? 'Open the robot window' : `Open the robot window on ${where.pc}`
+  // (The owner, 2026-12-02: just "Open window" — it takes you to the real browser window, on this run's tab.)
+  const label = !where || onServerPc() ? 'Open window' : `Open window on ${where.pc}`
   return (
     <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900" data-robot-status>
       <p className={`text-sm font-semibold ${needsYou ? 'text-amber-700 dark:text-amber-400' : 'text-slate-700 dark:text-slate-200'}`}>

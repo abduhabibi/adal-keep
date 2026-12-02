@@ -183,7 +183,7 @@ router.post('/automations/robot-window', async (req, res) => {
       const { connectedBrowsers } = await import('../services/remoteBrowsers.js')
       const name = String(req.pcAccess.name).toLowerCase()
       const there = (await connectedBrowsers()).find(b => String(b.name || '').toLowerCase() === name)
-      if (!there) return res.json({ ok: false, pc: req.pcAccess.name, why: `${req.pcAccess.name}'s robot window is not reachable from here — open it from Adal Keep on that PC.` })
+      if (!there) return res.json({ ok: false, pc: req.pcAccess.name, why: `${req.pcAccess.name}'s window is not reachable from here — open it from Adal Keep on that PC.` })
       return res.json({ ...(await W.openRobotWindow(there.browser, runId)), pc: req.pcAccess.name })
     }
     const { robotsInApp } = await import('../services/robotsInApp.js')

@@ -1,5 +1,5 @@
 // A robot browser an older Adal Robots started out of sight (-32000,-32000): its windows come onto the screen,
-// minimized, with no restart and no tab lost (2026-12-02, DESKTOP-1ACAO6S). Headless Chrome of the test's own.
+// open (normal), with no restart and no tab lost (2026-12-02, DESKTOP-1ACAO6S). Headless Chrome of the test's own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'fs'
@@ -17,7 +17,7 @@ test('off the screen, told apart', () => {
   assert.equal(B.offScreen({ left: -32000, top: -32000, windowState: 'minimized' }), false, 'already on the taskbar')
 })
 
-test('the old browser\'s off-screen window comes onto the screen, minimized; its tabs stay', { skip: !CHROME && 'no Chrome', timeout: 30000 }, async (t) => {
+test('the old browser\'s off-screen window comes onto the screen, open; its tabs stay', { skip: !CHROME && 'no Chrome', timeout: 30000 }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'adal-onscreen-'))
   const pp = (await import('puppeteer-core')).default
   const b = await pp.launch({ executablePath: CHROME, headless: true, userDataDir: tmp, args: ['--no-first-run', '--disable-gpu', '--window-position=-32000,-32000', '--window-size=1366,900'] })
@@ -31,7 +31,7 @@ test('the old browser\'s off-screen window comes onto the screen, minimized; its
   assert.ok(await B.bringOnScreen(b, { log: (m) => lines.push(m) }) >= 1)
   const after = (await c.send('Browser.getWindowBounds', { windowId })).bounds
   assert.equal(B.offScreen(after), false, JSON.stringify(after))
-  assert.match(lines[0], /the robot window is on this PC's screen \(minimized\)/)
+  assert.match(lines[0], /the window is open on this PC's screen/)
   assert.equal(p.isClosed(), false); assert.match(await p.evaluate(() => document.body.innerText), /a site tab/, 'its tab is still there')
   assert.equal(await B.bringOnScreen(b, { log: (m) => lines.push(m) }), 0, 'a second look moves nothing')
 })

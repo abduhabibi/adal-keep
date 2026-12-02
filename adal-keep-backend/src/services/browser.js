@@ -367,11 +367,12 @@ async function companionWindow(puppeteer) {
     await startCompanionBrowser()
     _browser = await connectTo(puppeteer, process.env.ADAL_ROBOT_CDP)
   }
-  // Its window to the taskbar, once a start of Adal Robots: on the screen a click away, never over Adal Keep.
+  // Open on the screen, one window (its extra windows' tabs moved into it), once a start of Adal Robots.
   if (!companionTucked && !(await isHeadless(_browser))) {
     companionTucked = true
-    const n = await minimizeAll(_browser).catch(() => 0)
-    console.log(`[browser] robot window on this PC's screen (minimized), 5 site tabs${n ? '' : ' (no window found to minimize)'}`)
+    await bringOnScreen(_browser).catch(() => 0)
+    await oneWindowOnly(_browser).catch(() => 0)
+    console.log('[browser] the window is open on this PC\'s screen (one window, the 5 site tabs)')
   }
 }
 
@@ -529,14 +530,60 @@ async function makeAnchor(page) {
 }
 
 /** The first window of a browser just started, while it is still empty: the agents' window. */
-// The robot window on the screen (the owner, 2026-12-01: "every running robot should be in another available to see
-// browser"): when it starts it goes to the taskbar (minimized, its first tab the one window's anchor) — on the screen
-// and a click away, never over what a person is typing. It comes to the front only for "Open the robot window" or a
-// person's step (raiseForPerson). Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (out of sight, as before).
+// The robot window on the screen (the owner, 2026-12-01/02: "every running robot should be in another available to see
+// browser" … "just open window … 1 window with 5 tabs in it"): one real, normal window, open from the start behind Adal
+// Keep, never a second one; it comes to the front only for "Open window" or a person's step (raiseForPerson).
+// Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (out of sight, as before).
 export const ON_SCREEN = { left: 40, top: 20, width: 1366, height: 860 }
 let companionRestarted = false, companionTucked = false
 /** A browser with no window at all (started --headless). */
 export const isHeadless = async (b) => /headless/i.test(await b.version().catch(() => '')) || /HeadlessChrome/.test(await b.userAgent().catch(() => ''))
+/** The browser's windows: [{ windowId, targets: [{ id, url, page? }] }], the one with most tabs first. */
+async function windowsOf(browser) {
+  const cdp = await browser.target().createCDPSession()
+  const by = new Map()
+  try {
+    for (const t of browser.targets().filter(t => t.type() === 'page')) {
+      const r = await Promise.race([cdp.send('Browser.getWindowForTarget', { targetId: t._targetId }), new Promise(res => setTimeout(() => res(null), 3000))]).catch(() => null)
+      if (!r) continue
+      if (!by.has(r.windowId)) by.set(r.windowId, { windowId: r.windowId, targets: [] })
+      by.get(r.windowId).targets.push({ id: t._targetId, url: t.url(), target: t })
+    }
+  } finally { cdp.detach().catch(() => {}) }
+  return [...by.values()].sort((a, b) => b.targets.length - a.targets.length)
+}
+/**
+ * One window (the owner, 2026-12-02: "make sure you haven't created 5 windows, I only need 1 window"): a second
+ * window's tabs are opened again in the one window and it is closed — never one a run works in (that one closes when
+ * its run ends). → how many windows were closed. Off: ADAL_ONE_WINDOW=0.
+ */
+export async function oneWindowOnly(browser, { log = (m) => console.log(m) } = {}) {
+  if (!oneWindowOn()) return 0
+  const wins = await windowsOf(browser)
+  if (wins.length < 2) return 0
+  const { isRunTab } = await import('./tabManager.js')
+  const pages = await browser.pages().catch(() => [])
+  const pageOf = (id) => pages.find(p => { try { return p.target()._targetId === id } catch { return false } })
+  let closed = 0
+  const again = []
+  for (const w of wins.slice(1)) {
+    const ps = w.targets.map(t => pageOf(t.id))
+    if (ps.some(p => p && (isRunTab(p) || p.__adalRunId !== undefined || p.__adalBorrowed || p.__adalPerson))) continue
+    for (const t of w.targets) if (/^https?:/.test(t.url)) again.push(t.url)
+    for (const t of w.targets) { const p = pageOf(t.id); if (p) await p.close().catch(() => {}); else await t.target.page().then(x => x?.close()).catch(() => {}) }
+    closed++
+  }
+  // (With the others closed, a new tab opens in the one window left.)
+  const have = new Set((await browser.pages().catch(() => [])).map(p => { try { return p.url() } catch { return '' } }))
+  for (const u of again) {
+    if (have.has(u)) continue
+    const p = await browser.newPage().catch(() => null)
+    if (p) { await p.goto(u, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}); have.add(u) }
+  }
+  if (closed) log(`[browser] ${closed} extra window${closed === 1 ? '' : 's'} closed — their tabs are in the one window now`)
+  return closed
+}
+
 /** Every window of the browser to the taskbar (minimized). → how many. */
 export async function minimizeAll(browser) {
   const cdp = await browser.target().createCDPSession()
@@ -558,7 +605,7 @@ export async function minimizeAll(browser) {
 /** Out of sight: a window placed far off the screen (Pure). */
 export const offScreen = (b) => !!b && b.windowState !== 'minimized' && (Number(b.left) < -10000 || Number(b.top) < -10000)
 /**
- * Every window of the robot browser that is off the screen → on it, minimized (on the taskbar, nothing pops up).
+ * Every window of the robot browser that is off the screen → on it, open (normal; never brought to the front here).
  * → how many were moved. Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (robotWindow() false: never called).
  */
 export async function bringOnScreen(browser, { log = (m) => console.log(m) } = {}) {
@@ -573,22 +620,19 @@ export async function bringOnScreen(browser, { log = (m) => console.log(m) } = {
       if (!offScreen(r.bounds)) continue
       await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: { windowState: 'normal' } }).catch(() => {})
       await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: ON_SCREEN })
-      await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: { windowState: 'minimized' } }).catch(() => {})
       moved++
     }
   } finally { cdp.detach().catch(() => {}) }
-  if (moved) log(`[browser] the robot window is on this PC's screen (minimized) — ${moved} window${moved === 1 ? '' : 's'} brought from out of sight`)
+  if (moved) log(`[browser] the window is open on this PC's screen — ${moved} window${moved === 1 ? '' : 's'} brought from out of sight`)
   return moved
 }
 async function tuckAway() {
   if (!HIDDEN && robotWindow()) {
+    // One real window, open (the owner, 2026-12-02: "just open window … 1 window with 5 tabs in it"): left as the browser
+    // opened it — behind Adal Keep, never brought to the front here; its first blank tab becomes the first site tab.
     const browser = await openBrowserIfAny()
-    const page = (await browser?.pages().catch(() => []))?.[0]
-    if (!page) return
-    if (/^(about:blank|chrome:\/\/newtab|brave:\/\/newtab)/.test(page.url())) await makeAnchor(page).catch(() => {})
-    const w = await windowOf(page).catch(() => null)
-    if (w) await w.cdp.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { windowState: 'minimized' } }).catch(() => {})
-    console.log('[browser] the robot window is on this PC\'s screen (minimized)')
+    if (browser) { await bringOnScreen(browser).catch(() => {}); await oneWindowOnly(browser).catch(() => {}) }
+    console.log('[browser] the window is open on this PC\'s screen (one window, the 5 site tabs)')
     return
   }
   if (!HIDDEN) return

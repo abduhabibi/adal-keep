@@ -31,6 +31,7 @@ import { copyEnjazPlus, signedInEnjazPlus } from './enjazPlusCopy.js'
 import { copyMusaned, signedInMusaned, listen as listenMusaned } from './musanedCopy.js'
 import { keepAwake } from './awake.js'
 import { collectBrokers, saveBrokers } from './siteBrokers.js'
+import { withAgencyPassword } from './agencyPassword.js'
 
 export const SOURCES = {
   // Its API is known, so it is asked directly: see easyEnjazCopy.js.
@@ -415,7 +416,7 @@ const pressNext = (page) => page.evaluate(() => {
  * the window; the copy waits for the sign-in as always and then goes on.
  */
 export async function musanedSignIn(db, page, accountId, say, check) {
-  const acct = await db('musaned_accounts').where('id', Number(accountId)).first().catch(() => null)
+  const acct = await withAgencyPassword(db, await db('musaned_accounts').where('id', Number(accountId)).first().catch(() => null))
   if (!acct?.username || !acct?.password) return
   const w = await import('./musanedWorkflow.js')
   const ctx = { db, account_id: acct.id, musaned_username: acct.username, musaned_password: acct.password, musaned_name: acct.name, runId: 'move', profileId: '-' }

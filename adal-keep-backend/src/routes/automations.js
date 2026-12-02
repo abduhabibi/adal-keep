@@ -11,6 +11,7 @@ import { hands, handsOn } from '../services/liveHands.js'
 import { personAsked } from '../services/personPress.js'
 import { CV_COLUMNS, completeIds, isComplete, lacksOf } from '../services/cvComplete.js'
 import { assertPoliceReady, getProfileVerification, runPassportVerification } from '../services/verification.js'
+import { withAgencyPassword } from '../services/agencyPassword.js'
 
 const router = express.Router()
 
@@ -442,6 +443,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
     if (workflowId.startsWith('musaned')) {
       let acct = accountId ? await db('musaned_accounts').where('id', accountId).first() : null
       if (!acct) acct = await db('musaned_accounts').orderBy('is_default', 'desc').first()
+      acct = await withAgencyPassword(db, acct)
       if (acct) {
         accountContext.musaned_username = acct.username
         accountContext.musaned_password = acct.password
@@ -453,6 +455,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
     } else if (workflowId.startsWith('insurance')) {
       let acct = accountId ? await db('insurance_accounts').where('id', accountId).first() : null
       if (!acct) acct = await db('insurance_accounts').orderBy('is_default', 'desc').first()
+      acct = await withAgencyPassword(db, acct)
       if (acct) {
         accountContext.insurance_username = acct.username
         accountContext.insurance_password = acct.password
@@ -463,6 +466,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
     } else if (workflowId.startsWith('tasheer')) {
       let acct = accountId ? await db('tasheer_accounts').where('id', accountId).first() : null
       if (!acct) acct = await db('tasheer_accounts').orderBy('is_default', 'desc').first()
+      acct = await withAgencyPassword(db, acct)
       if (acct) {
         accountContext.tasheer_username = acct.username
         accountContext.tasheer_password = acct.password
@@ -474,6 +478,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
       // One visa platform account for every visa run.
       let acct = accountId ? await db('visa_accounts').where('id', accountId).first() : null
       if (!acct) acct = await db('visa_accounts').orderBy('is_default', 'desc').first()
+      acct = await withAgencyPassword(db, acct)
       if (acct) {
         accountContext.visa_username = acct.username
         accountContext.visa_password = acct.password
@@ -489,7 +494,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
         if (fallback) lid = fallback.id
       }
       if (lid) {
-        const acct = await db('lmis_accounts').where('id', lid).first()
+        const acct = await withAgencyPassword(db, await db('lmis_accounts').where('id', lid).first())
         if (acct) {
           accountContext.login_value = acct.login_value || acct.phone || ''
           accountContext.login_password = acct.password || ''

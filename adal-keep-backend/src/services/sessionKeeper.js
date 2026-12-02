@@ -18,6 +18,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { getBrowser, openBrowserIfAny, quitBrowser, newRunTab, spaceOf } from './browser.js'
 import { hostOf, handTabToPerson } from './tabManager.js'
+import { withAgencyPassword } from './agencyPassword.js'
 
 export const SITES = [
   { key: 'musaned', name: 'Musaned', host: /(^|\.)musaned\.com\.sa$/, start: 'https://tawtheeq.musaned.com.sa/', out: /\/(login|auth)\b|sso\.|wahid\.sa/i },
@@ -462,6 +463,7 @@ export async function openSite(key, database = null, { accountId = null, browser
   const accountOf = (table, cols) => {
     const q = db(table)
     return (accountId ? q.where('id', Number(accountId)) : q.orderBy('is_default', 'desc').orderBy('id')).first(...(cols ? [cols] : [])).catch(() => null)
+      .then(a => cols ? a : withAgencyPassword(db, a))
   }
   const site = SITES.find(s => s.key === key)
   if (!site) throw new Error('Unknown site')

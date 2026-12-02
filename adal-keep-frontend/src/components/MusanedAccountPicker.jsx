@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 
 /** Login accounts of a portal: Musaned by default, or another (`endpoint`, `what`). */
-export default function MusanedAccountPicker({ value, onChange, endpoint = '/musaned/accounts', what = 'Musaned', placeholder = 'Nuzla Musaned', userLabel = 'Username (email or ID)', pickOnly = false, manageOnly = false }) {
+export default function MusanedAccountPicker({ value, onChange, endpoint = '/musaned/accounts', what = 'Musaned', placeholder = 'Nuzla Musaned', userLabel = 'Username (email or ID)', pickOnly = false, manageOnly = false, agencySet = false }) {
   const [accounts, setAccounts] = useState([])
   const [editing, setEditing] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
@@ -104,6 +104,7 @@ export default function MusanedAccountPicker({ value, onChange, endpoint = '/mus
                 <span className="truncate">
                   {a.name}{a.username ? ' · ' + a.username : ''}
                   {a.is_default ? ' (default)' : ''}
+                  {agencySet && a.own_password === false ? ' · agency password' : ''}
                 </span>
                 <div className="flex gap-1 shrink-0">
                   {!a.is_default && (
@@ -139,6 +140,7 @@ export default function MusanedAccountPicker({ value, onChange, endpoint = '/mus
           initial={editing || { name: '', username: '', password: '', phone: '', notes: '', is_default: accounts.length === 0 }}
           placeholder={placeholder}
           userLabel={userLabel}
+          agencySet={agencySet}
           onSave={save}
           onCancel={() => { setShowAdd(false); setEditing(null) }}
         />
@@ -147,7 +149,7 @@ export default function MusanedAccountPicker({ value, onChange, endpoint = '/mus
   )
 }
 
-function MusanedAccountForm({ initial, onSave, onCancel, placeholder, userLabel }) {
+function MusanedAccountForm({ initial, onSave, onCancel, placeholder, userLabel, agencySet = false }) {
   const [form, setForm] = useState(initial)
   const upd = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const field = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs'
@@ -166,7 +168,7 @@ function MusanedAccountForm({ initial, onSave, onCancel, placeholder, userLabel 
         </div>
         <div>
           <label className={lbl}>Password</label>
-          <input type="text" className={field} value={form.password || ''} onChange={e => upd('password', e.target.value)} />
+          <input type="text" className={field} value={form.password || ''} onChange={e => upd('password', e.target.value)} placeholder={agencySet ? 'Empty = the agency password' : undefined} />
         </div>
         <div>
           <label className={lbl}>Phone (optional)</label>

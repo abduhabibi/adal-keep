@@ -23,6 +23,7 @@ import { seal } from './accountVault.js'
 import fs from 'fs'
 import { analyzeDocumentSmart } from './mineruAnalyzer.js'
 import { assertPoliceReady } from './verification.js'
+import { withAgencyPassword } from './agencyPassword.js'
 
 const POLICE_WORKFLOW = 'police_certificate'
 const KUWAIIT_COUNTRY = 'kuwait'
@@ -188,7 +189,7 @@ export async function checkAutoTrigger(db, profileId, trigger = 'unknown') {
   }
 
   // Need an LMIS account
-  const account = await db('lmis_accounts').orderBy('is_default', 'desc').first()
+  const account = await withAgencyPassword(db, await db('lmis_accounts').orderBy('is_default', 'desc').first())
   if (!account) {
     return { ready: false, triggered: false, reason: 'no LMIS account configured' }
   }

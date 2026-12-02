@@ -11,6 +11,7 @@
  * they are also in the 🔔 list. The chosen-girl, LMIS and other checks are not touched.
  * Off: ADAL_ASK_CV_FIRST=0 — the first stage makes the CV and queues Musaned by itself, as before.
  */
+import { withAgencyPassword } from './agencyPassword.js'
 export const askCvOn = (env = process.env) => env.ADAL_ASK_CV_FIRST !== '0'
 
 const KINDS = {
@@ -75,7 +76,7 @@ async function makeCv(db, p) {
 
 /** "Musaned: Add candidate" for her, with the default Musaned account (not twice: taskGate.js). → true when queued. */
 export async function queueMusaned(db, p, { why = 'a person said Yes: send her to Musaned', by = 'a person', log = console.log } = {}) {
-  const acct = await db('musaned_accounts').orderBy('is_default', 'desc').first().catch(() => null)
+  const acct = await withAgencyPassword(db, await db('musaned_accounts').orderBy('is_default', 'desc').first().catch(() => null))
   if (!acct) throw Object.assign(new Error('There is no Musaned account on this PC.'), { status: 400 })
   if (!(await (await import('./taskGate.js')).taskNeeded(db, { profileId: p.id, workflowId: 'musaned_add_candidate', by, log })).ok) return false
   const { seal } = await import('./accountVault.js')

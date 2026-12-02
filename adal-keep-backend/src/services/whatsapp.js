@@ -1405,6 +1405,7 @@ export async function chosenAgentOf(db, p) {
 }
 const herLines = (p) => [p.full_name && `👤 ${p.full_name}`, p.passport_number && `🛂 ${p.passport_number}`].filter(Boolean).join('\n')
 
+const noticeLog = (e) => { import('./waNoticeLog.js').then(m => m.logNotice(e)).catch(() => {}) }   // a record of each notice (ADAL_WA_NOTICE_LOG=0 off)
 export function notifyMany(db, key, { profileIds = [], to = 'agent', text = '', audio = null } = {}, by = '') {
   if (notices[key]?.running) throw new Error('Still sending the last message — wait until it finishes')
   const c = ready(key)
@@ -1431,6 +1432,7 @@ export function notifyMany(db, key, { profileIds = [], to = 'agent', text = '', 
           if (voice) await c.sendMessage(ag.chat, voice, asVoice ? { sendAudioAsVoice: true } : { sendMediaAsDocument: false })
           n.sent++
           n.done++
+          noticeLog({ key, by, to, profile_id: id, name, ok: true, text })
           await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500))
           continue
         }
@@ -1442,7 +1444,8 @@ export function notifyMany(db, key, { profileIds = [], to = 'agent', text = '', 
         if (words) await c.sendMessage(chat._serialized, words)
         if (voice) await c.sendMessage(chat._serialized, voice, asVoice ? { sendAudioAsVoice: true } : { sendMediaAsDocument: false })
         n.sent++
-      } catch (e) { n.failed++; n.errors.push(`${name || '#' + id}: ${String(e?.message || e)}`) }
+        noticeLog({ key, by, to, profile_id: id, name, ok: true, text })
+      } catch (e) { n.failed++; n.errors.push(`${name || '#' + id}: ${String(e?.message || e)}`); noticeLog({ key, by, to, profile_id: id, name, ok: false, error: String(e?.message || e).slice(0, 200), text }) }
       n.done++
       await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500)) // a person's pace
     }

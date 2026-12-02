@@ -21,6 +21,7 @@ import { markDone as markStepDone, untick, DONE_LABEL } from '../lib/markDone'
 import { useCan } from '../lib/staffPerms'
 import RunOnPc from './RunOnPc'
 import { simpleOn, wafidFit, FIT_ACTIONS } from '../lib/simpleActions'
+import { cached, keep, fastPanelOn } from '../lib/panelCache'
 
 // What a paused run is waiting for, in words.
 const PAUSE_TEXT = {
@@ -131,10 +132,12 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
   const [showLater, setShowLater] = useState(false)
   const [dragging, setDragging] = useState(null)
   const plan = usePlan()
-  const [workflows, setWorkflows] = useState([])
-  const [step, setStep] = useState(null)   // { key, n, of, title }: the one step she is at (backend stepNow)
-  const [queue, setQueue] = useState(null)
-  const [loading, setLoading] = useState(true)
+  // Her last answer at once (lib/panelCache.js; off: adal-off "fast-panel"), the fresh one a moment later.
+  const was = cached('automations', profileId)
+  const [workflows, setWorkflows] = useState(() => was?.workflows || [])
+  const [step, setStep] = useState(() => was?.step || null)   // { key, n, of, title }: the one step she is at (backend stepNow)
+  const [queue, setQueue] = useState(() => was?.queue || null)
+  const [loading, setLoading] = useState(() => !was)
   const [aiOpen, setAiOpen] = useState(() => { try { return localStorage.getItem('adal-fold-ai') !== '0' } catch { return true } })
   const foldAI = () => setAiOpen(o => { try { localStorage.setItem('adal-fold-ai', o ? '0' : '1') } catch {} return !o })
   const [open, setOpen] = useState(null)
@@ -157,7 +160,10 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
     const t = setInterval(look, 4000)
     return () => { alive = false; clearInterval(t) }
   }, [])
-  const openRun = (id) => { setOpen(id); setAiOpen(true); if (PHONE_VIEW() && !noInnerBrowser()) setScreen(true) }
+  const openRun = (id) => {
+    const known = workflows.map(w => w.latest).find(l => l && l.id === id)
+    if (known && fastPanelOn()) setDetail(d => d?.id === id ? d : { ...known, log: [] })
+    setOpen(id); setAiOpen(true); if (PHONE_VIEW() && !noInnerBrowser()) setScreen(true) }
   useEffect(() => screen ? onBack(() => setScreen(false)) : undefined, [screen])
   // The PC's tab, live (on the phone app it opens by itself).
   const [liveOpen, setLiveOpen] = useState(null)
@@ -190,6 +196,7 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
     try {
       const r = await api.get(`/profiles/${profileId}/automations`)
       if (n !== asked.current) return   // a newer look is on its way: this answer is stale
+      keep('automations', profileId, r.data)
       setWorkflows(r.data.workflows || [])
       setStep(r.data.step || null)
       setQueue(r.data.queue || null)
@@ -200,7 +207,11 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
     }
   }
 
-  useEffect(() => { load() }, [profileId])
+  useEffect(() => {
+    const c = cached('automations', profileId)
+    if (c) { setWorkflows(c.workflows || []); setStep(c.step || null); setQueue(c.queue || null); setLoading(false) }
+    load()
+  }, [profileId])
 
   // Opened from a call or a notification (?attention=1 or ?run=<id>): the run
   // that waits for a person opens by itself.

@@ -180,6 +180,7 @@ app.use('/api', appRouter)          // its window on this PC: closing the last o
 app.use("/api/employees", employeesRouter)
 app.use("/api/employees", employeeRegisterRouter)
 app.use("/api/tasks", tasksRouter)
+app.use('/api', (await import('./src/routes/epro.js')).default)   // each Saudi agent's EPRO design (services/eproDesigns.js; off: ADAL_EPRO_DESIGNS=0)
 app.use("/api/ai-tasks", aiTasksRouter)
 app.use("/api/branches", branchesRouter)
 

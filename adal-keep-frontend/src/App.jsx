@@ -13,6 +13,7 @@ const DashboardPage = lazyPage(() => import('./pages/DashboardPage'))
 const ProfilesPage = lazyPage(() => import('./pages/ProfilesPage'))
 const StatusBoardPage = lazyPage(() => import('./pages/StatusBoardPage'))
 const ProfileDetailPage = lazyPage(() => import('./pages/ProfileDetailPage'))
+const EproDesignsPage = lazyPage(() => import('./pages/EproDesignsPage'))   // each Saudi agent's EPRO (off: ADAL_EPRO_DESIGNS=0)
 const ProfileFormPage = lazyPage(() => import('./pages/ProfileFormPage'))
 const ChatPage = lazyPage(() => import('./pages/ChatPage'))
 const RunHistoryPage = lazyPage(() => import('./pages/RunHistoryPage'))
@@ -190,6 +191,7 @@ function Inside() {
             <Route path="profiles/board" element={page(StatusBoardPage)} />
             <Route path="profiles/:id/edit" element={page(ProfileFormPage)} />
             <Route path="profiles/:id" element={page(ProfileDetailPage)} />
+            <Route path="epro-designs" element={page(EproDesignsPage)} />
             <Route path="employees" element={page(EmployeesPage)} />
             <Route path="brokers" element={page(BrokersPage)} />
             <Route path="brokers/:id" element={page(BrokerDetailPage)} />

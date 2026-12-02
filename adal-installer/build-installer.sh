@@ -142,8 +142,9 @@ cp -f "$INST/usb/deps/prepare-deps.ps1" "$USB/deps/"
 # Per-agency support keys (scripts/support-key.sh <pcnumber> writes them into
 # $USB/deps/support-keys, which this build keeps): public halves only.
 mkdir -p "$USB/deps/support-keys"
-# No Tailscale (asked on 2026-11-20): Companions use the office network only.
-rm -rf "$USB/deps/tailscale"
+# No Tailscale (asked on 2026-11-20, again 2026-12-02): the USB carries no Tailscale MSI; PCs that already have it keep it (nothing is
+# uninstalled). ADAL_KEEP_TAILSCALE_MSI=1 leaves a deps/tailscale folder that is already there in place.
+[ "${ADAL_KEEP_TAILSCALE_MSI:-0}" = "1" ] || rm -rf "$USB/deps/tailscale"
 # The phone app: adal-phone/build-apk.sh puts the newest signed APK in
 # backend/src/phone-app (PCs hand it to phones, which update themselves);
 # the USB gets the same file, with adb for Windows for a phone on a cable.

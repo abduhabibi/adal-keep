@@ -8,7 +8,7 @@
 #  Produces (in deps\):
 #     node-win-x64.zip        Node.js runtime for Windows
 #     backend-modules.zip     the server's node_modules, built FOR WINDOWS
-#     tailscale\tailscale-setup.msi  the private link (other branch, home, phones)
+#     (no Tailscale MSI any more: not downloaded, not installed; PCs that have it keep it)
 #     prepare.log             full output, for when something fails
 #     READY.txt               written last - the installer checks for it
 #

@@ -1,0 +1,19 @@
+# Final review — security, accounts, licence and lock (Umar, 2026-12-02)
+
+Branch `claude/umar-review` from `release-1202b` (2bc57e88). Each fix is behind its own off switch; only my own and
+related tests were run (the full gate is run at integration).
+
+| # | Finding | Why it matters | State |
+|---|---|---|---|
+| 1 | The lock screen showed the number of the PC whose licence it followed ("PC 028043"), as if it were this PC's | Nobody could tell which PC was locked or why | **Fixed** b7de9eca: "This PC N", and "Adal Admin locked this PC" or "Adal Admin locked the office PC M; this PC follows it", with the lock's time (`ADAL_LOCK_WHY=0`) |
+| 2 | An old kept lock (another PC's licence) locked a PC until its Unlock arrived | A lock with no Lock pressed now (the 2 Dec 16:46 lock is likely this) | **Fixed** earlier (claude/lock-live-word 30d967d1, in release-1202b): the agency's current word "open" from another PC wins (`ADAL_LOCK_LIVE_WORD=0`). Left: with every other PC off and no internet, an old kept lock can still show until the Unlock comes |
+| 3 | Only a signed Adal lock can lock (own licence, or a kept agency licence); trial, day 21, sign-out, Supabase quota, robot hold do not | The owner's rule | **Checked**, no change needed |
+| 4 | No record of who changed or deleted what | Disputes, mistakes and misuse cannot be traced | **Fixed** 6ed397bb: audit_log — every change that went through: who, from where, what, her profile, field names only (never values); 180 days; on Employees for who may manage staff (`ADAL_AUDIT_LOG=0`) |
+| 5 | Secrets could reach server.log / PC reports / sent logs if any line ever printed them (none found printing one today) | Logs leave the PC (reports, support) | **Fixed** 32f3e715: every console line redacts JWTs, Bearer tokens, API keys, password / token / otp values (`ADAL_LOG_REDACT=0`) |
+| 6 | POST /api/companion/ingest is open to any computer on the office network with no key, and attached a file straight into any girl's field (Passport too) by her number; a suspended computer got through | Anyone on the Wi-Fi could replace her documents | **Fixed** 1b40678e: from a computer not approved the file goes to the file tray only; suspended → refused (`ADAL_INGEST_GUARD=0`). Note: a Companion pinned with ADAL_PROFILE_ID also lands in the tray now (it sends no PC key) |
+| 7 | Employee passwords (device-login) and the older /api/auth/login had no limit on wrong tries | A password could be guessed at the screen | **Fixed** 26709d18 + next commit: 8 wrong in 10 min per employee / username per computer → wait (`ADAL_PASSWORD_TRIES=0`). The agency sign-in had its limit already |
+| 8 | Every other route: another computer needs this PC's Yes (networkGate), every change needs a signed-in employee with the toggle (staffGuard) | The base of API auth | **Checked**: the open list is only status, pairing and sign-in pages; /api/messaging/ai/event is open but has no route behind it (404) |
+| 9 | middleware/auth.js gives every request "owner" | Looks alarming | **Left**: it only fills req.auth for old routes; the real checks are networkGate + staffGuard (above). Removing it would break routes that read req.auth |
+| 10 | The agency sign-in never expires (only Log out or Admin's "sign out all") | A lost phone stays signed in | **Left**: the owner chose long-lived sign-ins (2026-12-01); Admin's sign-out-all (epoch) ends them all. Suggest: an idle limit as a choice in Admin |
+| 11 | Password reset by Admin: the agency account is made and reset in Admin; employee passwords are set by the agency's admin on Employees | — | **Checked**, exists |
+| 12 | Roles: Admin / Office / Data entry presets with toggles (delete, templates, robots, settings, staff, export); checked on the server for every change | — | **Checked**, exists. Left: roles do not hide what may be *seen* (every employee sees every profile) — a bigger change, not for the last day |

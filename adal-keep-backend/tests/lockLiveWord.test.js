@@ -48,4 +48,12 @@ test('Adal\'s lock of THIS PC always locks, whatever the agency says', () => {
   A.useLicense(mine.license, mine)
   const lock = A.lockNow({ pc: () => '111111', follow: () => ({ licence: { suspended: false, from: MAINPC }, cutOff: null, me: ME }) })
   assert.equal(lock?.note, 'Admin Lock')
+  assert.equal(lock.from, '111111'); assert.equal(lock.how, 'this-pc')   // the lock screen: this PC, Adal's lock of it
+})
+
+test('a kept agency lock says whose it is (the lock screen names that PC, not as if it were this one)', () => {
+  reset()
+  A.keepAgencyLicense(OLD)
+  const lock = A.lockNow({ pc: () => '111111', follow: () => null })
+  assert.equal(lock.from, '028043'); assert.equal(lock.how, 'agency'); assert.equal(lock.at, '2026-11-20T10:00:00.000Z')
 })

@@ -1,5 +1,6 @@
 // First: names always resolve (a router with broken DNS made Telegram ENOTFOUND).
 import './src/utils/netFix.js'
+import './src/utils/logRedact.js'   // no secret in a log line (off: ADAL_LOG_REDACT=0)
 import net from 'net'
 // Slow or busy office lines: give a connection 2.5 s to open (Node's 250 ms
 // default makes calls to Supabase / Telegram fail with ETIMEDOUT).
@@ -134,6 +135,8 @@ app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false,
 app.use(cors((req, cb) => cb(null, { origin: originOk(req) ? (req.headers.origin || false) : false, credentials: true })))
 // From another computer: only one this PC said "Yes" to (services/networkGate.js).
 app.use(networkGate)
+// A scan from a computer this PC has not said Yes to goes to the file tray only (services/ingestGuard.js; off: ADAL_INGEST_GUARD=0).
+{ const { ingestGuard } = await import('./src/services/ingestGuard.js'); app.post('/api/companion/ingest', ingestGuard) }
 // The user's own uploads first: the online copy and the backup wait (services/userUploads.js).
 app.use(trackUserUploads)
 app.use(packAnswers)   // big answers go packed (services/packAnswers.js)
@@ -166,6 +169,8 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'data/SafeStorage'))
 app.use(attachAuth)
 // Staff roles: each change needs the toggle its role has (services/staffRoles.js).
 app.use('/api', staffGuard)
+// Who changed or deleted what (services/auditLog.js; off: ADAL_AUDIT_LOG=0): names of the fields only, never values.
+{ const A = await import('./src/services/auditLog.js'); app.use('/api', A.auditMiddleware); app.get('/api/audit', A.auditRoute) }
 app.use('/api', (await import('./src/services/audit.js')).auditViews)   // who viewed / downloaded whose data
 app.use('/api', staffRolesRouter)
 // The big lists every page asks for: made once, kept until their tables change.
@@ -181,6 +186,8 @@ app.use("/api", transitionsRouter)
 app.use('/api', notesRouter)         // the Notes page
 app.use('/api', clipboardRouter())   // the Paste button of a document box (services/clipboardRead.js)
 app.use('/api', appRouter)          // its window on this PC: closing the last one ends Adal Keep
+app.post('/api/employees/device-login', (await import('./src/services/passwordTries.js')).passwordTries)
+app.post('/api/auth/login', (await import('./src/services/passwordTries.js')).passwordTries)   // no guessing an employee's password (off: ADAL_PASSWORD_TRIES=0)
 app.use("/api/employees", employeesRouter)
 app.use("/api/employees", employeeRegisterRouter)
 app.use("/api/tasks", tasksRouter)

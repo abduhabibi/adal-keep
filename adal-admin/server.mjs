@@ -847,6 +847,24 @@ const api = {
   'GET /api/backup-download': async (q) => downloads[q.agency] || null,
   // Do something in an agency's Adal Keep now (its PC must be on): the relay.
   // The agency's own sign-in (supabase/keep-agency-accounts.sql): its username, on or off — never the password.
+  // Branches linked with one password (supabase/keep-branch-share.sql): the agencies this one is linked with, and what
+  // was shared lately (who to whom, her name, when taken — the profile itself is locked with the two branches' key).
+  'GET /api/branch-links': async (q) => {
+    const agency = String(q.agency || '')
+    if (!isAgency(agency)) throw new Error('bad agency')
+    try {
+      const [pairs, mail] = await Promise.all([
+        rest('GET', `keep_branch_pairs?agency_id=eq.${agency}&select=other_id,made_at&order=made_at`),
+        rest('GET', `keep_branch_mail?or=(from_agency.eq.${agency},to_agency.eq.${agency})&select=from_agency,to_agency,name,bytes,made_at,taken_at&order=made_at.desc&limit=20`),
+      ])
+      const ids = [...new Set([...pairs.map(p => p.other_id), ...mail.flatMap(m => [m.from_agency, m.to_agency])])]
+      const names = new Map(ids.length ? (await rest('GET', `agencies?id=in.(${ids.join(',')})&select=id,name`)).map(a => [a.id, a.name]) : [])
+      return {
+        links: pairs.map(p => ({ id: p.other_id, name: names.get(p.other_id) || '?', since: p.made_at })),
+        shared: mail.map(m => ({ out: m.from_agency === agency, with: names.get(m.from_agency === agency ? m.to_agency : m.from_agency) || '?', name: m.name, bytes: m.bytes, at: m.made_at, taken: m.taken_at })),
+      }
+    } catch (e) { if (/keep_branch|does not exist|schema cache/i.test(e.message)) return { missing: true }; throw e }
+  },
   'GET /api/agency-login': async (q) => {
     const agency = String(q.agency || '')
     if (!isAgency(agency)) throw new Error('bad agency')

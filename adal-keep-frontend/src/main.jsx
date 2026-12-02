@@ -265,6 +265,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.VITE
 import('./lib/appStream.js').then(m => m.appStream()).catch(() => {})
 
 // English (Settings → Language): shows the Amharic pages in English.
+import('./lib/iconLabels.js').then(m => m.startIconLabels()).catch(() => {})   // a name for the ✕ buttons (off: ?adal_off=iconlabels)
 import('./lib/i18n.js').then(m => m.startLanguage())
 
 // The app is as tall as what can be seen: when a phone's keyboard opens, the

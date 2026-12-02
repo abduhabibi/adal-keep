@@ -1,3 +1,4 @@
+import { changed } from './changes.js'
 import { execFileSync } from 'child_process'
 /**
  * WhatsApp for every person of the agency (Settings → WhatsApp): each employee
@@ -105,7 +106,15 @@ async function realBrowser(page, ua) {
     fullVersion: `${major}.0.0.0`, platform, platformVersion: platform === 'Windows' ? '10.0.0' : '6.8.0', architecture: 'x86', model: '', mobile: false, bitness: '64', wow64: false,
   }).catch(e => console.warn('[whatsapp] browser brands:', e.message))
 }
-const setState = (key, s) => Object.assign(session(key).state, s, { since: new Date().toISOString() })
+// A change of WhatsApp's state (QR, code, signing in, READY) is told to every open page at once over the /api/changes stream (table "whatsapp_state"):
+// the page asks then, not at its next 1.5 s / 15 s look. ADAL_WA_PUSH=0: the pages' own looks only.
+export const waPushOn = () => process.env.ADAL_WA_PUSH !== '0'
+const setState = (key, s) => {
+  const was = session(key).state.status
+  const r = Object.assign(session(key).state, s, { since: new Date().toISOString() })
+  if (waPushOn() && (s.status === undefined || s.status !== was || 'qr' in s || 'code' in s || 'error' in s)) { try { changed('whatsapp_state') } catch {} }
+  return r
+}
 
 /** Let go of WhatsApp: its hidden browser closes. */
 async function release(c) {
@@ -1084,6 +1093,22 @@ async function whoRow(db, by, from) {
  * Sends her CV to this person's chosen agents (none chosen → all of them),
  * each with its own template(s). Returns one line per agent and template.
  */
+// ADAL_WA_FAST=0 brings the old way back. Where a CV send's time went (the code): a "person's pace" pause of 1.5-3 s after EVERY message
+// (also the last one, and one per template), the PDF drawn only when its first message came (a template after a template, each
+// waiting for the one before), and the file read and base64-encoded again for every agent. Now: no pause after the last message; a
+// short pause (0.4-1.0 s) between different chats, the long one only between messages to the SAME chat; every template's PDF drawn
+// at once at the start; the file encoded once per template. Photos and PDFs are never resized or recompressed.
+export const waFast = () => process.env.ADAL_WA_FAST !== '0'
+/** The pause after a message, in ms: `same` = the next message goes to the same chat, `last` = nothing follows. */
+export const sendPace = (fast, { same = false, last = false } = {}, rnd = Math.random) =>
+  !fast ? 1500 + rnd() * 1500 : last ? 0 : same ? 1500 + rnd() * 1500 : 400 + rnd() * 600
+/** Starts the work for every key at once; { key: promise }. A failure stays in its own promise (the send that needs it reports it). */
+export function prerender(keys, make) {
+  const m = new Map()
+  for (const k of keys) { const pr = Promise.resolve().then(() => make(k)); pr.catch(() => {}); m.set(k, pr) }
+  return m
+}
+
 export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
   const c = ready(key)
   await shim(c) // also after WhatsApp reloaded its page
@@ -1098,6 +1123,16 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
   const agents = (await q).map(agentRow)
   if (!agents.length) throw new Error('You have no WhatsApp agents yet — add them in Settings → Integrations → WhatsApp')
   const made = new Map() // one PDF per template, shared by the agents that use it
+  const fast = waFast()
+  const encoded = new Map()   // template id -> the media, read and encoded once
+  if (fast) {
+    // every template the sends below will need, drawn at the same time (the ones already sent are not drawn again)
+    const sentBefore = new Set((await db('whatsapp_sends').where({ profile_id: p.id, status: 'sent' }).select('agent_id', 'template_id')).map(r => `${r.agent_id}|${r.template_id}`))
+    const firstTpl = a0 => a0.template_ids.length ? a0.template_ids : [null]
+    const need = new Set()
+    for (const a0 of agents) for (const t0 of firstTpl(a0)) if (t0 && !sentBefore.has(`${a0.id}|${t0}`)) need.add(t0)
+    for (const [t0, pr] of prerender([...need], (t) => cvFor(db, p, t))) made.set(t0, pr)
+  }
   const video = await selfVideo(db, p.id)
   // She has worked abroad before: the agents want to see her, so her self video must go too.
   if (!video && /^s*have/i.test(p.work_experience || '')) throw Object.assign(new Error(`${p.full_name} has experience: upload her self video first (Self Video on her profile) — it is sent with her CV`), { status: 400 })
@@ -1110,10 +1145,10 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
       if (already) { out.push({ agent: a.name, template_id: tid, ok: true, already: true }); continue }
       const row = { profile_id: p.id, agent_id: a.id, template_id: tid, chat_id: a.chat_id, user_key: key, sent_at: new Date().toISOString(), ...await whoRow(db, by, from) }
       try {
-        if (!made.has(tid)) made.set(tid, await cvFor(db, p, tid))
-        const f = made.get(tid)
-        const media = wweb.MessageMedia.fromFilePath(f.path)
-        media.filename = f.original_name
+        if (!made.has(tid)) made.set(tid, cvFor(db, p, tid))
+        const f = await made.get(tid)
+        let media = fast ? encoded.get(tid) : null
+        if (!media) { media = wweb.MessageMedia.fromFilePath(f.path); media.filename = f.original_name; if (fast) encoded.set(tid, media) }
         const msg = await c.sendMessage(a.chat_id, media, { sendMediaAsDocument: true, caption: await (await import('./waAgentPage.js')).captionFor(db, a, `${p.full_name}${p.passport_number ? ' · ' + p.passport_number : ''}`) })
         await db('whatsapp_sends').insert({ ...row, message_id: msgIdOf(msg), status: 'sent' })
         out.push({ agent: a.name, template_id: tid, ok: true })
@@ -1121,7 +1156,7 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
         await db('whatsapp_sends').insert({ ...row, status: 'failed', error: String(e?.message || e).slice(0, 300) })
         out.push({ agent: a.name, template_id: tid, ok: false, error: String(e?.message || e) })
       }
-      await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500)) // a person's pace
+      { const lastOne = tid === tids[tids.length - 1]; const more = fast && lastOne && !video && agents[agents.length - 1] === a; const ms = sendPace(fast, { same: !lastOne, last: more }); if (ms) await new Promise(r => setTimeout(r, ms)) }   // a person's pace
     }
     // Her self video goes with her CV, once per agent (taken back with it when she is chosen).
     // (Also when her CV went before without it.)
@@ -1138,7 +1173,7 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
       } catch (e) {
         out.push({ agent: a.name, video: true, ok: false, error: `video: ${String(e?.message || e)}` })
       }
-      await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500))
+      { const ms = sendPace(fast, { last: agents[agents.length - 1] === a }); if (ms) await new Promise(r => setTimeout(r, ms)) }
     }
   }
   if (by) console.log(`[whatsapp ${key}] ${p.full_name}: CV sent by ${by} to ${out.filter(o => o.ok && !o.already).length} chat(s)`)

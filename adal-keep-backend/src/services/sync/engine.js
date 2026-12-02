@@ -38,11 +38,12 @@
  * The engine uses its own plain knex (no reading-side decryption: passwords
  * go between PCs as they are stored, locked with the agency's vault key).
  */
-import { Clock } from './hlc.js'
+import { Clock, parse as parseHlc } from './hlc.js'
 import { LOCAL, SHARED_SYNC_TABLES, POINTERS, isInternal } from './tables.js'
 import * as ids from './ids.js'
 
 const NAME = /^\w+$/
+const KEEP_LOSERS = new Set(['profiles', 'profile_fields', 'brokers'])   // (keepLoser)
 const q = (n) => { if (!NAME.test(String(n))) throw new Error(`Bad name: ${n}`); return `"${n}"` }
 const NOW_MS = `CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`
 const BATCH = 2000
@@ -428,7 +429,7 @@ export class SyncEngine {
           // The field's stamp moves only for a newer one: then this entry wins.
           const won = await trx.raw(`INSERT INTO sync_clock (tbl, rid, col, hlc) VALUES (?, ?, ?, ?)
             ON CONFLICT(tbl, rid, col) DO UPDATE SET hlc = excluded.hlc WHERE excluded.hlc > sync_clock.hlc RETURNING hlc`, [e.tbl, String(e.rid), e.col, e.hlc])
-          if (!won.length) continue
+          if (!won.length) { await this.keepLoser(trx, info, e); continue }
           mark(e.tbl, e.rid).cols.set(e.col, e.col === '_alive' ? JSON.parse(e.val) : dec(e.val))
         }
         for (const m of merges) {
@@ -616,6 +617,27 @@ export class SyncEngine {
     const a = smaller(rid, twin), b = a === String(rid) ? twin : String(rid)
     await this.writeOwn(trx, '_merge', info.name, a, b, this.now())
     await this.union(trx, info.name, a, b, depth + 1)
+  }
+
+  /**
+   * Two PCs changed the same field before they copied (her phone number on one, on the other): the newer change
+   * wins as always, and the other one is kept in sync_conflicts (kind 'field'), never silently gone (2026-12-02
+   * review). Only the agency's own data a person types (profiles, their fields, brokers), only a value different
+   * from the one that stays, and only from another PC than the one whose change stays.
+   * Off: ADAL_KEEP_LOSERS=0.
+   */
+  async keepLoser(trx, info, e) {
+    if (process.env.ADAL_KEEP_LOSERS === '0' || !KEEP_LOSERS.has(info.name) || e.col === '_alive' || e.col === info.pk) return
+    try {
+      const st = (await trx.raw(`SELECT hlc FROM sync_clock WHERE tbl = ? AND rid = ? AND col = ?`, [e.tbl, String(e.rid), e.col]))[0]
+      const them = parseHlc(e.hlc), stays = parseHlc(st?.hlc)
+      if (!them || !stays || them.pc === stays.pc) return
+      const row = (await trx.raw(`SELECT ${q(e.col)} AS v FROM ${q(info.name)} WHERE ${q(info.pk)} = ?`, [String(e.rid)]))[0]
+      if (!row) return
+      const other = dec(e.val)
+      if (String(row.v ?? '') === String(other ?? '')) return
+      await this.conflict(trx, info.name, e.rid, e.origin, 'field', { col: e.col, kept: row.v, kept_at: st.hlc, other_value: other, other_at: e.hlc })
+    } catch {}
   }
 
   async conflict(trx, tbl, rid, other, kind, data) {

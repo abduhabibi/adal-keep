@@ -1,7 +1,6 @@
 import Card from './shared/Card'
 import MusanedAccountPicker from './MusanedAccountPicker'
 import LmisAccountPicker from './LmisAccountPicker'
-import AgencyPasswordCard from './AgencyPasswordCard'
 
 /**
  * Every site account in one place (the owner, 2026-12-02): Musaned, LMIS, Tasheer, Enjaz, insurance. Add, edit, delete and set the
@@ -21,7 +20,6 @@ export default function PortalAccountsCard() {
     <Card>
       <h2 className="font-display text-lg font-bold mb-3">Accounts</h2>
       <div className="space-y-5">
-        <AgencyPasswordCard />
         <section>
           <h3 className="mb-1 text-sm font-semibold">LMIS</h3>
           <LmisAccountPicker value={null} onChange={noop} manageOnly />

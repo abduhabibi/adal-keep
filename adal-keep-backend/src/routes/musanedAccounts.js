@@ -1,7 +1,6 @@
 import multer from 'multer'
 import express from 'express'
 import { seal } from '../services/accountVault.js'
-import { stripForList, hasAgencyPassword } from '../services/agencyPassword.js'
 
 /**
  * Login accounts of one portal (Musaned, the visa platform): list / add /
@@ -14,7 +13,7 @@ router.get('/accounts', async (req, res) => {
   try {
     const rows = await req.app.locals.db(table)
       .orderBy('is_default', 'desc').orderBy('name')
-    res.json(stripForList(rows))
+    res.json(rows)
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
@@ -24,14 +23,14 @@ router.post('/accounts', async (req, res) => {
     const b = req.body || {}
     if (!b.name || !String(b.name).trim()) return res.status(400).json({ error: 'Name is required' })
     if (!b.username || !String(b.username).trim()) return res.status(400).json({ error: 'Username is required' })
-    if ((!b.password || !String(b.password).trim()) && !hasAgencyPassword()) return res.status(400).json({ error: 'Password is required' })
+    if (!b.password || !String(b.password).trim()) return res.status(400).json({ error: 'Password is required' })
 
     if (b.is_default) await db(table).update({ is_default: false })
 
     const [id] = await db(table).insert({
       name: String(b.name).trim(),
       username: String(b.username).trim(),
-      password: b.password ? seal(String(b.password)) : '',
+      password: seal(String(b.password)),
       phone: b.phone || '',
       notes: b.notes || '',
       is_default: !!b.is_default,

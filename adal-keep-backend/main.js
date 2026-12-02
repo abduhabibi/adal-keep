@@ -215,7 +215,6 @@ app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-st
 app.use('/api/system', aiKeysRouter)   // Settings → Photo refining keys (this PC only)
 app.use("/api/quick-links", quickLinksRouter)
 app.use("/api/auth", authRouter)
-app.use('/api', (await import('./src/services/agencyPassword.js')).agencyPasswordRoutes(express))   // Settings → Portals: one password for every portal account without its own (off: ADAL_AGENCY_PASSWORD=0)
 app.use('/api/lmis', lmisAccountsRouter)
 app.use('/api/musaned', musanedAccountsRouter)
 app.use('/api/visa', accountsRouter('visa_accounts', 'visa_account'))
@@ -301,7 +300,6 @@ async function initSystem() {
         import('./src/services/browser.js').then(b => b.startBrowserQuietly())
       }
       import('./src/services/secretStore.js').then(s => s.moveSecretsToVault())
-      import('./src/services/agencyPassword.js').then(a => a.keepAgencyPasswordFresh(db)).catch(e => console.warn('[portals]', e.message))   // off: ADAL_AGENCY_PASSWORD=0
       import('./src/services/accountVault.js').then(async v => {
         const lock = () => v.sealStored(db).catch(e => console.warn('[vault]', e.message))
         // First: the key really opens this database's passwords (else the kept copy

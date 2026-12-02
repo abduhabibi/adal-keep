@@ -89,7 +89,6 @@ export async function openDb() {
   watchSlow(db)
   startDbProbe(knexConfig.connection?.filename).catch(() => {})
   if (!_stalls) _stalls = watchStalls()
-  import('../src/services/agencyPassword.js').then(a => a.keepAgencyPasswordFresh(db)).catch(e => console.warn('[portals]', e.message))   // the agency's one password for accounts without their own (off: ADAL_AGENCY_PASSWORD=0)
   return db
 }
 

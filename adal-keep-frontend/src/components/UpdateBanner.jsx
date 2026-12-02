@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 import { onPhone } from '../lib/phoneMode'
 import { byItself } from '../lib/windowNote'
+import { quietMoveOn, whenFree } from '../lib/quietMove'
 
 const LATER_KEY = 'adal-update-later'
 const later = () => { try { return JSON.parse(localStorage.getItem(LATER_KEY) || 'null') } catch { return null } }
@@ -42,13 +43,16 @@ export default function UpdateBanner() {
     for (const e of ['keydown', 'mousedown', 'touchstart']) window.addEventListener(e, touch, { passive: true })
     return () => { clearInterval(t); for (const e of ['keydown', 'mousedown', 'touchstart']) window.removeEventListener(e, touch) }
   }, [])
+  // The new version opens by itself, once, when nobody is typing — never a question, never again and again
+  // (2026-12-02, the owner: "adal keep tells me to reload itself again and again"; lib/quietMove.js).
+  useEffect(() => { if (updated && quietMoveOn()) whenFree('new-version', () => location.reload()) }, [updated])
   useEffect(() => {
-    if (!updated || !byItself()) return
+    if (!updated || !byItself() || quietMoveOn()) return
     const t = setInterval(() => { if (Date.now() - lastTouch.current > 2 * 60 * 1000) location.reload() }, 10000)
     return () => clearInterval(t)
   }, [updated])
 
-  if (updated) {
+  if (updated && !quietMoveOn()) {
     return (
       <div translate="no" className="bg-emerald-50 dark:bg-emerald-900/30 border-b border-emerald-200 dark:border-emerald-800 px-4 py-2 text-sm text-emerald-900 dark:text-emerald-100 flex flex-wrap items-center gap-3">
         <span>✅ <b>Adal Keep was updated.</b> Go on with your work — the new version opens when you click:</span>

@@ -184,6 +184,7 @@ func learnFullCopy(root, mainURL string) {
 // fullLoop: the server on the copy kept running; the window follows the main PC.
 func (s *standbyRunner) fullLoop() {
 	var steps windowSteps
+	var keep ownKeeper
 	// Said once at the start, and any step that hangs is named (DESKTOP-10RD4GN, 2026-12-01: the loop
 	// said nothing at all for days — not running, not failing).
 	log.Printf("🗂 own copy: looking (joined %v, number %v, server %v, on %v)", fullJoined(s.root), mainNumber() != "", hasServer(s.root), fullCopyAllowed(s.root))
@@ -219,7 +220,9 @@ func (s *standbyRunner) fullLoop() {
 			st = mainUp
 		}
 		wantOwn := steps.step(time.Now(), st)
-		if wantOwn && (!fullJoined(s.root) || !ownAnswers()) {
+		if ownAlwaysOn(s.root) {
+			wantOwn = keep.step(fullJoined(s.root) && ownAnswers()) // always this PC's own copy (ownalways.go)
+		} else if wantOwn && (!fullJoined(s.root) || !ownAnswers()) {
 			wantOwn = false // its own server is not there: the window stays with the main PC
 		}
 		s.setOwn(wantOwn)
@@ -267,7 +270,9 @@ func (s *standbyRunner) setOwn(own bool) {
 	if !changed {
 		return
 	}
-	if own {
+	if own && standby != nil && ownAlwaysOn(standby.root) {
+		log.Printf("🗂 The window works on this PC's own copy (always; the PCs copy each other in the background)")
+	} else if own {
 		log.Printf("🗂 The main PC does not answer: the window works on this PC's own copy")
 	} else {
 		log.Printf("🗂 The main PC answers again: the window goes back to it (what was done here is copied to it)")

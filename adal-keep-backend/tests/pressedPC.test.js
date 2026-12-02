@@ -71,3 +71,29 @@ test('off: ADAL_PRESSED_RESCUE=0 — nothing started', () => {
   P.startPressedRescue(null)
   delete process.env.ADAL_PRESSED_RESCUE
 })
+
+test('the real one: let in as "Office PC" by one record, announcing as DESKTOP-10RD4GN by another — matched; never her browser from here', async (t) => {
+  const db = await mkdb(); t.after(() => db.destroy())
+  const { seal, open } = await import('../src/services/accountVault.js')
+  const row = (id, reason, ctx) => ({ id, profile_id: id, workflow_id: 'musaned_add_candidate', status: 'pending', pause_reason: reason, current_step: 0, context: seal(JSON.stringify(ctx)), log: '[]', created_at: at(3600e3), updated_at: at(3600e3) })
+  await db('automation_queue').insert([
+    row(1796211704910001, 'Pressed on Office PC', {}),                          // by the address the record was let in from
+    row(1796211704489001, 'Pressed on Office PC', { on_device: 'sync:pc15' }),  // by the browser it was meant for
+    row(1796211704300001, 'Pressed on Old PC', { on_device: 'gone' }),          // nobody: taken here, in this PC's browser
+  ])
+  const known = [{ id: 'a1b2c3', name: 'Office PC', last_ip: '::ffff:192.168.1.15' }]   // its access record (no announcement by this id)
+  const live = [{ id: 'sync:pc15', name: 'DESKTOP-10RD4GN', typed: 'DESKTOP-10RD4GN', ip: '192.168.1.15' }]   // announced as an agency peer
+  const hostOf = (id) => live.find(d => d.id === id)?.name || ''
+  const done = await P.rescueRound(db, { ownNames: ['DESKTOP-1ACAO6S'], live, known, hostOf, log: () => {} })
+  const get = async (id) => db('automation_queue').where('id', id).first()
+  assert.equal((await get(1796211704910001)).pause_reason, 'Pressed on DESKTOP-10RD4GN', 'by its address')
+  assert.equal((await get(1796211704489001)).pause_reason, 'Pressed on DESKTOP-10RD4GN', 'by its browser\'s id')
+  const old = await get(1796211704300001)
+  assert.equal(old.pause_reason, null)
+  assert.equal(JSON.parse(open(old.context)).on_device, undefined, 'taken here: in this PC\'s own browser, not driven from afar')
+  assert.equal(done.length, 3)
+  // Let in under its own typed name and announcing it (the device record's "typed").
+  await db('automation_queue').insert(row(1796211704200001, 'Pressed on Yusra', {}))
+  await P.rescueRound(db, { ownNames: [], live: [{ id: 'x', name: 'DESKTOP-10RD4GN', typed: 'Yusra', ip: '10.0.0.9' }], known: [], hostOf: () => '', log: () => {} })
+  assert.equal((await get(1796211704200001)).pause_reason, 'Pressed on DESKTOP-10RD4GN')
+})

@@ -93,7 +93,10 @@ export function registerDevice(pc, ip, body = {}) {
     peers_ok: peersTotal == null ? null : num(body.peers_ok, 0, peersTotal),
     peers_down: Array.isArray(body.peers_down) ? body.peers_down.slice(0, 20).map(x => String(x).slice(0, 60)) : [],
   }
-  devices.set(pc.id, { id: pc.id, name: String(body.name || pc.name || 'Companion').slice(0, 60), ip: at, port, token, cores, ...power, net, ...health, lan, at: Date.now() })
+  // typed: the name given when the PC was let in ("Office PC") — a run pressed there may carry it (pressedPC.js).
+  const typed = String(pc.name || '').slice(0, 60), name = String(body.name || pc.name || 'Companion').slice(0, 60)
+  if (!old || old.typed !== typed || old.name !== name) console.log(`[remote-browser] ${name} announces itself: access id ${pc.id}, let in as "${typed}"`)
+  devices.set(pc.id, { id: pc.id, name, typed, ip: at, port, token, cores, ...power, net, ...health, lan, at: Date.now() })
   keepAnnounced(() => [...devices.values()])
   return { ok: true }
 }

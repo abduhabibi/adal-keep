@@ -35,14 +35,26 @@ export async function pressedName(pcAccess) {
  */
 export async function rescueRound(db, { now = Date.now(), ownNames, live, known, hostOf, log = (m) => console.log('[pressed] ' + m) } = {}) {
   const rows = await db('automation_queue').where('status', 'pending').where('pause_reason', 'like', `${PRESSED}%`)
-    .select('id', 'pause_reason', 'created_at', 'updated_at').catch(() => [])
+    .select('id', 'pause_reason', 'created_at', 'updated_at', 'context').catch(() => [])
   const mine = new Set(ownNames.map(low)), liveNames = new Set(live.map(d => low(d.name)))
   const done = []
   for (const r of rows) {
     const x = String(r.pause_reason).slice(PRESSED.length).trim()
     if (mine.has(low(x)) || liveNames.has(low(x))) continue   // its robots are there to take it
-    // The name typed for a PC we know: its own computer name.
-    const hosts = [...new Set(known.filter(p => low(p.name) === low(x)).map(p => hostOf(p.id)).filter(Boolean))]
+    const ctx = await contextOf(r.context)
+    // The PC it was pressed on: by the id it was pressed with (pressed_pc / on_device), by the name it was let in with
+    // (its announcement says both), by the access records; → its own computer name.
+    const ids = [ctx.pressed_pc, ctx.on_device].filter(Boolean).map(String)
+    const one = (list) => { const u = [...new Set(list.filter(Boolean))]; return u.length === 1 ? u : [] }
+    const ways = [
+      () => ids.map(hostOf),
+      () => live.filter(d => low(d.typed) === low(x)).map(d => d.name),
+      () => known.filter(p => low(p.name) === low(x)).map(p => hostOf(p.id)),
+      // (Let in by one record, announcing by another — an agency peer's: the same address.)
+      () => live.filter(d => d.ip && known.some(p => low(p.name) === low(x) && [p.last_ip, p.ip].map(a => String(a || '').replace(/^::ffff:/, '')).includes(d.ip))).map(d => d.name),
+    ]
+    let hosts = []
+    for (const w of ways) if ((hosts = one(w())).length) break
     if (hosts.length === 1 && low(hosts[0]) !== low(x)) {
       await db('automation_queue').where({ id: r.id, status: 'pending' }).update({ pause_reason: `${PRESSED}${hosts[0]}`, updated_at: new Date(now).toISOString() })   // (its 90 s from now)
       log(`run #${r.id}: "${PRESSED}${x}" → "${PRESSED}${hosts[0]}" (that PC's computer name: its robots take it)`)
@@ -52,11 +64,23 @@ export async function rescueRound(db, { now = Date.now(), ownNames, live, known,
     // Nobody answers to it: after 90 s, this PC takes it.
     const since = new Date(r.updated_at || r.created_at || 0).getTime()
     if (now - since < HAND_MS) continue
-    await db('automation_queue').where({ id: r.id, status: 'pending' }).update({ pause_reason: null })
-    log(`run #${r.id}: no PC's robots answer to "${x}" — this PC takes it`)
+    // Taken here, in this PC's own browser: never that PC's browser driven from here (its own robots work in it).
+    const own = { pause_reason: null }
+    if (ctx.on_device && process.env.ADAL_PRESSED_OWN_BROWSER !== '0') {
+      delete ctx.on_device; delete ctx.helped_by
+      try { own.context = (await import('./accountVault.js')).seal(JSON.stringify(ctx)) } catch {}
+    }
+    await db('automation_queue').where({ id: r.id, status: 'pending' }).update(own)
+    log(`run #${r.id}: no PC's robots answer to "${x}" — this PC takes it, in its own browser`)
     done.push({ id: r.id, from: x, to: null })
   }
   return done
+}
+
+async function contextOf(v) {
+  if (!v) return {}
+  try { return JSON.parse(v) } catch {}
+  try { return JSON.parse((await import('./accountVault.js')).open(v) || '{}') } catch { return {} }
 }
 
 let timer = null

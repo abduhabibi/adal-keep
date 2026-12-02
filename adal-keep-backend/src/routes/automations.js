@@ -539,6 +539,7 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
       // Pressed at another office PC: that PC's own Adal Robots does it, in its own window (the owner, 2026-12-01:
       // all PCs equal). The run waits 90 s for it there, then this PC takes it as before (worker.pressedElsewhere).
       if ((await import('../services/worker.js')).runWherePressed() && req.pcAccess.name) pressedOn = await (await import('../services/pressedPC.js')).pressedName(req.pcAccess)   // its computer name (pressedPC.js)
+      if (pressedOn) accountContext.pressed_pc = req.pcAccess.id   // (its id: pressedPC.js finds its computer name by it)
     }
 
     // "Run it on this PC" (pinned: true): no other PC is chosen for it (selfAssign) — the PC whose window started it.

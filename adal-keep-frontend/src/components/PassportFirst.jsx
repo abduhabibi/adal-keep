@@ -2,6 +2,7 @@ import { Say } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../services/api'
+import { dismissOn, isDismissed, dismiss } from '../lib/dismissNotice'
 import toast from 'react-hot-toast'
 import StopX, { stopper } from './shared/StopX'
 import { useFileCapture } from '../context/FileCaptureContext'
@@ -209,7 +210,7 @@ export default function PassportFirst({ onRead, onSkip, onLater }) {
     ;(async () => {
       try {
         const jobs = (await api.get('/new-profile/jobs', { adalNoCache: true, timeout: 8000 })).data?.jobs || []
-        const j = jobs.find(x => !x.failed) || jobs[0]
+        const j = jobs.find(x => !x.failed && !isDismissed('notice', x.upload)) || jobs.find(x => !isDismissed('notice', x.upload))
         if (!j || busyRef.current || !alive.current) return
         busyRef.current = true
         setBusy({ name: j.filename, preview: null, t0: Date.now() - j.ms })
@@ -330,11 +331,18 @@ export default function PassportFirst({ onRead, onSkip, onLater }) {
       )}
 
       {problem && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-100 space-y-2">
-          <p>{problem.text}</p>
+        <div className="relative rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-100 space-y-2" data-passport-problem>
+          {/* Already has a profile: ✕ or "open it" puts it away for good (lib/dismissNotice.js; off: ?adal_off=dismissnotice). */}
+          {problem.result?.existing && dismissOn() && (
+            <button type="button" aria-label="Close" title="Close" data-passport-problem-close
+              onClick={() => { dismiss('notice', problem.result.upload); dismiss('pill', problem.result.upload); setProblem(null) }}
+              className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-base leading-none hover:bg-amber-100 dark:hover:bg-amber-800/40">✕</button>
+          )}
+          <p className={problem.result?.existing && dismissOn() ? 'pr-6' : ''}>{problem.text}</p>
           {problem.result?.existing && (
             <p>
-              <Link to={`/profiles/${problem.result.existing.id}`} className="font-semibold text-teal-700 dark:text-teal-300 underline">
+              <Link to={`/profiles/${problem.result.existing.id}`} onClick={() => { if (dismissOn()) { dismiss('notice', problem.result.upload); dismiss('pill', problem.result.upload) } }}
+                className="font-semibold text-teal-700 dark:text-teal-300 underline">
                 {problem.result.existing.full_name} — open it
               </Link>
             </p>

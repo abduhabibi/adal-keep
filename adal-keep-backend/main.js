@@ -209,6 +209,8 @@ app.get('/api/app/fast-edit', (req, res) => res.set('Cache-Control', 'no-store')
 app.get('/api/app/short-words', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_SHORT_WORDS !== '0' }))   // Only the words a person needs, the rest behind ⓘ (frontend lib/shortWords.jsx); off: ADAL_SHORT_WORDS=0
 app.get('/api/app/no-inner-browser', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_NO_INNER_BROWSER !== '0' }))   // no browser view inside Adal Keep, the robot's own window on a click (frontend lib/noInnerBrowser.js); off: ADAL_NO_INNER_BROWSER=0
 app.get('/api/app/wa-page', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_WA_PAGE !== '0' }))   // the WhatsApp page instead of the Profiles tab (services/waAgentPage.js); off: ADAL_WA_PAGE=0
+app.get('/api/app/dismiss-notice', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_DISMISS_NOTICE !== '0' }))   // a "passport read" / "already has a profile" notice clicked or ✕ is gone for good (frontend lib/dismissNotice.js); off: ADAL_DISMISS_NOTICE=0
+app.get('/api/app/fast-step', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_STEP !== '0' }))   // the step pop-up shows its action at once, never a lasting "…"; the AI actions on the Musaned stage (frontend lib/fastStep.js); off: ADAL_FAST_STEP=0
 app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourIdRule.js); off: ADAL_LABOUR_ID_RULE=0
 app.use('/api/system', aiKeysRouter)   // Settings → Photo refining keys (this PC only)
 app.use("/api/quick-links", quickLinksRouter)

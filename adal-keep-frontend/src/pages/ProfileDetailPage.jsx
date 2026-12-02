@@ -36,6 +36,7 @@ import { missingNow, noteCleared } from '../lib/missingNow'
 import { ACTIONS, shows } from '../lib/stageActions'
 import useProfilePhase from '../hooks/useProfilePhase'
 import { MusanedState, useMusanedAsk } from '../components/MusanedState'
+import { fastStepOn, STEP_HOLD_MS } from '../lib/fastStep'
 import '../components/solidPop.css'
 import { useCan } from '../lib/staffPerms'
 import DataRights from '../components/DataRights'
@@ -788,14 +789,17 @@ function NextSteps({ profileId, fields, cvs, onFileUpdate, onClose, onDone, onCv
   const musaned = async () => {
     setSending(true)
     const t = toast.loading('Musaned: checking her profile…')
+    // The fast step (lib/fastStep.js): the pop-up gives way after a moment, the toast follows the run.
+    let gone = false
+    const hold = fastStepOn() ? setTimeout(() => { gone = true; setSending(false); onDone() }, STEP_HOLD_MS) : null
     try {
-      const r = await api.post(`/profiles/${profileId}/automations/musaned_add_candidate/start`, { popup: true })
+      const r = await api.post(`/profiles/${profileId}/automations/musaned_add_candidate/start`, { popup: true }, fastStepOn() ? { timeout: 60000 } : undefined)
       toast.success(viaPhone ? 'Sent to the office PC' : `Musaned: ${r.data?.message || 'started'}`, { id: t })
       try { sessionStorage.removeItem(`next-cv-${profileId}`) } catch {}
-      onDone()
+      if (!gone) onDone()
     } catch (e) {
-      toast.error(`Musaned: ${e.response?.data?.error || 'could not start'}`, { id: t, duration: 8000 })
-    } finally { setSending(false) }
+      toast.error(`Musaned: ${e.response?.data?.error || (e.code === 'ECONNABORTED' ? 'the PC did not answer in time — see her AI actions' : 'could not start')}`, { id: t, duration: 8000 })
+    } finally { clearTimeout(hold); if (!gone) setSending(false) }
   }
   const Step = ({ n, on, done, children }) => (
     <div className={`flex items-center gap-2 text-xs font-semibold ${on ? 'text-teal-700 dark:text-teal-300' : done ? 'text-emerald-600' : 'text-slate-400'}`}>
@@ -847,7 +851,7 @@ function NextSteps({ profileId, fields, cvs, onFileUpdate, onClose, onDone, onCv
           <div className="flex flex-wrap gap-3">
             <button type="button" disabled={sending || !(complete || needs.ready)} onClick={musaned}
               className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-700 disabled:opacity-50">
-              {sending ? '…' : '🇸🇦 Make Musaned'}
+              {sending ? (fastStepOn() ? '🇸🇦 Starting Musaned…' : '…') : '🇸🇦 Make Musaned'}
             </button>
             <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">Later</button>
           </div>

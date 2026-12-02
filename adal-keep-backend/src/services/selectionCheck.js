@@ -443,3 +443,19 @@ export function startSelectionCheck(db) {
   timer = setInterval(run, 60000)
   timer.unref?.()
 }
+
+/**
+ * Wafid now, for "Update all statuses" (statusSweep.js): the daily check's own way (one PC with Adal Browser, the
+ * girls of the Wafid tab, one passport at a time), out of its hours and not counted as the day's. → checkAll's answer.
+ */
+export async function wafidNow(db) {
+  const { contractCheck } = await import('./musanedContracts.js')
+  const { checker } = await import('./wafidStatus.js')
+  if (contractCheck.running || checker.running || lease.token) return { busy: true }
+  const { wafidTabProfiles } = await import('../routes/automations.js')
+  const list = await wafidTabProfiles(db)
+  if (!list.length) return { checked: 0, results: [] }
+  const pc = pickLeader([...pcs.values()].filter(p => !(skipUntil.get(p.instance) > Date.now())), lastLeader, 'browser')
+  if (!pc) return { skipped: 'No PC has Adal Browser open' }
+  return runWafidOn(db, pc, list)
+}

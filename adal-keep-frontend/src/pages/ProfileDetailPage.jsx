@@ -22,6 +22,7 @@ import ProfileAutomations from '../components/ProfileAutomations'
 import ProfileJourney from '../components/ProfileJourney'
 import SendProfileButton from '../components/SendProfileWhatsApp'
 import ProfileDays from '../components/ProfileDays'
+import { simpleOn } from '../lib/simpleActions'
 import WhatsAppSend from '../components/WhatsAppSend'
 import EmbassyPrintButton from '../components/EmbassyPrintButton'
 import NotesTimeline from '../components/NotesTimeline'
@@ -374,7 +375,7 @@ export default function ProfileDetailPage() {
 
       <MusanedState ask={ask} />
       <ProfileJourney profileId={id} />
-      {can('day_by_day') && <ProfileDays profileId={id} />}
+      {can('day_by_day') && !simpleOn() && <ProfileDays profileId={id} />}
 
       {import.meta.env.VITE_DEMO !== '1' && <WhatsAppSend profile={profile} />}
 

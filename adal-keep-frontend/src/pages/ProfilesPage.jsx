@@ -23,6 +23,7 @@ import { profilesList, lastProfiles } from '../lib/profilesCache'
 import { prefetchProfile, prefetchRecent } from '../lib/profileCache'
 import { cachedGet } from '../lib/deviceCache'
 import { onPhone } from '../lib/phoneMode'
+import { simpleOn } from '../lib/simpleActions'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
 import { shows } from '../lib/stageActions'
 import { useDestination, goesTo } from '../lib/destination'
@@ -139,15 +140,19 @@ export default function ProfilesPage() {
   const term = q.trim().toLowerCase()
   const searching = !!term
   const found = (p) => ['full_name', 'phone_number', 'national_id', 'passport_number', 'labor_id'].some(k => String(p[k] ?? '').toLowerCase().includes(term))
-  const filtered = searching ? allRows.filter(found) : allRows.filter(p => phaseOfP(p) === phase)
+  // No stage tabs (lib/simpleActions.js; off: adal-off "simple-actions"): one list, the stage one more filter.
+  const flat = simpleOn()
+  const [stageF, setStageF] = useState('')
+  const filtered = searching ? allRows.filter(found) : flat ? allRows.filter(p => !stageF || phaseOfP(p) === stageF) : allRows.filter(p => phaseOfP(p) === phase)
   // 100 a page: quick to draw on any phone.
   const PAGE = 100
   const [page, setPage] = useState(1)
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE))
   // Back to page 1 only when the tab, the search or a filter changes (not on the 5-second refresh).
-  useEffect(() => { setPage(1) }, [step, phase, term, status, brokerId, filterKey, dest])
+  useEffect(() => { setPage(1) }, [step, phase, stageF, term, status, brokerId, filterKey, dest])
   // Only the Waiting tab sends CVs to agents on WhatsApp.
-  const waitingHere = !searching && phase === 'waiting'
+  const listPhase = flat ? (stageF || null) : phase   // (flat: the stage filter; none → every stage's buttons)
+  const waitingHere = !searching && listPhase === 'waiting'
   const rows = filtered.slice((Math.min(page, pages) - 1) * PAGE, Math.min(page, pages) * PAGE)
 
   // 🔎 The whole Musaned Employment Requests list: who is newly chosen (the
@@ -158,11 +163,11 @@ export default function ProfilesPage() {
   const loadCheckInfo = () => api.get('/contracts/check').then(r => setCheckInfo(r.data)).catch(() => {})
   // On the Waiting tab: whether a check is on (here or on another PC), every 30 s.
   useEffect(() => {
-    if (!shows('musaned_scan', phase, after) || onPhone()) return
+    if (!shows('musaned_scan', listPhase, after) || onPhone()) return
     loadCheckInfo()
     const t = setInterval(() => { if (!document.hidden) loadCheckInfo() }, 30000)
     return () => clearInterval(t)
-  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [listPhase]) // eslint-disable-line react-hooks/exhaustive-deps
   const cancelScan = () => api.post('/contracts/cancel').then(() => toast('Cancelling the check…', { id: 'scan-cancel' })).catch(() => {})
   const scanMusaned = async () => {
     setScanning(true)
@@ -230,13 +235,13 @@ export default function ProfilesPage() {
   return (
     <div>
       <div className="mb-4 space-y-2">
-        <StageSteps phases={PHASES} unfit={UNFIT} counts={phaseCounts} phase={phase} searching={searching}
-          onPick={(k) => { setPhase(k); setStep(null) }} dragging={dragging} setDragging={setDragging} dropOn={dropOn} />
-        <MusanedStageCounts />
+        {!flat && <StageSteps phases={PHASES} unfit={UNFIT} counts={phaseCounts} phase={phase} searching={searching}
+          onPick={(k) => { setPhase(k); setStep(null) }} dragging={dragging} setDragging={setDragging} dropOn={dropOn} />}
+        {!flat && <MusanedStageCounts />}
         <div className="flex flex-wrap items-center gap-2">
         {/* The same profiles by status, drag a card to change it (pages/StatusBoardPage.jsx; off: ADAL_STATUS_BOARD=0). */}
         {boardOn() && <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" data-board-link onClick={() => navigate('/profiles/board')} title="The profiles in one column per status: drag a card to change her status">Board</Button>}
-        {shows('musaned_scan', phase, after) && !searching && !onPhone() && (<>
+        {shows('musaned_scan', listPhase, after) && !searching && !onPhone() && (<>
           <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={scanMusaned} disabled={scanning || (checkInfo?.running && !checkInfo?.quiet)}
             title={`Check for new selections on Musaned (by itself every ${checkInfo?.every_min || 60} minutes; Check now stops after ${checkInfo?.manual_limit_min || 10} minutes)`}>
             {scanning || (checkInfo?.running && !checkInfo?.quiet) ? 'Checking…' : 'Check now'}
@@ -297,6 +302,13 @@ export default function ProfilesPage() {
             </option>
           ))}
         </GlassSelect>
+
+        {flat && (
+          <GlassSelect className={`field col-span-2 sm:col-span-1 ${showFilters ? '' : 'hidden'}`} value={stageF} onChange={(e) => setStageF(e.target.value)} data-stage-filter>
+            <option value="">All stages</option>
+            {PHASES.map(([k, label]) => <option key={k} value={k}>{label}{phaseCounts[k] ? ` (${phaseCounts[k]})` : ''}</option>)}
+          </GlassSelect>
+        )}
 
         <button type="button" onClick={() => setShowFilters(v => !v)}
           className={`field !w-auto whitespace-nowrap !px-3 text-sm font-semibold ${activeCount ? 'border-teal-400 text-teal-700 dark:text-teal-300' : ''}`}>

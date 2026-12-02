@@ -20,6 +20,7 @@ import { shows } from '../lib/stageActions'
 import { markDone as markStepDone, untick, DONE_LABEL } from '../lib/markDone'
 import { useCan } from '../lib/staffPerms'
 import RunOnPc from './RunOnPc'
+import { simpleOn, wafidFit, FIT_ACTIONS } from '../lib/simpleActions'
 
 // What a paused run is waiting for, in words.
 const PAUSE_TEXT = {
@@ -660,7 +661,40 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
     </>)
   }
 
+  // The clean list (lib/simpleActions.js; off: adal-off "simple-actions"): one row a robot after Wafid FIT, one button.
+  const simple = simpleOn()
+  const simpleList = () => {
+    const rows = FIT_ACTIONS.map(([id, name]) => [workflows.find(w => w.id === id), name]).filter(([w]) => w)
+    return (
+      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700/60 dark:border-slate-700" data-simple-actions>
+        {rows.map(([w, name]) => {
+          const latest = w.latest, st = latest?.status
+          const live = ['running', 'paused', 'pending'].includes(st)
+          const word = sending[w.id] ? ['…', 'text-slate-500']
+            : st === 'running' ? ['Working', 'text-blue-700 dark:text-blue-400']
+            : st === 'paused' ? ['Needs you', 'text-amber-700 dark:text-amber-400']
+            : st === 'pending' ? ['In line', 'text-sky-700 dark:text-sky-400']
+            : st === 'done' ? ['✓ Done', 'text-emerald-700 dark:text-emerald-400']
+            : st === 'failed' ? ['Failed', 'text-red-600']
+            : null
+          return (
+            <li key={w.id} className="flex items-center gap-3 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white" title={w.description || w.name}>{name}</span>
+              {word && <span className={`shrink-0 text-[11px] font-semibold ${word[1]}`}>{word[0]}</span>}
+              <button type="button" data-run={w.id} disabled={!!sending[w.id]}
+                onClick={() => live ? openRun(latest.id) : start(w.id)}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 ${live ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-teal-600 hover:bg-teal-700'}`}>
+                {live ? 'Open' : st === 'done' ? 'Run again' : 'Run'}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
+
   if (loading || !phase) return null
+  if (simple && !wafidFit(phase)) return null
 
   const running = queue?.running || []
   const max = queue?.max || 3
@@ -708,7 +742,8 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
 
       {/* Each portal's login sits in its own box below (with its cards). */}
       {/* The journey, in order: each portal's actions in one box. */}
-      {stepping && (
+      {simple && simpleList()}
+      {!simple && stepping && (
         <div className="mb-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3 dark:border-teal-800 dark:bg-teal-900/10">
           <div className="flex items-center gap-1.5" aria-label={`Step ${step.n} of ${step.of}`}>
             {STEP_NAMES.map((name, i) => (
@@ -727,9 +762,9 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
           )}
         </div>
       )}
-      {stepping && GROUPS.map(forStage).filter(g => g.ids.length).map(g => renderGroup(g))}
+      {!simple && stepping && GROUPS.map(forStage).filter(g => g.ids.length).map(g => renderGroup(g))}
 
-      {!stepping && journey()}
+      {!simple && !stepping && journey()}
 
 
 

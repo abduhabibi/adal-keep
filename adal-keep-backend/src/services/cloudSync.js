@@ -1042,6 +1042,8 @@ export async function runCall(db, agency, c) {
     if (suspendedDevices.has(c.device_id)) throw Object.assign(new Error('This device was suspended by the main PC'), { code: 403 })
     if (!allowedFrom(deviceNames.get(c.device_id), method, p)) throw Object.assign(new Error('Not from a phone: do this on the main PC.'), { code: 403 })
     const who = whoHeaders(deviceNames, c.device_id)
+    // The employee signed in on that phone (routes/phoneStaff.js): her key goes along (checked by staffRoles.js). Off: ADAL_PHONE_STAFF=0.
+    if (c.staff && process.env.ADAL_PHONE_STAFF !== '0') Object.assign(who, { 'X-Adal-Phone': '1', 'X-Adal-Phone-Staff': c.staff })
     // An upload from a phone while the PC is on: done now, with the PC's real answer.
     const up = method === 'POST' && c.body?.__upload
     // A new profile carries the phone's own number for her: made once only, even

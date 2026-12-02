@@ -13,6 +13,9 @@ import Button from '../components/shared/Button'
 import Modal from '../components/shared/Modal'
 import EmployeePassword from '../components/EmployeePassword'
 import { onPhone } from '../lib/phoneMode'
+import { phoneStaffOn, phoneSignIn } from '../lib/phoneStaff'
+import { pcLive } from '../cloud/live'
+import { cloudRpc } from '../cloud/adapter'
 import StaffRoles from '../components/StaffRoles'
 import { usePerms } from '../lib/staffPerms'
 
@@ -181,14 +184,18 @@ export default function EmployeesPage() {
 
   /** One click — bind this PC, no password */
   const openGate = async (emp, password) => {
-    if (phone) return toast('On the phone you work as the person signed in on the PC', { icon: 'ℹ️' })
+    if (phone && !phoneStaffOn()) return toast('On the phone you work as the person signed in on the PC', { icon: 'ℹ️' })
     setGateLoading(true)
     try {
-      const res = await api.post('/employees/device-login', {
-        employeeId: emp.id,
-        deviceSerial: getDeviceSerial(),
-        ...(password ? { password } : {}),
-      })
+      // On the phone (lib/phoneStaff.js): her own password, checked by the PC (or online when it is off); this PC's own
+      // signed-in person is never changed by it.
+      const res = phone
+        ? { data: { user: await phoneSignIn(emp, password, { pcLive, post: api.post, rpc: cloudRpc }) } }
+        : await api.post('/employees/device-login', {
+          employeeId: emp.id,
+          deviceSerial: getDeviceSerial(),
+          ...(password ? { password } : {}),
+        })
       setPw(null)
       setShowStaff(false)
       const u = { ...emp, ...(res.data?.user || {}) }
@@ -556,7 +563,9 @@ export default function EmployeesPage() {
     <div className="animate-fade-up space-y-6">
       <PageHeader
         title="ሰራተኞች"
-        subtitle={phone
+        subtitle={phone && phoneStaffOn() && active?.on_phone
+          ? `Signed in on this phone as ${active.name}`
+          : phone
           ? (pcPerson ? `This phone works as ${pcPerson.name} (${pcPerson.role}), signed in on the PC` : pcPerson === false ? 'No one is signed in on the PC: this phone can look, not change' : '')
           : active ? `Signed in as ${active.name}` : 'Signed out: you can look, not change. Click your card and type your password to sign in.'}
         action={

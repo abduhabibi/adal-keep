@@ -43,3 +43,29 @@ test('at start: 1 window, 5 tabs — an extra window merged in, the first blank 
   assert.equal(await T.ensureSiteTabs(b, { log: () => {} }).then(x => x.length), 0, 'a second round opens none')
   assert.equal((await count()).windows, 1)
 })
+
+test('a Companion\'s browser driven from this PC: one window, its own 5 tabs too (never mixed with this PC\'s)', { skip: !CHROME && 'no Chrome', timeout: 60000 }, async (t) => {
+  const T = await import('../src/services/siteTabs.js')
+  const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(`<body>${q.url}</body>`) })
+  await new Promise(r => srv.listen(0, '0.0.0.0', r))
+  const port = srv.address().port
+  const mk = (key, n) => ({ key, name: key, start: `http://127.0.0.${n}:${port}/`, host: new RegExp(`^127\\.0\\.0\\.${n}$`), out: null })
+  const saved = T.STANDING.splice(0, 5, mk('musaned', 2), mk('wafid', 3), mk('mofa', 4), mk('tasheer', 5), mk('lmis', 6))
+  const pp = (await import('puppeteer-core')).default
+  const tmps = [0, 1].map(() => fs.mkdtempSync(path.join(os.tmpdir(), 'adal-onewin-')))
+  const [here, comp] = await Promise.all(tmps.map(d => pp.launch({ executablePath: CHROME, headless: true, userDataDir: d, args: ['--no-first-run', '--disable-gpu'] })))
+  t.after(async () => { T.STANDING.splice(0, 5, ...saved); await here.close().catch(() => {}); await comp.close().catch(() => {}); srv.close(); tmps.forEach(rmTmp) })
+  const c = await comp.target().createCDPSession()
+  await c.send('Target.createTarget', { url: `http://127.0.0.4:${port}/`, newWindow: true })
+  await new Promise(r => setTimeout(r, 800))
+  // Both at once: neither round holds the other back.
+  const [a, b] = await Promise.all([T.ensureSiteTabs(here, { log: () => {} }), T.companionSiteTabs(comp, { log: () => {} })])
+  assert.equal(a.length, 5); assert.equal(b.length, 4, 'the Companion\'s Enjaz tab was already there')
+  const wins = new Set(), tabs = []
+  for (const tg of comp.targets().filter(x => x.type() === 'page')) { wins.add((await c.send('Browser.getWindowForTarget', { targetId: tg._targetId })).windowId); tabs.push(tg.url()) }
+  assert.equal(wins.size, 1, 'one window on the Companion'); assert.equal(tabs.length, 5, tabs.join(', '))
+  assert.equal(here.targets().filter(x => x.type() === 'page').length, 5)
+  process.env.ADAL_COMPANION_SITE_TABS = '0'
+  assert.deepEqual(await T.companionSiteTabs(comp), [])
+  delete process.env.ADAL_COMPANION_SITE_TABS
+})

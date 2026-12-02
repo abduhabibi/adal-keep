@@ -1254,6 +1254,7 @@ func startSelfUpdate(root string) *updater {
 		addPeerRoutes(mux, root)  // its copy and server for the other Companions (peers.go)
 		go http.Serve(ln, mux)
 		go announceRobot()
+		watchRobotWindow(root) // headless or out of sight → the one open window (robot_window.go)
 		go probeNetwork()
 	} else {
 		log.Printf("⚠️ this PC's own routes (:%d): %v", lanHTTPPort, err)

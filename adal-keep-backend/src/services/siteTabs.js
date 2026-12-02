@@ -45,7 +45,9 @@ const pagesNow = async (browser) => {
   } catch { return [] }
 }
 
-const standing = new Map()   // site key → the target id of the standing tab opened here
+// site key → the target id of the standing tab opened here, for each browser (this PC's, a Companion's: never mixed)
+const standingOf = new WeakMap()
+const standingIn = (b) => { let m = standingOf.get(b); if (!m) standingOf.set(b, m = new Map()); return m }
 
 /**
  * One tab a site: a site's extra tabs close — the signed-in one stays (else the oldest). Never a run's, a borrowed or
@@ -101,16 +103,16 @@ async function spareBlank(browser) {
 // One round at a time (2026-12-01: on a busy PC a round still opening its tabs — each a few seconds — met the next one,
 // which opened the sites the first had not reached yet: Tasheer twice). A round that finds another still going opens
 // none. Off: ADAL_SITE_TAB_ONE_ROUND=0.
-let roundGoing = null
+const roundGoing = new WeakSet()   // (a browser each: a Companion's round never holds this PC's back)
 export async function ensureSiteTabs(browser, opts = {}) {
-  if (process.env.ADAL_SITE_TAB_ONE_ROUND === '0') return ensureSiteTabsNow(browser, opts)
-  if (roundGoing) return []
-  roundGoing = ensureSiteTabsNow(browser, opts)
-  try { return await roundGoing } finally { roundGoing = null }
+  if (process.env.ADAL_SITE_TAB_ONE_ROUND === '0' || !browser) return ensureSiteTabsNow(browser, opts)
+  if (roundGoing.has(browser)) return []
+  roundGoing.add(browser)
+  try { return await ensureSiteTabsNow(browser, opts) } finally { roundGoing.delete(browser) }
 }
 async function ensureSiteTabsNow(browser, { log = (m) => console.log('[site-tabs] ' + m), sites = STANDING } = {}) {
   if (!siteTabsOn() || !browser) return []
-  const opened = []
+  const opened = [], standing = standingIn(browser)
   try {
     const { newRunTab } = await import('./browser.js')
     const { setupTab } = await import('./tabManager.js')
@@ -203,6 +205,18 @@ export function startSiteTabs() {
 // The browser that holds the standing tabs is never quit for memory: blank and error tabs and a site's second tab that
 // is not signed in close (never a run's, a borrowed one, one on the screen, or one a person touched in 10 minutes),
 // and every tab drops its caches and its unused JavaScript memory. Off: ADAL_MEMORY_SHRINK=0 (quit as before).
+/**
+ * A Companion's robot browser, driven from this PC (remoteBrowsers.js): one window, the 5 site tabs there too (the owner,
+ * 2026-12-02: "1 window with 5 tabs in it"), once each time this PC connects to it. adal-companion first makes it the
+ * one open window (robot_window.go). Off: ADAL_COMPANION_SITE_TABS=0.
+ */
+export async function companionSiteTabs(browser, { name = 'a Companion', log = (m) => console.log(`[site-tabs] ${name}: ${m}`) } = {}) {
+  if (!siteTabsOn() || process.env.ADAL_COMPANION_SITE_TABS === '0' || !browser) return []
+  await (await import('./browser.js')).oneWindowOnly(browser, { log }).catch(() => {})
+  await oneTabPerSite(browser, { log }).catch(() => {})
+  return ensureSiteTabs(browser, { log })
+}
+
 export const shrinkOn = (env = process.env) => siteTabsOn(env) && env.ADAL_MEMORY_SHRINK !== '0'
 export const CRITICAL_FREE_MB = () => Number(process.env.ADAL_CRITICAL_FREE_MB) || 250
 const PERSON_MS = 10 * 60e3

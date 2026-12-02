@@ -218,6 +218,8 @@ export async function browserForDevice(id, { quiet = false } = {}) {
     b.on('disconnected', () => { clearInterval(beat); lost.set(id, Date.now()); if (conns.get(id) === p) conns.delete(id) })
     await patchUploads(b)
     console.log(`[remote-browser] connected to ${d.name}'s Adal Browser (${d.ip}): ${took.join(', ')}`)
+    // There too: one window, the 5 site tabs (siteTabs.companionSiteTabs; off: ADAL_COMPANION_SITE_TABS=0).
+    setTimeout(() => import('./siteTabs.js').then(S => S.companionSiteTabs(b, { name: d.name })).catch(() => {}), 3000).unref?.()
     return b
   })()
   conns.set(id, p)

@@ -263,7 +263,7 @@ function startLicencePublisher() {
 }
 async function followLicence() {
   const sub = await import('../subscription.js')
-  sub.followAgencyLicence(() => ({ licence: node.roles.licence(), cutOff: node.cutOff }))
+  sub.followAgencyLicence(() => ({ licence: node.roles.licence(), cutOff: node.cutOff, me: node.roles.me }))   // me: its own word is not another PC's (adalLock.js)
 }
 
 // ── Routes ──────────────────────────────────────────────────────────────────

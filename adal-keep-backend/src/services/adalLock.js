@@ -100,6 +100,7 @@ export const lockedAgencyNumbers = () => Object.keys(kept()).filter(n => agencyF
 
 // ── Locked or not ───────────────────────────────────────────────────────────
 let held = null   // the last signed lock seen while running
+const saidOld = {}
 const word = (x) => ({ at: x.at || null, note: x.note || '' })
 let saidAt = 0
 export function say(where, e) { if (Date.now() - saidAt > 60000) { saidAt = Date.now(); console.warn(`[licence] ${where}: ${e?.message || e} — Adal Keep stays open`) } }
@@ -109,15 +110,28 @@ export function say(where, e) { if (Date.now() - saidAt > 60000) { saidAt = Date
  * signed lock already seen stays while that part cannot be read.
  *   pc   gives this PC's number;  follow  gives {licence, cutOff} on a Companion, or null
  */
+// A lock kept from another PC's licence (agency-license.json) counts only while the PC that hands out the agency's
+// licence does not say, now, that the agency is open (the owner, 2026-12-02: "never lock any agency unless Adal Admin's
+// Lock button was pressed"). That PC weighs the same kept locks itself before it says so, and Adal's lock of THIS PC
+// (its own licence) always locks. An old kept lock whose Unlock had not reached this PC locked it until the Unlock came.
+// Off: ADAL_LOCK_LIVE_WORD=0 (every kept lock locks, as before).
+const liveWordOn = () => process.env.ADAL_LOCK_LIVE_WORD !== '0'
 export function lockNow({ pc, follow }) {
-  let failed = false, lock = null, cut = null
+  let failed = false, lock = null, cut = null, open = false
   try {
     const f = follow?.() || null
     cut = f?.cutOff || null
     if (f?.licence?.adal) keepAgencyLicense(f.licence.adal)
+    // The agency's word now (signed by the agency's PCs): "not suspended", and its own Adal file says so too.
+    const l = f?.licence
+    open = liveWordOn() && !!l && l.suspended === false && !(l.adal?.license?.suspended) && !!l.from && l.from !== f.me   // another PC's word, not its own
   } catch (e) { say('the main PC\'s word', e) }
   try { const own = licenseNow(pc())?.suspended; if (own) lock = word(own) } catch (e) { failed = true; say('this PC\'s licence', e) }
-  if (!lock) try { const [n] = lockedAgencyNumbers(); if (n) lock = word(agencyFiles[n].license.suspended) } catch (e) { failed = true; say('the agency\'s licence', e) }
+  if (!lock) try {
+    const [n] = lockedAgencyNumbers()
+    if (n && open) { if (!saidOld[n]) { saidOld[n] = 1; console.log(`[licence] an older lock kept from PC ${n} is not used: the agency's licence says it is open now`) } }
+    else if (n) lock = word(agencyFiles[n].license.suspended)
+  } catch (e) { failed = true; say('the agency\'s licence', e) }
   if (lock) return (held = lock)
   if (failed && held) return held
   held = null

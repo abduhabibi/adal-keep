@@ -7,6 +7,7 @@
  * A QR stays as the fallback (another phone's camera). The bell's "WhatsApp is
  * no longer linked" notice opens this page: the same one tap links it again.
  */
+import { onDataChange } from '../lib/changes'
 import { Say } from '../lib/shortWords'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -40,6 +41,7 @@ export default function WhatsAppLinkPage() {
     // The PC opens WhatsApp's page now: by the time the button is pressed the code comes at once.
     wa.post('/whatsapp/prepare').catch(() => {})
   }, [])
+  useEffect(() => onDataChange(['whatsapp_state'], load, 0), [])   // told the moment the state changes (ADAL_WA_PUSH=0 off)
   const linking = ['starting', 'code', 'signing-in', 'qr'].includes(s?.status)
   useEffect(() => {
     const t = setInterval(() => { load(); setNow(Date.now()) }, s?.status === 'ready' ? 15000 : 1500)

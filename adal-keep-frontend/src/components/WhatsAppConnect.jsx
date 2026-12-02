@@ -6,6 +6,7 @@
  * This computer's own WhatsApp on: its own card signs in, this one stays out of the way.
  * Off: ADAL_WA_GATE=0 on the main PC (the cv-log answer carries gate: false).
  */
+import { onDataChange } from '../lib/changes'
 import { Say } from '../lib/shortWords'
 import { Component, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -29,6 +30,8 @@ function Connect({ onReady }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const load = () => wa.get('/whatsapp').then(r => setS(r.data)).catch(e => setS({ status: 'failed', error: err(e) }))
+  // WhatsApp says its state changed (QR, code, READY): asked at once, not at the next look (off: ADAL_WA_PUSH=0 on the PC).
+  useEffect(() => onDataChange(['whatsapp_state'], load, 0), [])
   useEffect(() => {
     load()
     wa.get('/whatsapp/own').then(r => setOwn(r.data)).catch(() => setOwn(false))

@@ -109,6 +109,7 @@ router.post('/profiles/:id/whatsapp/send', async (req, res) => {
 router.post('/profiles/:id/whatsapp/close', async (req, res) => { try { await onChosen(req.app.locals.db, Number(req.params.id)); res.json(await sendsOf(req.app.locals.db, req.params.id)) } catch (e) { fail(res, e) } })
 
 // CVs → WhatsApp: the ones not chosen yet, and many at once.
+router.get('/whatsapp/notices-log', async (req, res) => { try { const m = await import('../services/waNoticeLog.js'); res.json({ enabled: m.noticeLogOn(), rows: m.noticeLogOn() ? m.readNoticeLog(Number(req.query.limit) || 100) : [] }) } catch (e) { fail(res, e) } })
 router.get('/whatsapp/available', async (req, res) => { try { res.json(await available(req.app.locals.db, who(req))) } catch (e) { fail(res, e) } })
 router.get('/whatsapp/bulk', (req, res) => res.json(bulk[who(req)] || { running: false }))
 router.post('/whatsapp/bulk', async (req, res) => {

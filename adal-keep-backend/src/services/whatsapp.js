@@ -778,6 +778,7 @@ async function keepConnected() {
   }
   oneAccount().forEach((key, i) => setTimeout(async () => {
     const s = session(key), st = stateOf(key).status
+    import('./waWatch.js').then(m => m.noteState(dbRef, key, st, { error: s.state.error || '' })).catch(() => {})   // told when it stays down (ADAL_WA_DROP_NOTICE=0 off)
     const today = new Date().toLocaleDateString('en-CA')
     const n = readNote()
     if (st === 'ready' && s.client && new Date().getHours() >= DAILY_FROM && (n.daily || {})[key] !== today && !Object.values(bulk).some(b => b?.running)) {
@@ -818,6 +819,7 @@ export function startWhatsApp(db) {
   const n = readNote()
   // Before accounts.json: the one account in Adal Keep's Brave.
   if (!n.on?.length && fs.existsSync(path.join(BACKEND, 'data', 'whatsapp-on'))) { n.brave ||= 'owner'; n.on = ['owner']; writeNote(n) }
+  import('./waWatch.js').then(async m => { for (const f of fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(x => /^bulk-.*\.json$/.test(x)) : []) await m.interruptedBulk(db, path.join(DIR, f)) }).catch(() => {})   // a send cut by the last restart is told once
   setTimeout(() => keepConnected().catch(e => console.warn('[whatsapp]', e.message)), 10_000)
   setInterval(() => keepConnected().catch(e => console.warn('[whatsapp]', e.message)), 30_000).unref?.()
   setInterval(() => closeChosenSends().catch(() => {}), 30 * 60_000).unref?.()
@@ -1099,6 +1101,22 @@ async function whoRow(db, by, from) {
 // short pause (0.4-1.0 s) between different chats, the long one only between messages to the SAME chat; every template's PDF drawn
 // at once at the start; the file encoded once per template. Photos and PDFs are never resized or recompressed.
 export const waFast = () => process.env.ADAL_WA_FAST !== '0'
+
+// No double sends (review 2026-12-02, ADAL_WA_NO_DOUBLE=0 off): two sends of the same CV to the same agent at the same moment (a double click,
+// the phone and the PC, a bulk beside a single) both saw "not sent yet" and both sent. A send in flight is now known in this process, and
+// a send that WhatsApp accepted but whose record could not be written (the database busy) is written again, then said out loud.
+export const noDoubleOn = () => process.env.ADAL_WA_NO_DOUBLE !== '0'
+const inFlight = new Set()
+export const _inFlightForTests = inFlight
+export async function recordSend(db, row, tries = 4, wait = 400) {
+  let last
+  for (let i = 0; i < (noDoubleOn() ? tries : 1); i++) {
+    try { await db('whatsapp_sends').insert(row); return true } catch (e) { last = e; if (i < tries - 1) await new Promise(r => setTimeout(r, wait * (i + 1))) }
+  }
+  console.error(`[whatsapp] sent (${row.status}) but NOT recorded — profile ${row.profile_id} agent ${row.agent_id}: ${last?.message}`)
+  if (!noDoubleOn()) throw last
+  return false
+}
 /** The pause after a message, in ms: `same` = the next message goes to the same chat, `last` = nothing follows. */
 export const sendPace = (fast, { same = false, last = false } = {}, rnd = Math.random) =>
   !fast ? 1500 + rnd() * 1500 : last ? 0 : same ? 1500 + rnd() * 1500 : 400 + rnd() * 600
@@ -1143,19 +1161,24 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
     for (const tid of tids) {
       const already = await db('whatsapp_sends').where({ profile_id: p.id, agent_id: a.id, template_id: tid, status: 'sent' }).first()
       if (already) { out.push({ agent: a.name, template_id: tid, ok: true, already: true }); continue }
-      const row = { profile_id: p.id, agent_id: a.id, template_id: tid, chat_id: a.chat_id, user_key: key, sent_at: new Date().toISOString(), ...await whoRow(db, by, from) }
+      const lock = `${p.id}|${a.id}|${tid}`
+      if (noDoubleOn()) {
+        if (inFlight.has(lock)) { out.push({ agent: a.name, template_id: tid, ok: true, already: true, note: 'it is being sent right now' }); continue }
+        inFlight.add(lock)
+      }
+      const row = { profile_id: p.id, agent_id: a.id, template_id: tid, chat_id: a.chat_id, user_key: key, sent_at: new Date().toISOString(), ...await whoRow(db, by, from).catch(() => ({})) }
       try {
         if (!made.has(tid)) made.set(tid, cvFor(db, p, tid))
         const f = await made.get(tid)
         let media = fast ? encoded.get(tid) : null
         if (!media) { media = wweb.MessageMedia.fromFilePath(f.path); media.filename = f.original_name; if (fast) encoded.set(tid, media) }
         const msg = await c.sendMessage(a.chat_id, media, { sendMediaAsDocument: true, caption: await (await import('./waAgentPage.js')).captionFor(db, a, `${p.full_name}${p.passport_number ? ' · ' + p.passport_number : ''}`) })
-        await db('whatsapp_sends').insert({ ...row, message_id: msgIdOf(msg), status: 'sent' })
-        out.push({ agent: a.name, template_id: tid, ok: true })
+        const saved = await recordSend(db, { ...row, message_id: msgIdOf(msg), status: 'sent' })
+        out.push({ agent: a.name, template_id: tid, ok: true, ...(saved ? {} : { warning: 'sent, but the record could not be saved' }) })
       } catch (e) {
-        await db('whatsapp_sends').insert({ ...row, status: 'failed', error: String(e?.message || e).slice(0, 300) })
+        await recordSend(db, { ...row, status: 'failed', error: String(e?.message || e).slice(0, 300) }).catch(() => {})
         out.push({ agent: a.name, template_id: tid, ok: false, error: String(e?.message || e) })
-      }
+      } finally { inFlight.delete(lock) }
       { const lastOne = tid === tids[tids.length - 1]; const more = fast && lastOne && !video && agents[agents.length - 1] === a; const ms = sendPace(fast, { same: !lastOne, last: more }); if (ms) await new Promise(r => setTimeout(r, ms)) }   // a person's pace
     }
     // Her self video goes with her CV, once per agent (taken back with it when she is chosen).
@@ -1171,6 +1194,8 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
         await db('whatsapp_sends').insert({ ...vrow, message_id: msgIdOf(msg), status: 'sent' })
         out.push({ agent: a.name, video: true, ok: true })
       } catch (e) {
+        // (the record of a video that did not go: before, only the answer to this click knew)
+        if (noDoubleOn()) await recordSend(db, { ...vrow, status: 'failed', error: `video: ${String(e?.message || e)}`.slice(0, 300) }).catch(() => {})
         out.push({ agent: a.name, video: true, ok: false, error: `video: ${String(e?.message || e)}` })
       }
       { const ms = sendPace(fast, { last: agents[agents.length - 1] === a }); if (ms) await new Promise(r => setTimeout(r, ms)) }
@@ -1196,9 +1221,13 @@ export function sendMany(db, key, profileIds, agentIds, by = '', from = '') {
     return b
   }
   const b = bulk[key] = { running: true, total: profileIds.length, done: 0, sent: 0, failed: 0, current: '', errors: [], jobs: [job] }
+  const BULK_FILE = path.join(DIR, `bulk-${key}.json`)
+  const left = () => [...(b.jobs.flatMap(j => j.ids)), ...(b.cur?.slice(b.curAt) || [])]
+  const keep = () => { import('./waWatch.js').then(m => m.saveBulk(BULK_FILE, { key, remaining: left(), by, from })).catch(() => {}) }
   ;(async () => {
     while (b.jobs.length) {
       const { ids, agents, by, from } = b.jobs.shift()
+      b.cur = ids; b.curAt = 0; keep()
       for (const id of ids) {
         let name = ''
         try {
@@ -1208,9 +1237,10 @@ export function sendMany(db, key, profileIds, agentIds, by = '', from = '') {
           b.sent += r.filter(x => x.ok && !x.already && !x.video).length
           for (const x of r.filter(x => !x.ok)) { b.failed++; b.errors.push(`${name}: ${x.agent} — ${x.error}`) }
         } catch (e) { b.failed++; b.errors.push(`${name}: ${e.message}`) }
-        b.done++
+        b.done++; b.curAt++; keep()
       }
     }
+    import('./waWatch.js').then(m => m.clearBulk(BULK_FILE)).catch(() => {})
     b.running = false; b.current = ''; b.finished_at = new Date().toISOString()
   })()
   return b
@@ -1375,6 +1405,7 @@ export async function chosenAgentOf(db, p) {
 }
 const herLines = (p) => [p.full_name && `👤 ${p.full_name}`, p.passport_number && `🛂 ${p.passport_number}`].filter(Boolean).join('\n')
 
+const noticeLog = (e) => { import('./waNoticeLog.js').then(m => m.logNotice(e)).catch(() => {}) }   // a record of each notice (ADAL_WA_NOTICE_LOG=0 off)
 export function notifyMany(db, key, { profileIds = [], to = 'agent', text = '', audio = null } = {}, by = '') {
   if (notices[key]?.running) throw new Error('Still sending the last message — wait until it finishes')
   const c = ready(key)
@@ -1401,6 +1432,7 @@ export function notifyMany(db, key, { profileIds = [], to = 'agent', text = '', 
           if (voice) await c.sendMessage(ag.chat, voice, asVoice ? { sendAudioAsVoice: true } : { sendMediaAsDocument: false })
           n.sent++
           n.done++
+          noticeLog({ key, by, to, profile_id: id, name, ok: true, text })
           await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500))
           continue
         }
@@ -1412,7 +1444,8 @@ export function notifyMany(db, key, { profileIds = [], to = 'agent', text = '', 
         if (words) await c.sendMessage(chat._serialized, words)
         if (voice) await c.sendMessage(chat._serialized, voice, asVoice ? { sendAudioAsVoice: true } : { sendMediaAsDocument: false })
         n.sent++
-      } catch (e) { n.failed++; n.errors.push(`${name || '#' + id}: ${String(e?.message || e)}`) }
+        noticeLog({ key, by, to, profile_id: id, name, ok: true, text })
+      } catch (e) { n.failed++; n.errors.push(`${name || '#' + id}: ${String(e?.message || e)}`); noticeLog({ key, by, to, profile_id: id, name, ok: false, error: String(e?.message || e).slice(0, 200), text }) }
       n.done++
       await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500)) // a person's pace
     }

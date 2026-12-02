@@ -24,6 +24,7 @@ import { prefetchProfile, prefetchRecent } from '../lib/profileCache'
 import { cachedGet } from '../lib/deviceCache'
 import { onPhone } from '../lib/phoneMode'
 import { simpleOn, fiveOn, FIVE, fiveOf, fiveCounts } from '../lib/simpleActions'
+import { checkOn } from '../lib/profileChecksOn'
 import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
 import { waPageOn } from '../lib/waPage'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
@@ -361,9 +362,17 @@ export default function ProfilesPage() {
               : 'የሰነዶች እና የሁኔታ ክትትል ለመጀመር የደንበኛ ፕሮፋይል ያክሉ።'
           }
           action={
-            <Button onClick={() => navigate('/profiles/new')}>
-              ፕሮፋይል ፍጠር
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {/* Found nothing because of a search or a filter: one press shows everyone again (review 2026-12-02; off: ?adal_off=emptyclear). */}
+              {checkOn('emptyclear') && (query || status !== 'all' || brokerId || filtering || step) && (
+                <Button variant="secondary" data-empty-clear onClick={() => { setQuery(''); clear(); setStep?.(''); setSearchParams(new URLSearchParams(), { replace: true }) }}>
+                  Show all profiles
+                </Button>
+              )}
+              <Button onClick={() => navigate('/profiles/new')}>
+                ፕሮፋይል ፍጠር
+              </Button>
+            </div>
           }
         />
       ) : (

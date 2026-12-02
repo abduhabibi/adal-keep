@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/gen-rtl.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "build:demo": "vite build --mode demo",

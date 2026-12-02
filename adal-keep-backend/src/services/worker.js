@@ -238,6 +238,15 @@ async function executeRun(db, page, job) {
   // Cancelled while it was waiting for the browser: never start it.
   if (isCancelled(runId)) { await handleCancelled(); return false }
 
+  // The robots' self-test (robotSelfTest.js): no girl, no profile — its tab, a page read only, held, done.
+  if (job.workflow_id === 'robot_selftest') {
+    const r = await (await import('./robotSelfTest.js')).selfTestRun(page, { runId, log: onLog, holdMs: Number(JSON.parse(job.context || '{}').hold_ms) || 60000 })
+    const now = new Date().toISOString()
+    await db('automation_queue').where('id', runId).update(r.ok ? { status: 'done', pause_reason: r.reason, finished_at: now, updated_at: now } : { status: 'failed', pause_reason: r.error, finished_at: now, updated_at: now })
+    console.log(`[worker] run #${runId} (self-test): ${r.ok ? r.reason : 'FAILED — ' + r.error}`)
+    return false
+  }
+
   const profile = await db('profiles').where('id', job.profile_id).first()
   if (!profile) throw new Error('Profile not found')
 

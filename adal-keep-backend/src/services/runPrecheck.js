@@ -90,7 +90,7 @@ export async function precheck(db, job, { pc = os.hostname(), probes = {} } = {}
     // The girl: what the step needs (the task gate's own rules, this run itself not counted).
     const profile = probes.girl !== undefined ? probes.girl : await db('profiles').where('id', job.profile_id).first('id', 'full_name', 'passport_number', 'musaned_stage').catch(() => null)
     const { notNeeded } = await import('./taskGate.js')
-    const why = notNeeded({ workflowId: job.workflow_id, profile, open: [], done: [] })
+    const why = job.workflow_id === 'robot_selftest' ? '' : notNeeded({ workflowId: job.workflow_id, profile, open: [], done: [] })   // (the robots' self-test: no girl)
     if (why) return fail('girl', `${profile?.full_name || 'She'}: ${why} — fix her profile, then press Start`)
     // Google said "Try again later" on Musaned's tick box in this office: its runs wait (signInGate.js).
     if (key === 'musaned') {

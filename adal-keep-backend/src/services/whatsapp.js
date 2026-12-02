@@ -1180,22 +1180,6 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
   return out
 }
 
-/**
- * For each active agent of this WhatsApp: the girls whose CV is ready to go to that agent and has not gone yet
- * (the same girls `available` lists: in Waiting, CV made), so a person picks and sends from the agent's own list.
- * ADAL_WA_AGENT_BOARD=0: the route says it is off.
- */
-export const agentBoardOn = () => process.env.ADAL_WA_AGENT_BOARD !== '0'
-export async function agentsReady(db, key) {
-  const girls = await available(db, key)
-  const ids = girls.map(g => g.id)
-  const sent = ids.length ? await db('whatsapp_sends').whereIn('profile_id', ids).where('status', 'sent').select('agent_id', 'profile_id') : []
-  const done = new Map()
-  for (const r of sent) { if (!done.has(r.agent_id)) done.set(r.agent_id, new Set()); done.get(r.agent_id).add(r.profile_id) }
-  const agents = (await agentsOf(db, key).andWhere('active', 1).orderBy('name')).map(agentRow)
-  return agents.map(a => ({ id: a.id, name: a.name, ready: girls.filter(g => !(done.get(a.id)?.has(g.id))).map(g => ({ id: g.id, full_name: g.full_name, passport_number: g.passport_number })) }))
-}
-
 /** Many profiles at once (CVs → WhatsApp), in the background; `bulk[key]` tells how far. */
 export const bulk = {}
 /**

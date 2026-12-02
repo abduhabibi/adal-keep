@@ -109,12 +109,6 @@ router.post('/profiles/:id/whatsapp/send', async (req, res) => {
 router.post('/profiles/:id/whatsapp/close', async (req, res) => { try { await onChosen(req.app.locals.db, Number(req.params.id)); res.json(await sendsOf(req.app.locals.db, req.params.id)) } catch (e) { fail(res, e) } })
 
 // CVs → WhatsApp: the ones not chosen yet, and many at once.
-router.get('/whatsapp/agents/ready', async (req, res) => {
-  try {
-    const m = await import('../services/whatsapp.js')
-    res.json(m.agentBoardOn() ? { enabled: true, agents: await m.agentsReady(req.app.locals.db, who(req)) } : { enabled: false, agents: [] })
-  } catch (e) { fail(res, e) }
-})
 router.get('/whatsapp/available', async (req, res) => { try { res.json(await available(req.app.locals.db, who(req))) } catch (e) { fail(res, e) } })
 router.get('/whatsapp/bulk', (req, res) => res.json(bulk[who(req)] || { running: false }))
 router.post('/whatsapp/bulk', async (req, res) => {

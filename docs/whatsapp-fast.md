@@ -9,8 +9,6 @@
    time at the start (a failed one only fails its own sends), the file encoded once per template. Photos/PDFs are never resized or recompressed.
    Measured with the numbers of the code (mocks): 1 girl, 3 agents, 2 templates: idle pauses 13.5 s -> 8.15 s; 4 templates drawn in 121 ms instead of 480 ms.
    NOT measured on a real WhatsApp (no linked account here): the real send (upload) time of a PDF is WhatsApp's and the line's.
-3. **Ready for each agent** (`ADAL_WA_AGENT_BOARD=0` off). `GET /api/whatsapp/agents/ready`: for each active agent, the girls in Waiting with a CV that have not been
-   sent to that agent. The WhatsApp page shows "Ready for each agent": tick some or all, Send (the usual bulk send, to that agent only). Not unit-tested against a
-   real database (it needs the journey of each girl); the pieces it uses (`available`, `whatsapp_sends`) are the existing ones.
+3. (The per-agent list of ready girls moved to another session — wa-agent-profiles — and is not in this branch.)
 Tests: `tests/waFast.test.js`; the 17 existing WhatsApp tests pass. The quick gate failed ONE test, "in a real browser" (robotGuard), on its 60 s limit while
 the PC's load average was 35-50 (other sessions' runs); that file alone passes (52 s). Not caused by these files.

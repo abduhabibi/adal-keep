@@ -1,5 +1,5 @@
 // WhatsApp: the page is told the moment the state changes, a CV send loses its idle pauses, the templates' PDFs are drawn at once,
-// and each agent has its list of girls ready for it. Offs: ADAL_WA_PUSH=0, ADAL_WA_FAST=0, ADAL_WA_AGENT_BOARD=0.
+// Offs: ADAL_WA_PUSH=0, ADAL_WA_FAST=0.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as W from '../src/services/whatsapp.js'
@@ -47,8 +47,8 @@ test('the PDFs of all templates are drawn at the same time, a failure stays with
 })
 
 test('switches', () => {
-  process.env.ADAL_WA_FAST = '0'; process.env.ADAL_WA_AGENT_BOARD = '0'; process.env.ADAL_WA_PUSH = '0'
-  try { assert.equal(W.waFast(), false); assert.equal(W.agentBoardOn(), false); assert.equal(W.waPushOn(), false) }
-  finally { delete process.env.ADAL_WA_FAST; delete process.env.ADAL_WA_AGENT_BOARD; delete process.env.ADAL_WA_PUSH }
+  process.env.ADAL_WA_FAST = '0'; process.env.ADAL_WA_PUSH = '0'
+  try { assert.equal(W.waFast(), false); assert.equal(W.waPushOn(), false) }
+  finally { delete process.env.ADAL_WA_FAST; delete process.env.ADAL_WA_PUSH }
   assert.equal(W.waFast(), true)
 })

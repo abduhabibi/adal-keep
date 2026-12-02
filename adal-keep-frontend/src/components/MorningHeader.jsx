@@ -4,6 +4,7 @@ import Icon from './shared/Icon'
 import { ethiopianDate, greeting } from '../lib/ethiopic'
 import { getLang } from '../lib/i18n'
 import { w } from '../lib/shortWords'
+import { goingTo } from '../lib/placeKeeper'
 import './morningHeader.css'
 
 /**
@@ -36,7 +37,7 @@ function Header({ name, company, place }) {
       <div className="ak-morning-go">
         <Link to="/tasks" className="ak-pill-btn">ተግባሮች</Link>
         {place && (
-          <Link to={place.path} className="ak-morning-back">
+          <Link to={place.path} className="ak-morning-back" onClick={() => goingTo(place)}>
             <Icon name="continue" size={18} />
             <span className="min-w-0 truncate"><span>{w('ይቀጥሉ', 'ካቆሙበት ይቀጥሉ')}</span>{place.name ? <span translate="no"> · {place.name}</span> : null}</span>
           </Link>

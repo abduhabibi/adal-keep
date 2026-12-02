@@ -81,6 +81,7 @@ import contractsRouter from './src/routes/contracts.js'
 import embassyRouter from './src/routes/embassy.js'
 import pcAccessRouter from './src/routes/pcAccess.js'
 import userLoginRouter from './src/routes/userLogin.js'
+import lastPlaceRouter from './src/routes/lastPlace.js'
 import { networkGate, originOk } from './src/services/networkGate.js'
 import { trackUserUploads } from './src/services/userUploads.js'
 import whatsappRouter from './src/routes/whatsapp.js'
@@ -173,6 +174,7 @@ app.use(answerCache())
 app.use("/api", tenancyRouter)
 app.use('/api', pcAccessRouter)   // other computers ask to open Adal Keep; this PC answers
 app.use('/api', userLoginRouter)  // sign in with a username and password (off: ADAL_USER_LOGIN=0)
+app.use('/api', lastPlaceRouter)   // "Continue where you left off" kept on the PC too (off: ADAL_LAST_PLACE=0)
 app.use("/api", transitionsRouter)
 app.use('/api', notesRouter)         // the Notes page
 app.use('/api', clipboardRouter())   // the Paste button of a document box (services/clipboardRead.js)

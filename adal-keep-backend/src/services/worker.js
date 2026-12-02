@@ -1027,6 +1027,7 @@ export function pressedElsewhere(row, now = Date.now(), names = myNames()) {
   return now - new Date(row.updated_at || row.created_at || 0).getTime() < HAND_MS
 }
 export const pressedHereTag = () => `${PRESSED}${process.env.ADAL_PC_NAME || os.hostname()}`
+export const pressedHereTags = () => [...new Set([process.env.ADAL_PC_NAME, os.hostname()].filter(Boolean).map(n => `${PRESSED}${n}`))]
 let _pressedOnly = false
 /** A Companion while the main PC is on: only the runs pressed on it (adal-robots.mjs hereGate). */
 export function setPressedOnly(v) { _pressedOnly = !!v }
@@ -1071,9 +1072,10 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
     // a row's id are the slot of the PC that made it (sync/ids.js). Another PC's runs are never taken here.
     if (_ownSlot !== null) {
       // (Its own queue — or, the main PC on, only what was pressed on this PC: its own robots do that.)
-      const here = runWherePressed() ? pressedHereTag() : null
-      if (_pressedOnly && here) q.where('pause_reason', here)
-      else if (here) q.where(function () { this.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot]).orWhere('pause_reason', here) })
+      // (Its every name: ADAL_PC_NAME and its computer name — a press is tagged with the computer name, pressedPC.js.)
+      const here = runWherePressed() ? pressedHereTags() : null
+      if (_pressedOnly && here) q.whereIn('pause_reason', here)
+      else if (here) q.where(function () { this.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot]).orWhereIn('pause_reason', here) })
       else q.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot])
     }
     // The highest priority first (a person moved it up, Robot history → Waiting), then the oldest.
@@ -1092,7 +1094,7 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
       .andWhere('status', 'pending')
       .update({ status: 'running', started_at: now, updated_at: now, ...(String(row.pause_reason || '').startsWith(PRESSED) ? { pause_reason: null } : {}) })
     if (updated === 1) {
-      const pressedHere = _ownSlot !== null && String(row.pause_reason || '') === pressedHereTag()
+      const pressedHere = _ownSlot !== null && pressedHereTags().includes(String(row.pause_reason || ''))
       if (light) row = (await db('automation_queue').where('id', row.id).first()) || row   // the whole run, its log too
       // Pressed on this PC, done by its own robots: in its own browser, here (never driven from afar, never moved).
       if (pressedHere) { let c = {}; try { c = JSON.parse(row.context || '{}') } catch {} delete c.on_device; c.placed = 1; row = { ...row, context: JSON.stringify(c) }; console.log(`[worker] run #${row.id} was pressed on this PC: its own robots do it here`) }

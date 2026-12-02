@@ -13,7 +13,9 @@
  * Choosing a language reloads the page.
  */
 import { AR_FROM_ENGLISH } from './i18n/ar-from-english.js'
-import { LABELS } from './i18n/labels.js'
+import { LABELS as LABELS_BEFORE } from './i18n/labels.js'
+import { LABELS_1202 } from './i18n/labels-1202.js'
+import { off } from './offSwitch.js'
 
 export const LANGS = ['en', 'am', 'ar']
 const PC_KEY = 'adal-lang-v2'   // the PC's own choice (English until someone picks another)
@@ -382,6 +384,8 @@ const AM = {
   'Light': 'ብሩህ', 'Dark': 'ጨለማ', 'Gradient': 'ቅልመት', 'No wallpaper': 'የግድግዳ ምስል የለም', 'Upload wallpaper': 'የግድግዳ ምስል ስቀል',
 }
 const LATIN = /[A-Za-z]/
+// The review's labels (lib/i18n/labels-1202.js) first, so an earlier label of the same English wins. Off: ?adal_off=labels1202.
+const LABELS = off('labels1202') ? LABELS_BEFORE : [...LABELS_1202, ...LABELS_BEFORE]
 const AMHARIC = { ...Object.fromEntries(LABELS.filter(l => l[1]).map(l => [l[0], l[1]])) }
 const AM_ALL = { ...AM, ...AMHARIC }
 const GOV_AM = [[/ሙሳነድ/g, 'Musaned'], [/ዋፊድ/g, 'Wafid'], [/ኤልኤምአይኤስ/g, 'LMIS']]

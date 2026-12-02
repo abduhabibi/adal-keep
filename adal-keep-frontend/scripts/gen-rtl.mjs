@@ -67,5 +67,14 @@ for (const bp of Object.keys(BP)) if (group.has(bp)) out += `@media (min-width:$
 out += '@media (min-width:768px){\nhtml[dir="rtl"] .md\\:translate-x-0{--tw-translate-x:0px}\n}\n'
 // the page itself
 out += 'html[dir="rtl"] body{direction:rtl}\nhtml[dir="rtl"] [translate="no"]{unicode-bidi:plaintext}\n'
-fs.writeFileSync(path.join(SRC, 'rtl.css'), out)
-console.log(`rtl.css: ${rules.size} rules`)
+// --check: only say whether rtl.css is as the pages need it (the test rtlFresh.test.js); exit 1 when it is behind.
+if (process.argv.includes('--check')) {
+  const now = fs.existsSync(path.join(SRC, 'rtl.css')) ? fs.readFileSync(path.join(SRC, 'rtl.css'), 'utf8') : ''
+  const missing = out.split('\n').filter(l => l.startsWith('html[dir') && !now.includes(l))
+  if (missing.length) { console.log(`rtl.css is behind — ${missing.length} rule(s) missing:\n${missing.join('\n')}`); process.exit(1) }
+  console.log(`rtl.css: up to date (${rules.size} rules)`)
+} else if (process.env.ADAL_RTL_GEN === '0') console.log('rtl.css: not made again (ADAL_RTL_GEN=0)')
+else {
+  fs.writeFileSync(path.join(SRC, 'rtl.css'), out)
+  console.log(`rtl.css: ${rules.size} rules`)
+}

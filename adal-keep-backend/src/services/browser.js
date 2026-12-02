@@ -681,7 +681,34 @@ export async function frameReady(page, { ms = 10000 } = {}) {
     }
   }
 }
-export async function newRunTab(browser, space = null, opts = {}) { return frameReady(await newRunTabNow(browser, space, opts)) }
+/**
+ * A run's tab whose frame comes and goes (2026-12-02, Musaned on Adal Nuzla in DESKTOP-10RD4GN's browser: "Requesting
+ * main frame too early!" mid-run — a navigation or a tab swap in the one window, the frame tree not back yet): its
+ * calls that touch the frame wait for it and try that one call once more; url() answers the tab's own address
+ * meanwhile. Nothing else is tried again; the run is not. Off: ADAL_FRAME_SAFE=0.
+ */
+const FRAME_CALLS = ['goto', 'evaluate', 'evaluateHandle', '$', '$$', '$eval', '$$eval', 'waitForSelector', 'waitForFunction', 'waitForNavigation', 'click', 'type', 'focus', 'hover', 'select', 'title', 'content', 'reload', 'setContent', 'addScriptTag', 'addStyleTag']
+export function frameSafe(page) {
+  if (!page || page.__adalFrameSafe || process.env.ADAL_FRAME_SAFE === '0') return page
+  page.__adalFrameSafe = true
+  const early = (e) => /main frame too early/i.test(String(e?.message))
+  const url = page.url.bind(page)
+  page.url = () => { try { return url() } catch (e) { if (!early(e)) throw e; try { return page.target().url() } catch { return 'about:blank' } } }
+  for (const k of FRAME_CALLS) {
+    const f = page[k]
+    if (typeof f !== 'function') continue
+    page[k] = async function (...a) {
+      try { return await f.apply(page, a) } catch (e) {
+        if (!early(e)) throw e
+        console.warn(`[browser] ${k}: the tab's frame was not there yet — waited for it, once more`)
+        await frameReady(page)
+        return f.apply(page, a)
+      }
+    }
+  }
+  return page
+}
+export async function newRunTab(browser, space = null, opts = {}) { return frameSafe(await frameReady(await newRunTabNow(browser, space, opts))) }
 async function newRunTabNow(browser, space = null, { quiet = false } = {}) {
   // An account's own space: a tab there (its window), signed in as that account.
   // (Out of sight too: a space's first tab is a window of its own, and a run is never seen working.)

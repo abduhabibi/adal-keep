@@ -72,7 +72,7 @@ export async function startSync(appDb, { timers = true } = {}) {
   setSlot(id.slot)
   const db = knex({
     client: 'sqlite3', connection: { filename: DB_FILE }, useNullAsDefault: true,
-    pool: { min: 1, max: 1, acquireTimeoutMillis: 120000, afterCreate(conn, done) { conn.run('PRAGMA journal_mode = WAL;'); conn.run('PRAGMA busy_timeout = 15000;'); conn.run('PRAGMA synchronous = NORMAL;', () => done(null, conn)) } },
+    pool: { min: 1, max: 1, acquireTimeoutMillis: 120000, afterCreate(conn, done) { conn.run('PRAGMA journal_mode = WAL;'); conn.run(`PRAGMA busy_timeout = ${process.env.ADAL_DB_STEADY === '0' ? 15000 : 30000};`); conn.run('PRAGMA synchronous = NORMAL;', () => done(null, conn)) } },
   })
   const engine = new SyncEngine(db, { pcId: id.pc_id, slot: id.slot, log: console })
   await engine.init()

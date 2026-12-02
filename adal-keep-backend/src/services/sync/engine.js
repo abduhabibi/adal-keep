@@ -367,6 +367,23 @@ export class SyncEngine {
    * `complete` (that PC had sent all it has of an origin up to there).
    */
   async apply(entries = [], complete = {}) {
+    // In pieces, each its own short write, so the app's own writes get in between (services/dbSteady.js; off:
+    // ADAL_DB_STEADY=0). Sorted by origin and number first: a piece written means every lower number of that origin
+    // is in too, so a power cut between pieces loses nothing (the rest comes again with the next round).
+    if (process.env.ADAL_DB_STEADY !== '0' && entries.length > 400) {
+      const sorted = [...entries].sort((a, b) => String(a.origin).localeCompare(String(b.origin)) || Number(a.seq) - Number(b.seq))
+      let applied = 0
+      for (let i = 0; i < sorted.length; i += 400) {
+        const last = i + 400 >= sorted.length
+        const r = await this.applyOnce(sorted.slice(i, i + 400), last ? complete : {})
+        applied += r?.applied || 0
+        if (!last) await new Promise(res => setTimeout(res, 5))
+      }
+      return { applied, received: entries.length }
+    }
+    return this.applyOnce(entries, complete)
+  }
+  async applyOnce(entries = [], complete = {}) {
     const touchedTables = new Set()
     const r = await this.tx(async (trx) => {
       await this.stamp(trx)   // this PC's own changes first: their stamps must be in before any compare

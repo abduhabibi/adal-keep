@@ -497,7 +497,8 @@ app.get('/api/profiles/list', async (req, res) => {
     res.json(await db('profiles')
       .leftJoin('brokers', 'profiles.broker_id', 'brokers.id')
       .select(...['id', 'full_name', 'phone_number', 'national_id', 'passport_number', 'labor_id', 'order_id', 'status', 'broker_id', 'created_by', 'created_at', 'updated_at',
-        'last_opened_at', 'work_experience', 'date_of_birth', 'marital_status', 'destination_country', 'skills', 'religion', 'chosen_at', 'musaned_stage'].map(c => `profiles.${c}`), 'brokers.name as broker_name')
+        'last_opened_at', 'work_experience', 'date_of_birth', 'marital_status', 'destination_country', 'skills', 'religion', 'chosen_at', 'musaned_stage',
+        ...(process.env.ADAL_PROFILE_CHECKS !== '0' ? ['passport_expiry_date'] : [])].map(c => `profiles.${c}`), 'brokers.name as broker_name')   // passport_expiry_date: the list's passport warning and sort (review 2026-12-02)
       .orderBy('profiles.created_at', 'desc'))
   } catch (err) {
     console.error(err)

@@ -1099,6 +1099,22 @@ async function whoRow(db, by, from) {
 // short pause (0.4-1.0 s) between different chats, the long one only between messages to the SAME chat; every template's PDF drawn
 // at once at the start; the file encoded once per template. Photos and PDFs are never resized or recompressed.
 export const waFast = () => process.env.ADAL_WA_FAST !== '0'
+
+// No double sends (review 2026-12-02, ADAL_WA_NO_DOUBLE=0 off): two sends of the same CV to the same agent at the same moment (a double click,
+// the phone and the PC, a bulk beside a single) both saw "not sent yet" and both sent. A send in flight is now known in this process, and
+// a send that WhatsApp accepted but whose record could not be written (the database busy) is written again, then said out loud.
+export const noDoubleOn = () => process.env.ADAL_WA_NO_DOUBLE !== '0'
+const inFlight = new Set()
+export const _inFlightForTests = inFlight
+export async function recordSend(db, row, tries = 4, wait = 400) {
+  let last
+  for (let i = 0; i < (noDoubleOn() ? tries : 1); i++) {
+    try { await db('whatsapp_sends').insert(row); return true } catch (e) { last = e; if (i < tries - 1) await new Promise(r => setTimeout(r, wait * (i + 1))) }
+  }
+  console.error(`[whatsapp] sent (${row.status}) but NOT recorded — profile ${row.profile_id} agent ${row.agent_id}: ${last?.message}`)
+  if (!noDoubleOn()) throw last
+  return false
+}
 /** The pause after a message, in ms: `same` = the next message goes to the same chat, `last` = nothing follows. */
 export const sendPace = (fast, { same = false, last = false } = {}, rnd = Math.random) =>
   !fast ? 1500 + rnd() * 1500 : last ? 0 : same ? 1500 + rnd() * 1500 : 400 + rnd() * 600
@@ -1143,19 +1159,24 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
     for (const tid of tids) {
       const already = await db('whatsapp_sends').where({ profile_id: p.id, agent_id: a.id, template_id: tid, status: 'sent' }).first()
       if (already) { out.push({ agent: a.name, template_id: tid, ok: true, already: true }); continue }
-      const row = { profile_id: p.id, agent_id: a.id, template_id: tid, chat_id: a.chat_id, user_key: key, sent_at: new Date().toISOString(), ...await whoRow(db, by, from) }
+      const lock = `${p.id}|${a.id}|${tid}`
+      if (noDoubleOn()) {
+        if (inFlight.has(lock)) { out.push({ agent: a.name, template_id: tid, ok: true, already: true, note: 'it is being sent right now' }); continue }
+        inFlight.add(lock)
+      }
+      const row = { profile_id: p.id, agent_id: a.id, template_id: tid, chat_id: a.chat_id, user_key: key, sent_at: new Date().toISOString(), ...await whoRow(db, by, from).catch(() => ({})) }
       try {
         if (!made.has(tid)) made.set(tid, cvFor(db, p, tid))
         const f = await made.get(tid)
         let media = fast ? encoded.get(tid) : null
         if (!media) { media = wweb.MessageMedia.fromFilePath(f.path); media.filename = f.original_name; if (fast) encoded.set(tid, media) }
         const msg = await c.sendMessage(a.chat_id, media, { sendMediaAsDocument: true, caption: await (await import('./waAgentPage.js')).captionFor(db, a, `${p.full_name}${p.passport_number ? ' · ' + p.passport_number : ''}`) })
-        await db('whatsapp_sends').insert({ ...row, message_id: msgIdOf(msg), status: 'sent' })
-        out.push({ agent: a.name, template_id: tid, ok: true })
+        const saved = await recordSend(db, { ...row, message_id: msgIdOf(msg), status: 'sent' })
+        out.push({ agent: a.name, template_id: tid, ok: true, ...(saved ? {} : { warning: 'sent, but the record could not be saved' }) })
       } catch (e) {
-        await db('whatsapp_sends').insert({ ...row, status: 'failed', error: String(e?.message || e).slice(0, 300) })
+        await recordSend(db, { ...row, status: 'failed', error: String(e?.message || e).slice(0, 300) }).catch(() => {})
         out.push({ agent: a.name, template_id: tid, ok: false, error: String(e?.message || e) })
-      }
+      } finally { inFlight.delete(lock) }
       { const lastOne = tid === tids[tids.length - 1]; const more = fast && lastOne && !video && agents[agents.length - 1] === a; const ms = sendPace(fast, { same: !lastOne, last: more }); if (ms) await new Promise(r => setTimeout(r, ms)) }   // a person's pace
     }
     // Her self video goes with her CV, once per agent (taken back with it when she is chosen).
@@ -1171,6 +1192,8 @@ export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
         await db('whatsapp_sends').insert({ ...vrow, message_id: msgIdOf(msg), status: 'sent' })
         out.push({ agent: a.name, video: true, ok: true })
       } catch (e) {
+        // (the record of a video that did not go: before, only the answer to this click knew)
+        if (noDoubleOn()) await recordSend(db, { ...vrow, status: 'failed', error: `video: ${String(e?.message || e)}`.slice(0, 300) }).catch(() => {})
         out.push({ agent: a.name, video: true, ok: false, error: `video: ${String(e?.message || e)}` })
       }
       { const ms = sendPace(fast, { last: agents[agents.length - 1] === a }); if (ms) await new Promise(r => setTimeout(r, ms)) }

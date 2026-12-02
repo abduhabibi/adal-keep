@@ -1240,6 +1240,29 @@ export async function endInterruptedRuns(db, { slot, isMain, ranHere = readRunsH
   return { mine, stale, left: rows.length - mine - stale }
 }
 
+/**
+ * A run "running" with no word for 30 minutes, not this PC's own working one: its PC died or lost it — ended now,
+ * "stopped — PC went away", instead of showing "working" until that PC starts again (it was only looked at on a
+ * start; a run's own limit is 10 minutes of work). Every 5 minutes on every PC. Off: ADAL_ORPHAN_SWEEP=0.
+ */
+export const ORPHAN_MS = 30 * 60e3
+export async function endSilentRuns(db, { now = Date.now(), mine = _runsHere } = {}) {
+  if (process.env.ADAL_ORPHAN_SWEEP === '0') return 0
+  const old = new Date(now - ORPHAN_MS).toISOString()
+  const rows = await db('automation_queue').where('status', 'running').where('updated_at', '<', old).select('id', 'updated_at', 'started_at', 'log').catch(() => [])
+  let n = 0
+  for (const row of rows) {
+    if (mine.has(Number(row.id))) continue
+    let log = []; try { log = JSON.parse(row.log || '[]') } catch {}
+    const last = Math.max(new Date(row.updated_at || 0).getTime(), new Date(row.started_at || 0).getTime(), ...log.map(l => Number(l.ts) || new Date(l.ts || 0).getTime() || 0))
+    if (now - last < ORPHAN_MS) continue
+    log.push({ ts: now, level: 'error', msg: `${GONE_NOTE} (no word from it for ${Math.round((now - last) / 60e3)} minutes) — look whether it is saved on the site, then start it again` })
+    n += await db('automation_queue').where({ id: row.id, status: 'running' }).update({ status: 'failed', pause_reason: GONE_NOTE, finished_at: new Date(now).toISOString(), log: JSON.stringify(log), updated_at: new Date(now).toISOString() }).catch(() => 0)
+  }
+  if (n) console.log(`[worker] ${n} run(s) silent for 30 minutes ended — ${GONE_NOTE}`)
+  return n
+}
+
 async function parkInterruptedRuns(db) {
   try {
     const { everywhereOn } = await import('./robotsEverywhere.js')
@@ -1547,8 +1570,10 @@ export function startWorker(db, { queueOnly = false, slot = null } = {}) {
     drainQueue(db).catch(() => {})
     // (No processor guard: the browser is the one the main PC drives too, its tabs are not this program's to stop.)
     import('./deadTabs.js').then(d => d.startDeadTabs(db)).catch(e => console.warn('[dead] not started:', e.message))
+    setInterval(() => endSilentRuns(db).catch(() => {}), 5 * 60e3).unref?.()
     return
   }
+  setInterval(() => endSilentRuns(db).catch(() => {}), 5 * 60e3).unref?.()   // (a run its PC lost: ended, not "working" for ever)
   closeStaleHistory(db).then(() => pruneHistory(db))
   setInterval(() => pruneHistory(db), 6 * 3600_000).unref?.()
   parkInterruptedRuns(db).then(() => adoptWaitingTabs(db)).then(() => reviveSignIns(db)).catch(() => {}).finally(() => drainQueue(db))

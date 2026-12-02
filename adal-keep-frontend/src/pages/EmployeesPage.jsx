@@ -305,8 +305,8 @@ export default function EmployeesPage() {
       toast.success('ተሰርዟል (ፕሮፋይሎች ተጠብቀዋል)')
       if (active?.id === emp.id) exitWorkspace()
       loadEmployees()
-    } catch {
-      toast.error('መሰረዝ አልተቻለም')
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'መሰረዝ አልተቻለም')
     }
   }
 

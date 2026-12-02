@@ -1,6 +1,7 @@
 -- ===========================================================================
 -- "Sign out every device" of an agency (2026-12-01, the owner: "sign out the nuzlas from adal keep and I will open
 -- for them through their account I got from adal admin"). Run after keep-agency-accounts.sql. Safe to run again.
+-- Then run keep-login-tries.sql (the wrong tries of keep_login are only counted with its version).
 --
 -- Not a lock and not a suspend (that stays Admin's Lock): the agency's PCs go on with their data, robots, sync and
 -- backups; every window and phone is asked for the agency's sign-in again.

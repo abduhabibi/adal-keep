@@ -5,6 +5,7 @@
 -- keep_employee_login  a phone of the agency (signed in with the agency's account) checks one employee's own password
 --                      against keep_users (the hashes the agency's PCs publish). It returns her name, never a hash.
 --                      10 wrong tries in an hour stop that phone for the hour.
+-- Then run keep-login-tries.sql (the wrong tries are only counted with its version of this function).
 -- ===========================================================================
 create or replace function public.keep_employee_login(p_username text, p_password text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$

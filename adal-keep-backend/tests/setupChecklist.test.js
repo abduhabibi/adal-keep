@@ -21,7 +21,7 @@ sc.CHECKS.backup = async () => ({ done: false, detail: 'No backup made yet' })
 
 async function scratch() {
   const db = knex({ client: 'sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true, pool: { min: 1, max: 1 } })
-  await db.raw('create table companies (id integer primary key, name text, phone1 text, phone2 text)')
+  await db.raw('create table companies (id integer primary key, name text, phone1 text, phone2 text, phone3 text)')
   await db.raw('create table users (id integer primary key, name text)')
   await db.raw('create table musaned_accounts (id integer primary key, name text, password text)')
   return db

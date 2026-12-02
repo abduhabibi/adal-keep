@@ -221,6 +221,7 @@ app.use('/api/visa', accountsRouter('visa_accounts', 'visa_account'))
 app.use('/api/tasheer', accountsRouter('tasheer_accounts', 'tasheer_account'))
 app.use('/api/insurance', accountsRouter('insurance_accounts', 'insurance_account'))
 app.use('/api/portals', (await import('./src/routes/agencyPassword.js')).default)   // Settings → Portals: one password for the agency (off: ADAL_AGENCY_PASSWORD=0)
+app.use('/api', (await import('./src/routes/agencyDetails.js')).default)   // Settings → Agency: the owner's name and the phones, changeable after the first start (off: ADAL_AGENCY_DETAILS=0)
 app.get('/api/setup-checklist', async (req, res) => {   // Settings → Agency: the new agency's setup checklist, read only (services/setupChecklist.js); off: ADAL_SETUP_CHECKLIST=0
   const c = await import('./src/services/setupChecklist.js')
   if (!c.setupChecklistOn()) return res.set('Cache-Control', 'no-store').json({ on: false, items: [] })

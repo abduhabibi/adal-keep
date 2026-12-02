@@ -14,8 +14,8 @@ const count = async (q) => Number(Object.values((await q.count({ n: '*' }).first
 
 export const CHECKS = {
   async agency(db) {
-    const c = await db('companies').first('name', 'phone1', 'phone2')
-    const missing = [!c?.name && 'name', !(c?.phone1 || c?.phone2) && 'phone'].filter(Boolean)
+    const c = await db('companies').first('name', 'phone1', 'phone2', 'phone3')
+    const missing = [!c?.name && 'name', !(c?.phone1 || c?.phone2 || c?.phone3) && 'phone'].filter(Boolean)
     return { done: !missing.length, detail: missing.length ? `Missing: ${missing.join(', ')}` : c.name }
   },
   async portals(db) {

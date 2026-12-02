@@ -242,6 +242,7 @@ app.use('/api', (await import('./src/routes/dataRights.js')).default)   // conse
 app.use('/api', mainPCRouter)
 app.use('/api', mobileRouter)   // the phone app pairs with this PC
 app.use('/api', branchMergeRouter)
+app.use('/api', (await import('./src/routes/branchShare.js')).default)   // branches linked with one password, a profile shared with one click (off: ADAL_BRANCH_SHARE=0)
 app.use('/api', companionDocsRouter)   // a Companion's own photos and documents: what changed
 app.use('/api', lanUpdateRouter)   // the signed release this PC runs, for its own Companions
 app.use('/api', standbyRouter)   // every Companion: the server in waiting, and its merge back
@@ -1371,6 +1372,7 @@ initSystem().then(() => {
     setTimeout(() => import('./src/services/placement.js').then(p => p.sweepRecent(db)).catch(() => {}), 4 * 60 * 1000).unref?.()   // pictures put in the wrong box (last 7 days) set right
     import('./src/services/pcHealth.js').then(p => p.startPCHealth(db)).catch(() => {})   // disk space, database check, freezes (Admin sees it)   // is each portal answering? (Admin sees it)
     import('./src/services/officeHealth.js').then(o => o.startOfficeDay(db)).catch(e => console.warn('[office-day]', e.message))   // 17:30: one push with the day's summary
+    import('./src/services/branchShare.js').then(b => b.startBranchShare(db, { isFollower: notMainPC })).catch(e => console.warn('[branch]', e.message))   // profiles a linked branch shared: taken in (one PC of the agency)
     startBackupSchedule(db)       // locked copy to Telegram: within minutes of switching on, then every 2 h
     if (ROBOTS_HERE) startContractChecker(db)      // chosen by a Saudi employer? contract + PDFs from Musaned
     import('./src/services/profileDays.js').then(d => d.startProfileDays(db)).catch(e => console.warn('[days]', e.message)) // each profile's status, per day

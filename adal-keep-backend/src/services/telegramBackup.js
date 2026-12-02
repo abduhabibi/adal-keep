@@ -21,6 +21,7 @@
  *
  * Without the password nobody — not Telegram, not Adal — can read a backup.
  */
+import { readJsonSafe, writeJsonSafe } from './safeFile.js'
 import { waitForQuiet, personBusy } from './userUploads.js'
 import { runsWorking } from './busy.js'
 import { vaultKey, stageVaultKey, applyStagedVaultKey } from './accountVault.js'
@@ -81,7 +82,7 @@ const TG_API = (process.env.ADAL_TELEGRAM_API || 'https://api.telegram.org').rep
 // ── Settings ─────────────────────────────────────────────────────────────────
 
 function readState() {
-  try { return JSON.parse(fs.readFileSync(STATE, 'utf8')) } catch { return {} }
+  return readJsonSafe(STATE, {})   // (the copy before it when a power cut left it empty: services/safeFile.js)
 }
 // Only to look at (never changed by the caller): read again when the file changed. The schedule
 // and Settings look every few seconds, and the list of sent documents grows to megabytes.
@@ -93,8 +94,7 @@ function peekState() {
   return peeked.s
 }
 function writeState(s) {
-  fs.mkdirSync(DATA, { recursive: true })
-  fs.writeFileSync(STATE, JSON.stringify(s, null, 1))
+  writeJsonSafe(STATE, s)
 }
 
 // Each agency's backups go into its own Telegram channel (2026-12-01, the owner: "each agency's backups only into its own

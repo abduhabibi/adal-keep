@@ -20,18 +20,19 @@ import crypto from 'crypto'
 import { execFile } from 'child_process'
 import { fileURLToPath } from 'url'
 import { getLanAddresses } from './discovery.js'
+import { readJsonSafe, writeJsonSafe } from './safeFile.js'
 
 const BACKEND = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DATA = path.join(BACKEND, 'data')
 const FILE = path.join(DATA, 'main-pc.json')
 const INSTALL = path.join(BACKEND, '..') // backend/ sits inside the install folder
 
+// Written whole or not at all, the one before kept (services/safeFile.js; off: ADAL_SAFE_FILES=0).
 function readFile() {
-  try { return JSON.parse(fs.readFileSync(FILE, 'utf8')) || {} } catch { return {} }
+  return readJsonSafe(FILE, {}) || {}
 }
 function writeFile(obj) {
-  fs.mkdirSync(DATA, { recursive: true })
-  fs.writeFileSync(FILE, JSON.stringify(obj, null, 2))
+  writeJsonSafe(FILE, obj, { space: 2 })
 }
 
 /**

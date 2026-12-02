@@ -6,8 +6,12 @@ import { openRows } from './src/services/accountVault.js'
 import { SyncClient } from './src/services/sync/ids.js'
 import { companionFullOn } from './src/services/sync/index.js'
 import { isCompanionInstall } from './src/services/mainPC.js'
+import Client_SQLite3 from 'knex/lib/dialects/sqlite3/index.js'
+import { dbSteadyOn, steadyClient, BUSY_MS } from './src/services/dbSteady.js'
 // (Only while the copying is switched on: otherwise SQLite's own ids, as before.)
-const CLIENT = companionFullOn() || isCompanionInstall() ? SyncClient : 'sqlite3'
+const BASE = companionFullOn() || isCompanionInstall() ? SyncClient : 'sqlite3'
+// A locked single statement is tried again (services/dbSteady.js; off: ADAL_DB_STEADY=0).
+const CLIENT = dbSteadyOn() ? steadyClient(BASE === 'sqlite3' ? Client_SQLite3 : BASE) : BASE
 dotenv.config()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SQLITE_FILE = process.env.SQLITE_PATH
@@ -25,7 +29,7 @@ export default {
       acquireTimeoutMillis: 120000,
       afterCreate(conn, done) {
         conn.run('PRAGMA journal_mode = WAL;')
-        conn.run('PRAGMA busy_timeout = 8000;')
+        conn.run(`PRAGMA busy_timeout = ${BUSY_MS()};`)
         conn.run('PRAGMA synchronous = NORMAL;')
         conn.run('PRAGMA secure_delete = ON;')
         // 16 MB of pages kept in memory (the default is 2 MB): the lists every page

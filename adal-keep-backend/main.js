@@ -246,6 +246,7 @@ app.use('/api', backupRouter)
 app.use('/api', officeRouter)    // office health, morning backup line, end-of-day card
 app.use('/api', replicaRouter)   // Companions keep a locked copy; /safety (backup age, licence end)
 app.use('/api', contractsRouter)
+app.use('/api', (await import('./src/routes/statusSweep.js')).default)   // "Update all statuses" (off: ADAL_STATUS_SWEEP=0)
 app.use('/api', embassyRouter)   // the embassy print (3 pages a girl)
 app.use('/api', (await import('./src/routes/waOwn.js')).default)   // own WhatsApp on each PC (behind a switch)
 app.use('/api', (await import('./src/routes/waSend.js')).default)   // "Send on WhatsApp" (CV preview) and the WhatsApp page

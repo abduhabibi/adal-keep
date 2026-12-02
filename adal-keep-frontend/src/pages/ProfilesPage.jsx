@@ -24,6 +24,7 @@ import { prefetchProfile, prefetchRecent } from '../lib/profileCache'
 import { cachedGet } from '../lib/deviceCache'
 import { onPhone } from '../lib/phoneMode'
 import { simpleOn } from '../lib/simpleActions'
+import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
 import { shows } from '../lib/stageActions'
 import { useDestination, goesTo } from '../lib/destination'
@@ -256,6 +257,7 @@ export default function ProfilesPage() {
             </span>
           )}
         </>)}
+        {!onPhone() && <StatusSweepButton />}
         {/* On a phone: a round ＋ above the tab bar, always in reach. */}
         {!onPhone() && <ScanButton className="hidden md:inline-flex md:ml-auto" />}
         <Button data-tour="new-profile" className="whitespace-nowrap hidden md:inline-flex md:ml-2" onClick={() => navigate('/profiles/new')}>+ ፕሮፋይል አክል</Button>
@@ -383,7 +385,7 @@ export default function ProfilesPage() {
               </div>
 
               <PrioritizeButton profileId={p.id} className="mt-2" />
-              <p className="mt-1.5 truncate text-xs font-semibold text-teal-700 dark:text-teal-300">{needsCvFirst(journey.steps[p.id], p) ? 'Make her CV first — nothing to send yet' : NOW_TEXT[phaseOfP(p)]}{p.status === 'medical_rejected' ? ' · UNFIT' : ''}</p>
+              <p className="mt-1.5 truncate text-xs font-semibold text-teal-700 dark:text-teal-300">{needsCvFirst(journey.steps[p.id], p) ? 'Make her CV first — nothing to send yet' : NOW_TEXT[phaseOfP(p)]}{p.status === 'medical_rejected' ? ' · UNFIT' : ''}<CheckedAt id={p.id} /></p>
               <StepMarks {...stepMarks(journey.steps[p.id], p, after)} />
               {needsCvFirst(journey.steps[p.id], p) && (
                 <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/cvs/new?profile=${p.id}&auto=1`) }}

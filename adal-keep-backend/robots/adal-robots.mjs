@@ -145,6 +145,7 @@ async function main() {
     res.json({ ok: n === 0, running: n })
     if (n === 0) setTimeout(() => stopForNewCode?.('new code installed'), 300)
   })
+  app.use('/api', (await import('../src/routes/statusSweep.js')).default)   // LMIS's list for "Update all statuses"
   app.use('/api', (await import('../src/routes/automations.js')).default)
   const server = await new Promise((resolve, reject) => {
     const s = app.listen(PORT, '127.0.0.1', () => resolve(s))

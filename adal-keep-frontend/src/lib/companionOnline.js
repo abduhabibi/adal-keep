@@ -11,6 +11,8 @@
  */
 import api, { forgetJoin } from '../services/api'
 import { windowNote, noNote, windowUsed, byItself } from './windowNote'
+import { off } from './offSwitch'
+import { quietMoveOn, whenFree, stopWaiting, ownCopyAnswers, OWN_COPY } from './quietMove'
 
 const ONLINE = 'http://127.0.0.1:47801'
 const IS = 'adal-is-companion'
@@ -20,20 +22,40 @@ const get = (k) => { try { return localStorage.getItem(k) } catch { return null 
 const set = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 
 /** This PC's own copy at the same page, with the person signed in handed over (services/api.js takes it). */
-export function ownCopyAt(pathname) {
+export function ownCopyAt(pathname, base = ONLINE) {
   let staff = ''
   try { const e = localStorage.getItem('adal_active_employee'); if (e) staff = 'adal_staff=' + encodeURIComponent(e) } catch {}
   // The username sign-in goes along too (lib/userLogin.js): the own copy has the same users, so it takes it.
   let login = ''
   try { const l = localStorage.getItem('adal_login'); if (l) login = 'adal_login=' + encodeURIComponent(l) } catch {}
   const hash = [staff, login].filter(Boolean).join('&')
-  return `${ONLINE}${pathname}${hash ? '#' + hash : ''}`
+  return `${base}${pathname}${hash ? '#' + hash : ''}`
 }
 
 // The main PC stops answering (turned off, the Companion left the office): said in
 // a note, with a button to this PC's own copy at the same page. Never by itself: a
 // busy main PC missed two answers and the whole window went away (2026-11-25).
+// Always this PC's own copy (2026-12-02, the owner: "I need it to work on this PC always, whether that PC is on or
+// off"): a window still on the other PC's pages moves to this PC's own full copy as soon as it answers — by itself,
+// when nobody is typing (lib/quietMove.js), whether the other PC is on or not; never a question. With no own copy
+// yet: the other PC's pages stay, and when it stops answering the window moves to the online pages the same way.
+// Off: 'adal-off' holding "ownalways" — the note with its button, as before.
+export const ownAlwaysOn = () => !off('ownalways') && quietMoveOn()
+function watchOwnCopy() {
+  let misses = 0
+  setInterval(async () => {
+    if (await ownCopyAnswers()) { stopWaiting('to-online'); whenFree('to-own', () => location.replace(ownCopyAt(location.pathname, OWN_COPY))); return }
+    stopWaiting('to-own')
+    let ok = false
+    try { ok = (await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(5000) })).status < 500 } catch {}
+    misses = ok ? 0 : misses + 1
+    if (!misses) { stopWaiting('to-online'); return }
+    if (misses >= 2) whenFree('to-online', () => location.replace(ownCopyAt(location.pathname)))
+  }, 8000)
+}
+
 function watchMainPC() {
+  if (ownAlwaysOn()) return watchOwnCopy()
   let misses = 0
   const t = setInterval(async () => {
     let ok = false

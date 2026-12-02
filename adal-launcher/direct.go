@@ -129,6 +129,10 @@ func firstAnswering(root string, list []string, wait time.Duration) string {
 	if len(list) == 0 {
 		return ""
 	}
+	// This PC's own copy first, when adal-companion.exe names it (ownfirst.go): the other PCs only when it is not there.
+	if own := ownCopyIn(list, actingPortText()); own != "" && ownAlwaysWindow(root) && isOurMain(root, own, wait) {
+		return own
+	}
 	got := make(chan string, len(list))
 	for _, u := range list {
 		go func(u string) {

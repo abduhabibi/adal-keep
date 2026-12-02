@@ -11,6 +11,7 @@
  * button (a person's page is never taken away).
  */
 import { windowNote, windowUsed, byItself } from './windowNote'
+import { quietMoveOn, whenFree } from './quietMove'
 
 const ON_COMPANION = typeof location !== 'undefined' && location.host === '127.0.0.1:47801'
 
@@ -47,6 +48,7 @@ export function startCompanionDirect() {
       const hand = pc?.number ? `#adal_number=${encodeURIComponent(pc.number)}${pc.cloud?.device ? `&adal_device=${encodeURIComponent(pc.cloud.device)}` : ''}${cid ? `&adal_cid=${encodeURIComponent(cid)}` : ''}` : ''
       const go = () => location.replace(`${url.replace(/\/$/, '')}${here}?adal_companion=1&adal_online=ok${hand}`)
       if (!windowUsed() || byItself()) go()
+      else if (quietMoveOn()) whenFree('to-pc', go)   // (no question: by itself, when nobody is typing — lib/quietMove.js)
       else windowNote('main-pc', 'The other office PC is on.', 'Open it', go)
       return
     }

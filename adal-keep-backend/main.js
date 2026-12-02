@@ -186,6 +186,7 @@ app.use("/api", transitionsRouter)
 app.use('/api', notesRouter)         // the Notes page
 app.use('/api', clipboardRouter())   // the Paste button of a document box (services/clipboardRead.js)
 app.use('/api', appRouter)          // its window on this PC: closing the last one ends Adal Keep
+app.post('/api/employees/device-login', (await import('./src/services/passwordTries.js')).passwordTries)   // no guessing an employee's password (off: ADAL_PASSWORD_TRIES=0)
 app.use("/api/employees", employeesRouter)
 app.use("/api/employees", employeeRegisterRouter)
 app.use("/api/tasks", tasksRouter)

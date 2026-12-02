@@ -1,4 +1,5 @@
 import GlassSelect from '../components/shared/GlassSelect'
+import AuditList from '../components/AuditList'
 import { useState, useEffect } from 'react'
 import { cachedGet } from '../lib/deviceCache'
 import { profilesList } from '../lib/profilesCache'
@@ -648,6 +649,7 @@ export default function EmployeesPage() {
       )}
 
       {canManage && roles.length > 0 && <StaffRoles roles={roles} labels={permLabels} onChanged={() => Promise.all([loadRoles(), loadEmployees()])} />}
+      {canManage && <AuditList />}
 
       <Modal
         isOpen={empModal}

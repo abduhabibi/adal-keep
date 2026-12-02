@@ -166,6 +166,8 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'data/SafeStorage'))
 app.use(attachAuth)
 // Staff roles: each change needs the toggle its role has (services/staffRoles.js).
 app.use('/api', staffGuard)
+// Who changed or deleted what (services/auditLog.js; off: ADAL_AUDIT_LOG=0): names of the fields only, never values.
+{ const A = await import('./src/services/auditLog.js'); app.use('/api', A.auditMiddleware); app.get('/api/audit', A.auditRoute) }
 app.use('/api', (await import('./src/services/audit.js')).auditViews)   // who viewed / downloaded whose data
 app.use('/api', staffRolesRouter)
 // The big lists every page asks for: made once, kept until their tables change.

@@ -211,7 +211,7 @@ export function startSiteTabs() {
     // Closed by the person: nothing opens (personClosed.js) — not even a look that would start the browser.
     try { if ((await import('./personClosed.js')).closedByPerson()) return } catch {}
     try { if ((await import('./runFocus.js')).held('the standing site tabs')) return } catch {}
-    try { const b = await (await import('./browser.js')).getBrowser(); await (await import('./browser.js')).oneWindowOnly(b).catch(() => {}); await oneTabPerSite(b); await ensureSiteTabs(b); await restIdleTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
+    try { const B = await import('./browser.js'), b = await B.getBrowser(); await B.oneWindowOnly(b).catch(() => {}); if (B.robotWindow()) await B.freeViewports(b); await oneTabPerSite(b); await ensureSiteTabs(b); await restIdleTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
   }
   setTimeout(round, 20000).unref?.()
   timer = setInterval(round, EVERY_MS)
@@ -241,6 +241,7 @@ export function startSiteTabs() {
 export async function companionSiteTabs(browser, { name = 'a Companion', log = (m) => console.log(`[site-tabs] ${name}: ${m}`) } = {}) {
   if (!siteTabsOn() || process.env.ADAL_COMPANION_SITE_TABS === '0' || !browser) return []
   await (await import('./browser.js')).oneWindowOnly(browser, { log }).catch(() => {})
+  await (await import('./browser.js')).freeViewports(browser).catch(() => {})   // (its window's own size on every tab)
   await oneTabPerSite(browser, { log }).catch(() => {})
   return ensureSiteTabs(browser, { log })
 }

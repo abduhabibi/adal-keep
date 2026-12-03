@@ -178,6 +178,7 @@ func ensureRobotBrowser(root string, quiet bool) (map[string]any, error) {
 	}
 	profile := robotProfile(root, exe)
 	os.MkdirAll(profile, 0o755)
+	resetSiteZoom(profile) // every site at 100 % (zoom.go)
 	cmd := exec.Command(exe, robotArgs(profile, quiet)...)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("Adal Browser did not start: %v", err)

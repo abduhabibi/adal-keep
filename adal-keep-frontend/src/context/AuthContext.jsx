@@ -97,6 +97,16 @@ export function AuthProvider({ children }) {
       .catch(() => {})
   }, [setActiveEmployee])
 
+  // Nobody signed in in this window (a restart opened it at another address, or its storage was cleared): the PC
+  // remembers who is signed in until they press Logout (backend services/staySignedIn.js). Off: adal-off "staysignedin".
+  useEffect(() => {
+    if (off('staysignedin') || window.__ADAL_CLOUD || import.meta.env.VITE_PHONE === '1' || import.meta.env.VITE_ADMIN === '1' || import.meta.env.VITE_DEMO === '1') return
+    if (loadStoredEmployee()?.id) return
+    api.get('/employees/still-signed-in', { adalNoCache: true })
+      .then(r => { if (r.data?.user?.id && !loadStoredEmployee()?.id) setActiveEmployee(r.data.user) })
+      .catch(() => {})
+  }, [setActiveEmployee])
+
   useEffect(() => {
     refresh()
   }, [refresh])

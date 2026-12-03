@@ -2,6 +2,7 @@ import express from 'express'
 import bcrypt from 'bcryptjs'
 import { signToken } from '../services/tenancy.js'
 import { setActiveEmployee, clearActiveEmployee } from '../services/activeEmployee.js'
+import { remember as rememberSignIn, forget as forgetSignIn, stillSignedIn, stayOn } from '../services/staySignedIn.js'
 import { ensureStaffRoles, listRoles, roleOf, staffToken, setPcStaff, setPcDefaultStaff, permsFor } from '../services/staffRoles.js'
 import { seal, open as openSealed } from '../services/accountVault.js'
 
@@ -142,6 +143,7 @@ router.post('/device-login', async (req, res) => {
     })
     await setActiveEmployee(db, user)
     if (await onPC(req)) { await setPcStaff(db, user.id); await setPcDefaultStaff(db, user.id) }
+    rememberSignIn(req, user)   // until Logout, whatever window opens next (services/staySignedIn.js)
     setTokenCookie(
       res,
       signToken({
@@ -179,6 +181,7 @@ router.post('/device-resume', async (req, res) => {
     if (!user) return res.json({ user: null })
     await setActiveEmployee(db, user)
     if (await onPC(req)) { await setPcStaff(db, user.id); await setPcDefaultStaff(db, user.id) }
+    rememberSignIn(req, user)   // until Logout, whatever window opens next (services/staySignedIn.js)
     setTokenCookie(
       res,
       signToken({
@@ -205,6 +208,20 @@ router.post('/device-resume', async (req, res) => {
   }
 })
 
+// A window with nobody signed in (a restart opened it at another address, its storage was cleared): the employee
+// still signed in on this PC, with a fresh key — until they press Logout. Off: ADAL_STAY_SIGNED_IN=0 (user: null).
+router.get('/still-signed-in', async (req, res) => {
+  try {
+    if (!stayOn()) return res.json({ user: null, off: true })
+    const db = req.app.locals.db
+    const user = await stillSignedIn(db, req)
+    if (!user) return res.json({ user: null })
+    const role = await roleOf(db, user)
+    setTokenCookie(res, signToken({ uid: user.id, companyId: user.company_id, branchId: user.branch_id, role: user.role || 'employee' }))
+    res.json({ user: { id: user.id, name: user.name, username: user.username, role: user.role || 'employee', role_id: role?.id ?? null, role_name: role?.name || null, staff_token: staffToken(user) } })
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+
 router.post('/device-logout', async (req, res) => {
   try {
     const db = req.app.locals.db
@@ -215,6 +232,7 @@ router.post('/device-logout', async (req, res) => {
     }
     await clearActiveEmployee(db)
     if (await onPC(req)) await setPcStaff(db, null)
+    forgetSignIn(req)
     res.setHeader('Set-Cookie', 'adal_token=; Path=/; HttpOnly; Max-Age=0')
     res.json({ success: true })
   } catch (err) {

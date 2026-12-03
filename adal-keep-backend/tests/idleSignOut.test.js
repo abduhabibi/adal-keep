@@ -5,7 +5,7 @@ import express from 'express'
 import http from 'http'
 import knex from 'knex'
 
-test('30 minutes by default; set by who may change settings; 0 = never; bad values refused; off switch', async () => {
+test('never by default (the owner, 2026-12-03: signed in until Logout); set by who may change settings; 0 = never; bad values refused; off switch', async () => {
   const db = knex({ client: 'sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true })
   await db.schema.createTable('settings', t => { t.string('key'); t.text('value'); t.string('created_at'); t.string('updated_at') })
   const { default: router, idleMinutes } = await import('../src/routes/idleSignOut.js')
@@ -13,7 +13,7 @@ test('30 minutes by default; set by who may change settings; 0 = never; bad valu
   const server = http.createServer(app).listen(0); const u = `http://127.0.0.1:${server.address().port}/api/idle-signout`
   const put = (minutes) => fetch(u, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ minutes }) })
   try {
-    assert.equal((await (await fetch(u)).json()).minutes, 30)
+    assert.equal((await (await fetch(u)).json()).minutes, 0)
     assert.equal((await (await put(15)).json()).minutes, 15)   // this PC itself (no browser): may
     assert.equal(await idleMinutes(db), 15)
     assert.equal((await put(-1)).status, 400); assert.equal((await put(5000)).status, 400)

@@ -838,7 +838,7 @@ const api = {
     const d = row?.data || {}
     const list = (d.history || []).slice().reverse()
     if (!list.length && d.file_id) list.push({ at: d.at, file_id: d.file_id, documents: d.files_sent ?? null, channel: d.channel?.title || null })
-    return { list, channel: d.channel || null, error: d.error || null, error_at: d.error_at || null, verify: d.verify || null, updated_at: row?.updated_at || null }
+    return { list, channel: d.channel || null, error: d.error || null, error_at: d.error_at || null, verify: d.verify || null, verify_deep: d.verify_deep || null, updated_at: row?.updated_at || null }
   },
   // Its own channel: Adal's bot added there as an admin first; the agency's PC proves it with a test message.
   'POST /api/backup-channel': async (q, b) => agencyCall(String(b.agency || ''), 'POST', '/_adal/backup/channel', { channel: String(b.channel || '') }),

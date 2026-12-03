@@ -52,6 +52,7 @@ import SetupChecklistCard from '../components/SetupChecklistCard'
 import AgencyDetailsCard from '../components/AgencyDetailsCard'
 import { portalsOn } from '../lib/portalAccounts'
 import { pcsTabOn } from '../lib/pcsTab'
+import { off } from '../lib/offSwitch'
 import { BranchesCard } from '../components/BranchShare'
 import { onCompanionOnline, phoneCloud } from '../lib/phoneMode'
 
@@ -63,8 +64,10 @@ const SETTINGS_TABS = [
   ['agency', 'Agency'],
   ...(pcsTabOn() ? [['pcs', 'PCs']] : []),
   ['portals', 'Portals'],
-  ['steps', 'Steps & documents'],
-  ['health', 'Health'],
+  // Gone from Settings (the owner, 2026-12-03: "remove steps and documents, health from settings"): the features keep
+  // working with their defaults. Back with adal-off "hidesteps" / "hidehealth" (turns the hiding off).
+  ...(off('hidesteps') ? [['steps', 'Steps & documents']] : []),
+  ...(off('hidehealth') ? [['health', 'Health']] : []),
   ['thispc', 'This PC'],
   ['integrations', 'Integrations'],
   ['transitions', 'Transitions'],

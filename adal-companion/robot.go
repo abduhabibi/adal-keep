@@ -116,7 +116,13 @@ func robotArgs(profile string, quiet bool) []string {
 		// A normal window on this PC's screen (the owner, 2026-12-01: "every running robot should be in another available
 		// to see browser"; 2026-12-02: "just open window … 1 window with 5 tabs in it"; DESKTOP-10RD4GN: started headless,
 		// no window). One normal window on the screen, opened behind Adal Keep; Adal Robots keeps it the only one.
-		a = append(a, "--window-position=40,20", "--window-size=1366,860")
+		// Fitted to the screen (2026-12-03, Yusra's PC: 1366×860 was taller than her screen — Musaned's bottom could not
+		// be scrolled to): maximized, the screen's work area. Off: ADAL_FIT_SCREEN=0 (the fixed size, as before).
+		if os.Getenv("ADAL_FIT_SCREEN") != "0" {
+			a = append(a, "--window-position=40,20", "--window-size=1024,640", "--start-maximized")
+		} else {
+			a = append(a, "--window-position=40,20", "--window-size=1366,860")
+		}
 	case quiet:
 		a = append(a, "--headless=new", "--window-size=1366,900")
 	default:

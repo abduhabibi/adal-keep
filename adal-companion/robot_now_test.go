@@ -75,3 +75,17 @@ func TestRobotBrowserVisibleWindow(t *testing.T) {
 		t.Fatal("off: headless as before")
 	}
 }
+
+func TestRobotWindowFitsTheScreen(t *testing.T) {
+	old := robotGOOS
+	t.Cleanup(func() { robotGOOS = old })
+	robotGOOS = "windows"
+	a := strings.Join(robotArgs("p", false), " ")
+	if !strings.Contains(a, "--start-maximized") || strings.Contains(a, "1366,860") {
+		t.Fatalf("not fitted to the screen: %s", a)
+	}
+	t.Setenv("ADAL_FIT_SCREEN", "0")
+	if a := strings.Join(robotArgs("p", false), " "); !strings.Contains(a, "1366,860") || strings.Contains(a, "--start-maximized") {
+		t.Fatalf("off: the fixed size as before: %s", a)
+	}
+}

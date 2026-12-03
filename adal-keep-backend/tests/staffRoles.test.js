@@ -60,8 +60,9 @@ async function office() {
 
 test('which toggle each change needs', () => {
   assert.equal(permNeeded('DELETE', '/profiles/12'), 'delete_profiles')
-  assert.equal(permNeeded('PUT', '/profiles/12'), null)
-  assert.equal(permNeeded('POST', '/profiles/12/fields/3/upload'), null)
+  // (2026-12-03: changing a profile needs "add and change profiles", every role has it unless the admin turns it off)
+  assert.equal(permNeeded('PUT', '/profiles/12'), 'change_profiles')
+  assert.equal(permNeeded('POST', '/profiles/12/fields/3/upload'), 'change_profiles')
   assert.equal(permNeeded('POST', '/trash/4/purge'), 'delete_profiles')
   assert.equal(permNeeded('POST', '/trash/4/restore'), null)
   assert.equal(permNeeded('PATCH', '/cv/templates/2'), 'edit_templates')
@@ -86,8 +87,9 @@ test('the three ready roles; employees from before are Admins and can do everyth
   assert.deepEqual(data.roles.map(r => r.name), ['Admin', 'Office', 'Data entry'])
   const [admin, off, entry] = data.roles
   assert.ok(Object.values(admin.perms).every(Boolean))
-  assert.deepEqual(off.perms, { delete_profiles: false, edit_templates: false, run_robots: true, change_settings: false, manage_staff: false, export_backup: true })
-  assert.ok(Object.values(entry.perms).every(v => v === false))
+  assert.deepEqual(off.perms, { delete_profiles: false, edit_templates: false, run_robots: true, change_settings: false, manage_staff: false, export_backup: true, see_profiles: true, change_profiles: true })
+  // Data entry: only seeing and changing profiles (2026-12-03: see / change are toggles now, on for every role)
+  assert.deepEqual(Object.entries(entry.perms).filter(([, v]) => v).map(([k]) => k), ['see_profiles', 'change_profiles'])
   assert.equal(admin.members, 2)
   const emps = (await o.call('GET', '/employees')).data
   assert.ok(emps.every(e => e.role_name === 'Admin'))
@@ -140,7 +142,7 @@ test('the admin makes a role with its own toggles; Admin stays everything; a rol
   const made = await o.call('POST', '/staff-roles', { as: 'Abebe', body: { name: 'Robots only', perms: { run_robots: true, nonsense: true } } })
   assert.equal(made.status, 201)
   const role = (await o.call('GET', '/staff-roles')).data.roles.find(r => r.name === 'Robots only')
-  assert.deepEqual(Object.entries(role.perms).filter(([, v]) => v).map(([k]) => k), ['run_robots'])
+  assert.deepEqual(Object.entries(role.perms).filter(([, v]) => v).map(([k]) => k), ['run_robots', 'see_profiles', 'change_profiles'])   // (see / change: on unless turned off)
   assert.equal((await o.call('POST', '/staff-roles', { as: 'Abebe', body: { name: 'robots ONLY' } })).status, 400)
   assert.equal((await o.call('PUT', `/staff-roles/${await o.roleId('admin')}`, { as: 'Abebe', body: { perms: {} } })).status, 400)
   assert.equal((await o.call('PUT', `/staff-roles/${role.id}`, { as: 'Abebe', body: { perms: { run_robots: true, delete_profiles: true } } })).status, 200)

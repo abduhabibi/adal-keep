@@ -26,19 +26,25 @@ export const PERMS = {
   change_settings: 'change settings',
   manage_staff: 'manage staff',
   export_backup: 'export and back up',
+  // (2026-12-03, "a permissions page per employee: see, change, delete"): who may open profiles and documents, and who
+  // may add or change them (delete: delete_profiles above). A role saved before has both on. Off: ADAL_PERMS_SEE_CHANGE=0.
+  see_profiles: 'see profiles and documents',
+  change_profiles: 'add and change profiles',
 }
+const NEW_ON = ['see_profiles', 'change_profiles']   // missing in a role saved before them: on
+export const seeChangeOn = (env = process.env) => env.ADAL_PERMS_SEE_CHANGE !== '0'
 const ALL = Object.fromEntries(Object.keys(PERMS).map(k => [k, true]))
 const NONE = Object.fromEntries(Object.keys(PERMS).map(k => [k, false]))
 export const PRESETS = [
   { preset: 'admin', name: 'Admin', perms: ALL },
-  { preset: 'office', name: 'Office', perms: { ...NONE, run_robots: true, export_backup: true } },
-  { preset: 'data_entry', name: 'Data entry', perms: NONE },
+  { preset: 'office', name: 'Office', perms: { ...NONE, run_robots: true, export_backup: true, see_profiles: true, change_profiles: true } },
+  { preset: 'data_entry', name: 'Data entry', perms: { ...NONE, see_profiles: true, change_profiles: true } },
 ]
 
 /** Only the known toggles, each true or false. */
 export function cleanPerms(p) {
   const src = typeof p === 'string' ? (() => { try { return JSON.parse(p) } catch { return {} } })() : (p || {})
-  return Object.fromEntries(Object.keys(PERMS).map(k => [k, src[k] === true]))
+  return Object.fromEntries(Object.keys(PERMS).map(k => [k, NEW_ON.includes(k) && src[k] === undefined ? true : src[k] === true]))
 }
 
 // Made once per database (the tables are made at start by tenancy, after the migrations).
@@ -207,7 +213,7 @@ export async function permsFor(db, req) {
       return { perms: { ...role.perms, manage_staff: false }, role, user, readOnly: false, kind: 'default' }
     }
   }
-  return { perms: { ...NONE }, role: null, user: null, readOnly: true, kind: who.kind }
+  return { perms: { ...NONE, see_profiles: true }, role: null, user: null, readOnly: true, kind: who.kind }   // (signed out: it may look, as before)
 }
 
 // Changes anyone may send, signed in or not: signing in, the window itself, "still here" calls,
@@ -246,12 +252,15 @@ const RULES = [
   [/^POST \/wafid\/settings$/, 'change_settings'],
   [/^POST \/main-pc(\/|$)/, 'change_settings'],
   [new RegExp(`^${W} \\/(employees|staff-roles)(\\/|$)`), 'manage_staff'],
+  // See / change (after the rules above: deleting, robots, exports keep their own toggles).
+  [/^GET \/(profiles|files|documents|uploads)(\/|$)/, 'see_profiles'],
+  [new RegExp(`^${W} \\/(profiles|files|documents|new-profile|ingest|companion\\/ingest)(\\/|$)`), 'change_profiles'],
 ]
 
 /** The toggle a request needs, or null. */
 export function permNeeded(method, path) {
   const key = `${String(method).toUpperCase()} ${String(path).split('?')[0].replace(/\/+$/, '') || '/'}`
-  for (const [re, perm] of RULES) if (re.test(key)) return perm
+  for (const [re, perm] of RULES) if (re.test(key)) return NEW_ON.includes(perm) && !seeChangeOn() ? null : perm
   return null
 }
 

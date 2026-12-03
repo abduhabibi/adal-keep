@@ -13,6 +13,7 @@
  * used when it is turned on.
  */
 import { Say } from '../lib/shortWords'
+import GirlSmsSender from './GirlSmsSender'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -103,6 +104,7 @@ export default function SmsCodesSwitch() {
         </span>
       </label>
       {st?.on && <CodesPhoneSwitch />}
+      <GirlSmsSender />
       {st?.on && (
         <div className="mt-3 border-t border-slate-200 pt-2 dark:border-slate-700">
           <label className="flex cursor-pointer items-center gap-3">

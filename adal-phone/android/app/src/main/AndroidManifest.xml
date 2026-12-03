@@ -85,6 +85,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- SMS to the girls when their status changes (2026-12-03): only when the agency switched it on and a person turned it on in this phone; the PC only queues, this phone sends. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- the notifications job starts again after the phone restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

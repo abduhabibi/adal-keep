@@ -1,4 +1,5 @@
 import CreatingBadge from '../CreatingBadge'
+import { useGirlSmsLoop } from '../GirlSmsSender'
 import ChosenToasts from '../ChosenToasts'
 import AskCards from '../AskCards'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -41,6 +42,7 @@ function readPad() {
 }
 
 export default function MainLayout() {
+  useGirlSmsLoop()   // the phone sends the girls' SMS the PC queued (only when this phone's switch is on)
   useReadyChime()
   const newVersion = useNewVersion()
   const [sidebarOpen, setSidebarOpen] = useState(false)

@@ -28,6 +28,7 @@ export async function announceChosen(db, p, stage, { first = false, made = false
     try { await (phone || (async (d) => (await import('./fcmPush.js')).pushToPhones(db, d)))({ type: 'chosen', profile_id: p.id, name, stage, title }) } catch (e) { console.warn('[chosen] phone push:', e.message) }
   }
   tell()   // not waited for: the check goes on reading
+  import('./girlSms.js').then(m => m.onStage(db, p, stage)).catch(() => {})   // her own SMS, only if switched on (services/girlSms.js)
   console.log(`[chosen] ${name} — ${stage}${first ? ' (newly chosen)' : ''}: notice #${notice.id}`)
   return notice
 }

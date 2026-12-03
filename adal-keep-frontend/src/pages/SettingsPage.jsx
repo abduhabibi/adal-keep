@@ -44,6 +44,7 @@ import { w, Say } from '../lib/shortWords'
 import PortalAccountsCard from '../components/PortalAccountsCard'
 import WhatsAppBusinessCard from '../components/WhatsAppBusinessCard'
 import CodesPhoneCard from '../components/CodesPhoneCard'
+import GirlSmsCard from '../components/GirlSmsCard'
 import SetupChecklistCard from '../components/SetupChecklistCard'
 import AgencyDetailsCard from '../components/AgencyDetailsCard'
 import { portalsOn } from '../lib/portalAccounts'
@@ -311,6 +312,7 @@ export default function SettingsPage() {
       {tab === 'integrations' && <>
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned code"><MusanedCodesCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Codes phone"><CodesPhoneCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="SMS to the girls"><GirlSmsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="EPRO signature"><EproSignatureCard /></ErrorBoundary>}
       {!portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Photo refining keys"><AiKeysCard /></ErrorBoundary>}

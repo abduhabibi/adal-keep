@@ -268,6 +268,7 @@ func checkRobotWindow(root string) string {
 			return "" // a run works in it: kept until it ends (looked at again in a minute)
 		}
 		robotMu.Lock()
+		closingByUs(root) // (our own close: not the person's — closed.go)
 		d.call("Browser.close", nil, "")
 		gone := false
 		for i := 0; i < 40 && !gone; i++ { // its profile let go

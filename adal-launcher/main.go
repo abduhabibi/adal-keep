@@ -75,6 +75,11 @@ func main() {
 		return
 	}
 
+	// A person opened it (the icon): the robot window's rest ends and it is asked for now (personopen.go).
+	if !background && !employeePC(root) {
+		personOpens(root)
+	}
+
 	if employeePC(root) {
 		runEmployee(root, background)
 		return
@@ -113,6 +118,7 @@ func main() {
 	go keepServerRunning(root)
 	go keepRobotsRunning(root) // Adal Robots, no window (robots.go)
 	go brandWindows(root)
+	watchLastWindow(root) // Adal Keep's last window closed: the robot window rests (personopen.go)
 	startAppDoor(root)
 
 	if !background {

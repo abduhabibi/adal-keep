@@ -169,6 +169,9 @@ func ensureRobotBrowser(root string, quiet bool) (map[string]any, error) {
 	if v, err := robotVersion(); err == nil {
 		return v, nil
 	}
+	if closedByPerson(root) { // closed by the person: rests until a person opens Adal Keep (closed.go)
+		return nil, errClosedByPerson
+	}
 	exe := robotBrowserExe(root)
 	if exe == "" {
 		return nil, fmt.Errorf("no Adal Browser on this PC")
@@ -180,7 +183,13 @@ func ensureRobotBrowser(root string, quiet bool) (map[string]any, error) {
 		return nil, fmt.Errorf("Adal Browser did not start: %v", err)
 	}
 	robotCmd = cmd
-	go cmd.Wait()
+	go func() {
+		t0 := time.Now()
+		cmd.Wait()
+		if time.Since(t0) > 10*time.Second { // (a start that handed over to another copy, or failed: not a close)
+			robotBrowserEnded(root)
+		}
+	}()
 	if robotWindowVisible() {
 		log.Printf("🤖 the window is open on this PC's screen (%s): one window, the 5 site tabs", filepath.Base(exe))
 	} else {

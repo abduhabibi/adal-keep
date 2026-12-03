@@ -1232,6 +1232,15 @@ async function buildAgencyPages() {
 }
 setTimeout(() => buildAgencyPages().catch(() => {}), 2000)
 setInterval(() => buildAgencyPages().catch(() => {}), 10 * 60000).unref?.()
+// Supabase kept small (supabase/keep-trim.sql): once a day the short-lived rows older than 14 days go — in case
+// pg_cron is not there (the function does the same either way; twice a day does no harm). Off: ADAL_ADMIN_TRIM=0.
+async function trimOld() {
+  if (process.env.ADAL_ADMIN_TRIM === '0') return
+  try { const r = await rest('POST', 'rpc/keep_trim_old', { days: 14 }); if (r && Object.values(r).some(v => Number(v) > 0)) console.log('[trim] old rows removed:', JSON.stringify(r)) }
+  catch (e) { if (!/keep_trim_old|does not exist|schema cache/i.test(e.message)) console.warn('[trim]', e.message) }
+}
+setTimeout(trimOld, 60000).unref?.()
+setInterval(trimOld, 24 * 3600000).unref?.()
 const SB_TABLES = /^(keep_meta|keep_files|keep_calls|keep_changes|keep_secrets)$/
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }
 let knownAgencies = { at: 0, ids: new Set() }

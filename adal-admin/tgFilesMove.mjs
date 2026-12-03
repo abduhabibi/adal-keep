@@ -22,7 +22,7 @@ const DOC = /^([0-9a-f-]{36})\/(-?\d+)\/(-?\d+)-[^/]+$/
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex')
 
 /**
- * deps: storage { list() → [{path,size}], get(path) → Buffer, del(path) }, rest(method, path, body) → json,
+ * deps: storage { list() → [{path,size}], get(path) → Buffer, del(path) }, rest(method, path, body) → json, owner (Adal's account),
  *       tg { send(chat, buf, name) → {file_id, message_id}, fetch(file_id) → Buffer }, sharedChat, log(line), now()
  */
 export async function moveAll(deps, { minutes = 9, dryRun = false, agencies = null } = {}) {
@@ -39,13 +39,22 @@ export async function moveAll(deps, { minutes = 9, dryRun = false, agencies = nu
     if (!byAgency.has(ag)) byAgency.set(ag, [])
     byAgency.get(ag).push(f)
   }
-  for (const [ag, list] of byAgency) {
-    // The agency's key (made once, as its PC would) and its channel.
+  const keyOf = async (ag) => {
     let key = (await rest('GET', `keep_secrets?agency_id=eq.${ag}&select=file_key`))?.[0]?.file_key
     if (!key) {
       key = crypto.randomBytes(32).toString('base64')
-      try { await rest('POST', 'keep_secrets', { agency_id: ag, file_key: key, live: crypto.randomBytes(18).toString('base64url') }) }
-      catch (e) { for (const f of list) out.failed.push({ path: f.path, why: `no key for the agency (${e.message})` }); continue }
+      await rest('POST', 'keep_secrets', { agency_id: ag, file_key: key, live: crypto.randomBytes(18).toString('base64url') })
+    }
+    return key
+  }
+  for (const [ag, list] of byAgency) {
+    // The agency's key (made once, as its PC would) and its channel. An account that no longer exists (its sign-in
+    // gone, so nothing can be kept under its id): Adal's own account keeps the key and the rows (deps.owner), its
+    // rows named "/_tg/<that account>/…".
+    let key, metaAg = ag, metaKey = (p) => `/_tg/${p.slice(ag.length + 1)}`
+    try { key = await keyOf(ag) } catch (e) {
+      if (!deps.owner || !/23503|not present/.test(e.message)) { for (const f of list) out.failed.push({ path: f.path, why: `no key for the agency (${e.message})` }); continue }
+      key = await keyOf(deps.owner); metaAg = deps.owner; metaKey = (p) => `/_tg/${p}`
     }
     const own = (await rest('GET', `keep_meta?agency_id=eq.${ag}&key=eq.%2F_backup&select=data`).catch(() => []))?.[0]?.data?.channel?.id
     let chat = own ? String(own) : sharedChat
@@ -76,7 +85,7 @@ export async function moveAll(deps, { minutes = 9, dryRun = false, agencies = nu
         if (dryRun) continue
         // 2. Where it is: a small row of text and numbers, and its keep_files row when that named this file.
         const p = object.split(':')
-        await rest('POST', 'keep_meta?on_conflict=agency_id,key', [{ agency_id: ag, key: `/_tg/${f.path.slice(ag.length + 1)}`, data: { file_id: p[1], message_id: Number(p[2]), chat: p[3] || sharedChat, size: buf.length, sha256: want, from: f.path, at: new Date(now()).toISOString() }, updated_at: new Date(now()).toISOString() }])
+        await rest('POST', 'keep_meta?on_conflict=agency_id,key', [{ agency_id: metaAg, key: metaKey(f.path), data: { file_id: p[1], message_id: Number(p[2]), chat: p[3] || sharedChat, size: buf.length, sha256: want, from: f.path, at: new Date(now()).toISOString() }, updated_at: new Date(now()).toISOString() }])
         if (row && row.object === f.path) await rest('PATCH', `keep_files?agency_id=eq.${ag}&id=eq.${id}`, { object })
         // 3. Only now: gone from storage.
         await storage.del(f.path)

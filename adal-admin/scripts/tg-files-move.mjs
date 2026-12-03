@@ -77,8 +77,10 @@ if (process.argv.includes('--measure')) {
 }
 const LOG = path.join(HERE, '../../docs/review/aisha-supabase-deleted.txt')
 if (!fs.existsSync(LOG)) fs.writeFileSync(LOG, '# Deleted from Supabase storage after the same file was proven in Telegram (same size and SHA-256, read back).\n# time\tbytes\tsha256\tpath (bucket keep)\twhere in Telegram\n')
+// Adal's own account (agencies.is_admin): keeps the key and rows of an account whose sign-in is gone.
+const owner = (await sb('GET', '/rest/v1/agencies?is_admin=eq.true&select=id&limit=1'))?.[0]?.id || null
 const r = await moveAll({
-  sharedChat: SHARED, tg,
+  sharedChat: SHARED, tg, owner,
   storage: { list: () => list('keep'), get: (p) => sb('GET', `/storage/v1/object/keep/${p}`, undefined, {}, true), del: (p) => sb('DELETE', '/storage/v1/object/keep', { prefixes: [p] }) },
   rest: (m, p, body) => sb(m, `/rest/v1/${p}`, body, m === 'POST' && p.startsWith('keep_meta') ? { Prefer: 'resolution=merge-duplicates,return=minimal' } : m !== 'GET' ? { Prefer: 'return=minimal' } : {}),
   log: (line) => fs.appendFileSync(LOG, line + '\n'),

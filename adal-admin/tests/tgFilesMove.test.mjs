@@ -31,7 +31,7 @@ function world() {
     rest: async (m, p, body) => {
       const ag = /agency_id=eq\.([0-9a-f-]+)/.exec(p)?.[1]
       if (m === 'GET' && p.startsWith('keep_secrets')) return w.secrets.has(ag) ? [{ file_key: w.secrets.get(ag) }] : []
-      if (m === 'POST' && p === 'keep_secrets') { w.secrets.set(body.agency_id, body.file_key); return null }
+      if (m === 'POST' && p === 'keep_secrets') { if (body.agency_id === B && w.goneUser) throw new Error('409 23503 not present in table users'); w.secrets.set(body.agency_id, body.file_key); return null }
       if (m === 'GET' && p.startsWith('keep_meta')) return w.meta.has(`${ag}:/_backup`) ? [{ data: w.meta.get(`${ag}:/_backup`) }] : []
       if (m === 'POST' && p.startsWith('keep_meta')) { for (const r of body) w.meta.set(`${r.agency_id}:${r.key}`, r.data); return null }
       if (m === 'GET' && p.startsWith('keep_files')) return [...w.rows].filter(([k]) => k.startsWith(ag)).map(([, r]) => r)
@@ -92,4 +92,16 @@ test('stops by itself after its minutes and goes on next time; dry run changes n
   assert.equal(d.deleted.length, 0); assert.equal(dr.moved, 4); assert.equal(d.sentTo.length, 0)
   process.env.ADAL_TG_FILES = '0'
   try { assert.equal((await moveAll(world().deps)).off, true) } finally { delete process.env.ADAL_TG_FILES }
+})
+
+test('an account whose sign-in is gone: Adal\'s own account keeps the key and the rows', async () => {
+  const w = world(); w.goneUser = true
+  const r = await moveAll({ ...w.deps, owner: 'adal0000-0000-0000-0000-000000000000' })
+  assert.deepEqual(r.failed, [])
+  assert.ok(w.deleted.includes(`${B}/12/5-orphan.jpg`))
+  assert.ok(w.meta.has(`adal0000-0000-0000-0000-000000000000:/_tg/${B}/12/5-orphan.jpg`))
+  assert.ok(!w.secrets.has(B))
+  const w2 = world(); w2.goneUser = true
+  const r2 = await moveAll(w2.deps)   // (no owner given: not moved, not deleted)
+  assert.equal(r2.failed.length, 1); assert.ok(!w2.deleted.includes(`${B}/12/5-orphan.jpg`))
 })

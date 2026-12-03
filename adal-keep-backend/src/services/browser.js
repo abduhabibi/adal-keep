@@ -297,6 +297,7 @@ export async function outOfSight(page) {
 }
 
 function freeProfile() {
+  import('./personClosed.js').then(C => C.closingByUs()).catch(() => {})   // (Adal Keep's own close, not the person's)
   try {
     if (process.platform === 'win32') {
       const find = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${PROFILE_DIR.replace(/'/g, "''")}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
@@ -397,6 +398,7 @@ export async function getBrowser(fresh = false) {
     // Only Adal Browser: the PC's Chrome or Brave on this port is never used.
     _browser = await onlyOurs(open, { closeOld: true })
     if (_browser) {
+      watchGone(_browser, cdpUrl)
       console.log('[browser] connected to the open browser at', cdpUrl)
       // Started by an older Adal Robots out of sight (-32000,-32000): its windows come onto the screen, minimized — no
       // restart, no tab lost (2026-12-02, DESKTOP-1ACAO6S: the robots took the browser from before the update and no
@@ -407,6 +409,8 @@ export async function getBrowser(fresh = false) {
     }
   }
 
+  // Closed by the person (personClosed.js): nothing starts it again until a person opens Adal Keep. Off: ADAL_CLOSED_REST=0.
+  if ((await import('./personClosed.js')).closedByPerson()) throw (await import('./personClosed.js')).closedError()
   // A Companion (robotsEverywhere.js): the Companion's own robot browser — the one the main PC drives — started by the
   // Companion program; never a second browser of its own (one tab a site a PC, the same sign-ins whoever drives).
   if (process.env.ADAL_ROBOT_CDP) {
@@ -443,6 +447,7 @@ export async function getBrowser(fresh = false) {
     await new Promise(r => setTimeout(r, 500))
     try {
       _browser = await connectTo(puppeteer, cdpUrl)
+      watchGone(_browser, cdpUrl)
       // Just started: Brave restores its last tabs and replaces its first
       // blank one — a run's tab opened in that moment is closed under it.
       await new Promise(r => setTimeout(r, 3000))
@@ -470,6 +475,24 @@ export async function getBrowser(fresh = false) {
 }
 
 /**
+ * The robot window went away and Adal Keep did not close it (its port does not answer any more): the person closed it —
+ * it rests for good (personClosed.js). This PC's own robot window only; a Companion's is watched by adal-companion.
+ */
+function watchGone(b, cdpUrl) {
+  if (!b || b.__adalWatched || !robotWindow() || process.env.ADAL_ROBOT_CDP) return
+  b.__adalWatched = true
+  b.on?.('disconnected', () => setTimeout(async () => {
+    try {
+      if (b.__adalLetGo) return
+      const C = await import('./personClosed.js')
+      if (C.closedByUsLately()) return
+      try { if ((await fetch(`${cdpUrl}/json/version`, { signal: AbortSignal.timeout(2000) })).ok) return } catch {}
+      C.markClosed('the robot window was closed')
+    } catch {}
+  }, 1500).unref?.())
+}
+
+/**
  * The Adal Keep browser when it is open — never starts it. For watchers
  * that only act on tabs a person or a run already opened.
  */
@@ -483,6 +506,7 @@ export async function openBrowserIfAny() {
       const b = await connectTo(puppeteer, process.env.BRAVE_CDP_URL || process.env.ADAL_ROBOT_CDP || `http://localhost:${DEBUG_PORT}`)
       if (alive(_browser)) { b.disconnect().catch(() => {}); return _browser }
       _browser = await onlyOurs(b).catch(() => null)
+      if (_browser) watchGone(_browser, process.env.BRAVE_CDP_URL || process.env.ADAL_ROBOT_CDP || `http://localhost:${DEBUG_PORT}`)
       return _browser
     } catch { return null }
   })().finally(() => { _connecting = null })
@@ -887,6 +911,7 @@ export async function sendAway(page) {
 export async function closeBrowser() {
   // Let go of the browser without closing it: the person's tabs stay open.
   if (_browser) {
+    _browser.__adalLetGo = true
     try { await _browser.disconnect() } catch {}
     _browser = null
     console.log('[browser] released')
@@ -901,6 +926,7 @@ export async function quitBrowser() {
   const b = _browser || await openBrowserIfAny().catch(() => null)
   if (!b) return false
   _browser = null
+  ;(await import('./personClosed.js')).closingByUs()   // (Adal Keep's own close, not the person's)
   try { await b.close() } catch { try { await b.disconnect() } catch {} }
   console.log('[browser] idle with nothing to keep — quit')
   return true

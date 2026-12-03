@@ -54,6 +54,7 @@ export async function reopenCheck({ robotsPort = 4010, say = () => {}, cdp = pro
   try {
     const pp = (await import('puppeteer-core')).default
     const b = await pp.connect({ browserURL: cdp, defaultViewport: null })
+    ;(await import('./personClosed.js')).closingByUs()   // (the test's own close, not the person's)
     await b.close()
   } catch (e) { return `could not close it: ${e.message}` }
   for (let i = 0; i < 20 && await up(); i++) await sleep(500)

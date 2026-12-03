@@ -250,7 +250,8 @@ export async function browserForDevice(id, { quiet = false } = {}) {
     await patchUploads(b)
     console.log(`[remote-browser] connected to ${d.name}'s Adal Browser (${d.ip}): ${took.join(', ')}`)
     // There too: one window, the 5 site tabs (siteTabs.companionSiteTabs; off: ADAL_COMPANION_SITE_TABS=0).
-    setTimeout(() => import('./siteTabs.js').then(S => S.companionSiteTabs(b, { name: d.name })).catch(() => {}), 3000).unref?.()
+    // (Not when its own robots are up: they keep its tabs — two programs opening them made 10, 2026-12-03.)
+    setTimeout(() => { if (process.env.ADAL_BOUNCE_GUARD !== '0' && robotsUpOn(id)) return; import('./siteTabs.js').then(S => S.companionSiteTabs(b, { name: d.name })).catch(() => {}) }, 3000).unref?.()
     return b
   })()
   conns.set(id, p)

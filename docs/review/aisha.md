@@ -90,3 +90,36 @@ Supabase's `latest.json` still says **ce98582 (24 Nov)**, which is older than 7d
 - B (agency data): waiting for your yes, item by item.
 - `adal-install` (359 MB) stays: the website download needs it, and publishing uploads it again.
 - The Companion test `TestHeadlessRobotBrowserRestartedAsWindow` fails now and then while cleaning its temporary folder: flaky, unrelated (robot browser).
+
+# Files in Telegram, Supabase keeps text and numbers (Aisha, 2026-12-03)
+
+The owner: "delete all except the text and number that will be used to navigate through the telegram channel and get what we want". Branch `aisha-tg-files` (from `release-1203` 297919f1). Everything is behind `ADAL_TG_FILES=0`.
+
+**Size: before 2,324.2 MB, after 2,324.2 MB.** The real move run was refused by my permission check, so nothing was uploaded or deleted. The dry run (no sends, no deletes) found:
+- 604 profile documents to move;
+- 10 already proven in Telegram;
+- 289 more for the next run (one run is 9 minutes);
+- 0 failures.
+
+| Commit | What | Off switch | Test |
+|---|---|---|---|
+| `821d10db` | PCs put files in the agency's own Telegram channel (its backups'); each row names file_id, message and channel. Preview on Supabase (`adal-admin/supabase/functions/tg-file`): a profile's photo or document by file_id, unlocked with the agency's key, full quality, cached 10 min; a missing file → `{fallback:true}` and the phone asks the PC. The phone uses it. The bot token stops being handed to phones once the preview answers | `ADAL_TG_FILES=0`, `adal-off=tgpreview` | `tgPreview.test.js`, `tgFilesChat.test.js` |
+| `232621bc`, + one more | `adal-admin/scripts/tg-files-move.mjs`: each profile document in storage goes to Telegram (locked), is read back and compared (size, SHA-256), its place written in a small row (`keep_meta /_tg/…`, and `keep_files`), and only then deleted from storage and logged in `docs/review/aisha-supabase-deleted.txt`. An account whose sign-in is gone (B1, d09a3758) has its key and rows kept by Adal's own account | `ADAL_TG_FILES=0` | `adal-admin/tests/tgFilesMove.test.mjs` |
+| `ad65d00e` | **Relay tidy**: 333 MB of Nuzla's 348 MB in storage is not profile documents. It is the PC-to-PC relay (`sync-docs/` 281 MB, `sync/` 52 MB), which nothing ever removed. The PC holding the main role now removes the pieces every other PC already read, and the relay documents no remaining piece names | `ADAL_RELAY_PRUNE=0` | `relayPrune.test.js`, sync tests |
+
+## Where 1 GB comes from
+| | MB |
+|---|---|
+| now | 2,324.2 |
+| − old update files (list A, next publish with `aisha-supabase-trim`) | −969 |
+| − profile documents moved to Telegram (B1–B5 and the rest), after the move runs | about −380 |
+| − Nuzla's relay pieces, once its PC holding the main role runs `ad65d00e` | up to −333 |
+| **about** | **640** (installer 359 MB kept) |
+
+Not moved, reported: the Test agency's backup pieces in storage (`2518a6e4/_backup`, 94 MB) — they are named in its backup index and would have to move with it. Also the chat pictures (30 MB) and support logs.
+
+## To finish
+1. Allow the move run (`node adal-admin/scripts/tg-files-move.mjs`, about 9 minutes a run, run until nothing is left), or run it yourself.
+2. Deploy the preview: `supabase functions deploy tg-file`, then `supabase secrets set TELEGRAM_BOT_TOKEN=…` (from adal-keep-backend/.env).
+3. Publish with `aisha-supabase-trim` for list A, and this branch for the PCs (own channel, relay tidy) and the phones (preview).
+4. Phones still on app 2.06 open Telegram files with the bot token until the preview is deployed. Once the token is gone from `keep_secrets`, they need the next phone app (built from this branch).

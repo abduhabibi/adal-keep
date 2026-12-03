@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -86,5 +88,20 @@ func closeRobot() {
 			d.call("Browser.close", nil, "")
 			d.Close()
 		}
+	}
+}
+
+func TestRobotsUpAnnounced(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"ok":true,"running":0}`)) }))
+	defer srv.Close()
+	old := robotsHealthURL
+	t.Cleanup(func() { robotsHealthURL = old })
+	robotsHealthURL = srv.URL + "/health"
+	if !robotsUp() {
+		t.Fatal("Adal Robots answers: up")
+	}
+	robotsHealthURL = "http://127.0.0.1:1/health"
+	if robotsUp() {
+		t.Fatal("nothing answers: not up")
 	}
 }

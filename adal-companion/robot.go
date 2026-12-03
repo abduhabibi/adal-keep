@@ -394,6 +394,11 @@ func announceRobot() {
 		keys := loadKeys()
 		if keys.AccessKey != "" && hostServer != "" {
 			body := map[string]any{"token": robotToken, "port": lanHTTPPort, "name": clientName, "cores": runtime.NumCPU()}
+			// Its own Adal Robots up or not (robot_window.go robotsUp): the main PC never drives this PC's browser for
+			// a run while they are — they take it (2026-12-03). Off: ADAL_ANNOUNCE_ROBOTS=0 (not said, as before).
+			if os.Getenv("ADAL_ANNOUNCE_ROBOTS") != "0" {
+				body["robots"] = robotsUp()
+			}
 			// How strong it is right now: the main PC gives the heavy work to the strongest.
 			for k, v := range powerLately() {
 				body[k] = v

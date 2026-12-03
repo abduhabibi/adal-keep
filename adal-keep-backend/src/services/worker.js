@@ -692,6 +692,18 @@ async function runJob(db, job) {
     // on once Brave is open again. Brave that a person closed (or quit Adal
     // Keep) stays closed.
     // (A person's press counts from then on, through restarts: services/personPress.js.)
+    // Meant for a Companion's browser whose own Adal Robots are up: they do it, there — this PC never drives that
+    // browser from here (2026-12-03; DESKTOP-10RD4GN's Musaned runs driven from .6 and cut). Off: ADAL_NO_REMOTE_WHEN_ROBOTS=0.
+    if (onDevice(job) && process.env.ADAL_NO_REMOTE_WHEN_ROBOTS !== '0' && runWherePressed()) {
+      const rb = await import('./remoteBrowsers.js')
+      if (rb.robotsUpOn(onDevice(job))) {
+        const name = rb.nameOf(onDevice(job))
+        await db('automation_queue').where('id', job.id).update({ status: 'pending', pause_reason: `${PRESSED}${name}`, started_at: null, updated_at: new Date().toISOString() })
+        await appendLog(db, job.id, `${name}'s own robots do it there (not driven from this PC)`).catch(() => {})
+        console.log(`[worker] run #${job.id}: ${name}'s own Adal Robots are up — handed to them`)
+        return
+      }
+    }
     const nobodyAsked = isNobodys(job)
     // Nobody pressed it and this PC's browser is closed: a free, strong Companion does it.
     if (chooserOn() && LAN_ROBOTS && nobodyAsked && !onDevice(job) && !(await openBrowserIfAny())) await sendToFreeCompanion(db, job)

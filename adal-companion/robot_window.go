@@ -211,6 +211,21 @@ func runInBrowser(d *cdpConn, ids []string) bool {
 // robotsRunHere: Adal Robots on this PC runs something now (its /health "running"); not reachable → 0.
 var robotsHealthURL = "http://127.0.0.1:4010/health"
 
+// robotsUp: this PC's Adal Robots answers (its /health), whatever it runs.
+func robotsUp() bool {
+	c := &http.Client{Timeout: 2 * time.Second}
+	resp, err := c.Get(robotsHealthURL)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	var h struct {
+		Ok bool `json:"ok"`
+	}
+	json.NewDecoder(resp.Body).Decode(&h)
+	return h.Ok
+}
+
 func robotsRunHere() bool {
 	c := &http.Client{Timeout: 2 * time.Second}
 	resp, err := c.Get(robotsHealthURL)

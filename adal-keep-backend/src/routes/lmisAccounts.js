@@ -12,7 +12,12 @@ router.get('/accounts', async (req, res) => {
 
 // An LMIS code from the agency's phone (its SMS, sent through the online link).
 router.post('/sms-code', async (req, res) => {
-  try { const { addSmsCode } = await import('../services/smsCodes.js'); res.json(addSmsCode(req.body || {}, { db: req.app.locals.db })) }
+  try {
+    // Only the agency's codes phone, once one is picked (services/codesPhone.js; off: ADAL_CODES_PHONE=0)
+    const ok = await (await import('../services/codesPhone.js')).accepts(req.app.locals.db, { device: req.body?.device, name: req.body?.device_name })
+    if (!ok.ok) return res.json({ ok: false, ignored: true, why: ok.why })
+    const { addSmsCode } = await import('../services/smsCodes.js'); res.json(addSmsCode(req.body || {}, { db: req.app.locals.db }))
+  }
   catch (e) { res.status(e.status || 500).json({ error: e.message }) }
 })
 // The codes of the last 10 minutes: every PC's document tray shows them to copy.

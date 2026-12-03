@@ -24,6 +24,23 @@ const parse = (s) => String(s || '').split(' | ').filter(Boolean).map(x => { con
 const text = (list) => list.map(c => (c.sim ? `${c.sim}:` : '') + c.n).join(' | ')
 const DRAFT = 'adal-sms-accounts'
 
+/** "This phone is the codes phone": one tap, the PC keeps it (services/codesPhone.js). */
+function CodesPhoneSwitch() {
+  const [d, setD] = useState(null)
+  const [me, setMe] = useState('')
+  const load = () => api.get('/codes-phone').then(r => setD(r.data)).catch(() => setD(false))
+  useEffect(() => { load(); import('../cloud/adapter.js').then(a => setMe(a.cloudCreds?.()?.device || '')).catch(() => {}) }, [])
+  if (d === false || !d || !me) return null
+  const mine = d.current?.device === me
+  const set = async (on) => { try { if (on) await api.put('/codes-phone', { device: me, name: d.seen.find(p => p.device === me)?.name || 'This phone' }); else await api.delete('/codes-phone'); load() } catch (e) { toast.error(e.response?.data?.error || e.message) } }
+  return (
+    <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+      <input type="checkbox" checked={mine} onChange={e => set(e.target.checked)} /> This phone is the codes phone
+      {d.current && !mine && <span className="text-xs font-normal text-slate-500">({d.current.name || 'another phone'})</span>}
+    </label>
+  )
+}
+
 export default function SmsCodesSwitch() {
   const [st, setSt] = useState(null)   // { on, allowed, account }
   const [accounts, setAccounts] = useState(null)   // null = loading
@@ -85,6 +102,7 @@ export default function SmsCodesSwitch() {
           <Say as="span" className="block text-xs text-slate-500" info>LMIS's code is typed in by itself, on the PC that pressed Sign In. Only LMIS messages are read.</Say>
         </span>
       </label>
+      {st?.on && <CodesPhoneSwitch />}
       {st?.on && (
         <div className="mt-3 border-t border-slate-200 pt-2 dark:border-slate-700">
           <label className="flex cursor-pointer items-center gap-3">

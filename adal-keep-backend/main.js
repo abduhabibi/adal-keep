@@ -260,6 +260,7 @@ app.use('/api', (await import('./src/routes/dataRights.js')).default)   // conse
 app.use('/api', mainPCRouter)
 app.use('/api', mobileRouter)   // the phone app pairs with this PC
 app.use('/api', branchMergeRouter)
+app.use('/api', (await import('./src/routes/codesPhone.js')).default)   // which phone is the codes phone (off: ADAL_CODES_PHONE=0)
 app.use('/api', (await import('./src/routes/waBusiness.js')).default)   // the official WhatsApp Business as an optional sender (off by default; ADAL_WA_BUSINESS=0 hard off)
 app.use('/api', (await import('./src/routes/agentPage.js')).default)   // the agent page: a private link, the agent chooses online (off: ADAL_AGENT_PAGE=0)
 app.use('/api', (await import('./src/routes/branchShare.js')).default)   // branches linked with one password, a profile shared with one click (off: ADAL_BRANCH_SHARE=0)

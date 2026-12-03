@@ -6,7 +6,8 @@
  *   cd C:\AdalKeepCompanion\server\backend
  *   node scripts/robot-selftest.mjs --pressed-here          one run
  *   node scripts/robot-selftest.mjs --parallel 2            two at once (parallel runs)
- *   (--hold 60  seconds each run holds its tab; --wait 240  seconds to wait in all; --db <file>  the database —
+ *   (--no-reopen  skip closing and reopening the robot browser at the end;
+ *    --hold 60  seconds each run holds its tab; --wait 240  seconds to wait in all; --db <file>  the database —
  *    by itself SQLITE_PATH, else data\data.sqlite when there)
  *
  * What it does: puts 'robot_selftest' runs on this PC's queue tagged "Pressed on <this PC>" (the tag a press here
@@ -88,7 +89,13 @@ async function main() {
       if (!together && arg('--must-parallel', false)) bad.push('not at the same time')
     }
     if (bad.length) return fail(bad.join('; '))
-    console.log(`PASS — ${n} run(s) pressed on ${host} done by ${host}'s own Adal Robots, each in its own tab, held ${holdS} s untouched`)
+    // The robot browser closed, then opened again through adal-companion with the key this PC's robots use now
+    // (2026-12-03: a Companion's new key left the robots refused — the browser never came back). --no-reopen: skipped.
+    if (!arg('--no-reopen', false)) {
+      const why = await (await import('../src/services/robotSelfTest.js')).reopenCheck({ robotsPort, say })
+      if (why) return fail(`the robot browser did not come back through the Companion: ${why}`)
+    }
+    console.log(`PASS — ${n} run(s) pressed on ${host} done by ${host}'s own Adal Robots, each in its own tab, held ${holdS} s untouched${arg('--no-reopen', false) ? '' : '; the robot browser closed and opened again through the Companion'}`)
     process.exitCode = 0
   } finally {
     // Nothing left behind: a run still waiting or working is cancelled.

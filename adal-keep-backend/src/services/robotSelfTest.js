@@ -42,3 +42,27 @@ export async function selfTestRun(page, { runId, log = async () => {}, holdMs = 
   await say(reason)
   return { ok: true, done: true, reason, host, windows: w1 }
 }
+
+/** Closes the robot browser (its DevTools port) and has adal-companion open it again. → '' (it came back) or why not. */
+export async function reopenCheck({ robotsPort = 4010, say = () => {}, cdp = process.env.ADAL_ROBOT_CDP || 'http://127.0.0.1:9223', companion = process.env.ADAL_ROBOT_BROWSER_URL || `http://127.0.0.1:${Number(process.env.ADAL_LAN_HTTP) || 47810}/robot` } = {}) {
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+  const up = async () => { try { return (await fetch(`${cdp}/json/version`, { signal: AbortSignal.timeout(2000) })).ok } catch { return false } }
+  // Never while a run works in it.
+  try { const h = await (await fetch(`http://127.0.0.1:${robotsPort}/health`, { signal: AbortSignal.timeout(3000) })).json(); if (h.running > 0) { say(`reopen check skipped: ${h.running} run(s) working`); return '' } } catch {}
+  if (!(await up())) return `nothing answers at ${cdp} before closing`
+  say('closing the robot browser (its profile and sign-ins kept)…')
+  try {
+    const pp = (await import('puppeteer-core')).default
+    const b = await pp.connect({ browserURL: cdp, defaultViewport: null })
+    await b.close()
+  } catch (e) { return `could not close it: ${e.message}` }
+  for (let i = 0; i < 20 && await up(); i++) await sleep(500)
+  if (await up()) return 'it did not close'
+  const { startCompanionBrowser, robotTokenNow } = await import('./robotsEverywhere.js')
+  say(`asking ${companion} to open it again (key from ${robotTokenNow() ? 'the kept file / start' : 'nowhere'})…`)
+  try { await startCompanionBrowser({ url: companion }) } catch (e) { return e.message }
+  for (let i = 0; i < 60 && !(await up()); i++) await sleep(500)
+  if (!(await up())) return `adal-companion said yes, but nothing answers at ${cdp}`
+  say('the robot browser is open again')
+  return ''
+}

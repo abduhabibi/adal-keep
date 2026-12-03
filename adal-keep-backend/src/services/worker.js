@@ -200,6 +200,9 @@ async function noteFailure(db, job, errText) {
  * Run one claimed job in the tab it owns. Returns true when the run paused
  * for a person (sign-in, OTP, Submit, SAVE): its tab then stays open for them.
  */
+/** What a log line moves on its run (writeLog): updated_at, when running, at most once a minute. Off: ADAL_LOG_TOUCHES=0. */
+export const logTouch = (row, ts = Date.now()) => process.env.ADAL_LOG_TOUCHES !== '0' && row?.status === 'running' && ts - new Date(row.updated_at || 0).getTime() >= 60e3 ? { updated_at: new Date(ts).toISOString() } : {}
+
 async function executeRun(db, page, job) {
   const runId = job.id
 
@@ -213,7 +216,11 @@ async function executeRun(db, page, job) {
     try { log = JSON.parse(row?.log || '[]') } catch {}
     log.push({ ts, level, msg })
     if (log.length > 200) log = log.slice(-200)
-    await db('automation_queue').where('id', runId).update({ log: JSON.stringify(log) })
+    // A working run's last sign of life is its last log line (review 2026-12-02): updated_at moves with it, only while
+    // it is running (a waiting run's own times — a retry's, a sign-in's — stay). Off: ADAL_LOG_TOUCHES=0.
+    // (At most once a minute: updated_at also tells the online copy what changed — Main's Wi-Fi is thin.)
+    const touch = logTouch(row, ts)
+    await db('automation_queue').where('id', runId).update({ log: JSON.stringify(log), ...touch })
   }
 
   const handleCancelled = async () => {
@@ -693,6 +700,18 @@ async function runJob(db, job) {
     // on once Brave is open again. Brave that a person closed (or quit Adal
     // Keep) stays closed.
     // (A person's press counts from then on, through restarts: services/personPress.js.)
+    // Meant for a Companion's browser whose own Adal Robots are up: they do it, there — this PC never drives that
+    // browser from here (2026-12-03; DESKTOP-10RD4GN's Musaned runs driven from .6 and cut). Off: ADAL_NO_REMOTE_WHEN_ROBOTS=0.
+    if (onDevice(job) && process.env.ADAL_NO_REMOTE_WHEN_ROBOTS !== '0' && runWherePressed()) {
+      const rb = await import('./remoteBrowsers.js')
+      if (rb.robotsUpOn(onDevice(job))) {
+        const name = rb.nameOf(onDevice(job))
+        await db('automation_queue').where('id', job.id).update({ status: 'pending', pause_reason: `${PRESSED}${name}`, started_at: null, updated_at: new Date().toISOString() })
+        await appendLog(db, job.id, `${name}'s own robots do it there (not driven from this PC)`).catch(() => {})
+        console.log(`[worker] run #${job.id}: ${name}'s own Adal Robots are up — handed to them`)
+        return
+      }
+    }
     const nobodyAsked = isNobodys(job)
     // Nobody pressed it and this PC's browser is closed: a free, strong Companion does it.
     if (chooserOn() && LAN_ROBOTS && nobodyAsked && !onDevice(job) && !(await openBrowserIfAny())) await sendToFreeCompanion(db, job)

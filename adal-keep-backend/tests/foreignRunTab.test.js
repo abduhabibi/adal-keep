@@ -25,8 +25,9 @@ test('another program\'s run tab: never closed, frozen or spare; a plain second 
   const main = await pp.launch({ executablePath: CHROME, headless: true, userDataDir: tmp, args: ['--no-first-run', '--disable-gpu'] })
   t.after(async () => { T.STANDING.splice(0, 5, ...saved); await main.close().catch(() => {}); srv.close(); rmTmp(tmp) })
   // The main PC's run: a Musaned tab named adal-run-77 (and nothing typed, not touched).
-  const standing = await main.newPage(); await standing.goto(`http://127.0.0.2:${port}/login`)
+  // (The run's tab first: the browser's tab order changes under load — the kept tab must never be the run's.)
   const run = await main.newPage(); await run.goto(`http://127.0.0.2:${port}/login`); await run.evaluate(() => { window.name = 'adal-run-77' })
+  const standing = await main.newPage(); await standing.goto(`http://127.0.0.2:${port}/login`)
   const spare = await main.newPage(); await spare.goto(`http://127.0.0.2:${port}/other`)
   // This PC's robots: their own connection, their own tab objects (no marks of the main PC's).
   const here = await pp.connect({ browserWSEndpoint: main.wsEndpoint(), defaultViewport: null })
@@ -36,6 +37,7 @@ test('another program\'s run tab: never closed, frozen or spare; a plain second 
   let left = await urlsNamed()
   assert.ok(left.some(([, n]) => n === 'adal-run-77'), 'the run\'s tab kept by one-tab-a-site')
   assert.equal(left.filter(([u]) => /127\.0\.0\.2/.test(u)).length, 2, 'the plain spare one closed, the run\'s kept')
+  assert.ok(left.some(([u, n]) => /127\.0\.0\.2/.test(u) && n !== 'adal-run-77'), 'the site\'s own tab kept too, besides the run\'s')
   await T.restIdleTabs(here, { now: Date.now() + 3600e3 })
   assert.equal(await run.evaluate(() => document.visibilityState !== undefined), true, 'the run\'s tab answers (not frozen)')
   await T.shrinkBrowser(here)

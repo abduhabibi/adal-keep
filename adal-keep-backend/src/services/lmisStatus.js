@@ -198,7 +198,7 @@ export async function lmisStatusOnce(db, { log = (m) => console.log('[lmis-statu
 let timer = null
 export function startLmisStatus(db) {
   if (!lmisStatusOn() || timer) return
-  const go = () => lmisStatusOnce(db).catch(e => { state.why = e.message })
+  const go = async () => { if (await import('./nightChecks.js').then(N => N.nightBlocks(db)).catch(() => false)) { state.why = 'Night only: LMIS is read at night (Settings → Robots at night)'; return } return lmisStatusOnce(db).catch(e => { state.why = e.message }) }
   setTimeout(go, 90000).unref?.()
   timer = setInterval(go, EVERY_MS()); timer.unref?.()
   console.log(`[lmis-status] each girl's LMIS status read from LMIS's own list every ${EVERY_MS() / 60000} min (off: ADAL_LMIS_STATUS=0)`)

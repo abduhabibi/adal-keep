@@ -21,6 +21,7 @@ import AgencyPCsCard from '../components/AgencyPCsCard'
 import { CompanionSwitchCard } from '../components/CompanionSwitchPC'
 import WafidCard from '../components/WafidCard'
 import PortalsHealthCard from '../components/PortalsHealthCard'
+import NightChecksCard from '../components/NightChecksCard'
 import SharePowerCard from '../components/SharePowerCard'
 import AutomationHealthCard from '../components/AutomationHealthCard'
 import InsuranceCard from '../components/InsuranceCard'
@@ -33,6 +34,7 @@ import { StartupCard, SupportCard } from '../components/AttentionBar'
 import LogOutCard from '../components/LogOutCard'
 import MusanedAuthenticatorCard, { MusanedCodesCard } from '../components/MusanedAuthenticatorCard'
 import ErrorBoundary from '../components/shared/ErrorBoundary'
+import GirlSettingsCard from '../components/GirlSettingsCard'
 import { useCan } from '../lib/staffPerms'
 import PhoneCard from '../components/PhoneCard'
 import UsbCard from '../components/UsbCard'
@@ -58,6 +60,7 @@ const SETTINGS_TABS = [
   ['agency', 'Agency'],
   ...(pcsTabOn() ? [['pcs', 'PCs']] : []),
   ['portals', 'Portals'],
+  ['steps', 'Steps & documents'],
   ['health', 'Health'],
   ['thispc', 'This PC'],
   ['integrations', 'Integrations'],
@@ -298,12 +301,14 @@ export default function SettingsPage() {
       {tab === 'portals' && <>
       {portalsOn() && <ErrorBoundary small name="Accounts"><PortalAccountsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Portals now"><PortalsHealthCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Robots at night"><NightChecksCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned authenticator"><MusanedAuthenticatorCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Wafid"><WafidCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Insurance"><InsuranceCard /></ErrorBoundary>}
       {portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
       {portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Telegram"><TelegramChannelCard /></ErrorBoundary>}
       </>}
+      {tab === 'steps' && <ErrorBoundary small name="Steps"><GirlSettingsCard /></ErrorBoundary>}   {/* the girl tracker's days and documents (off: ADAL_STAGE_TIMES / ADAL_COUNTRY_DOCS =0) */}
       {tab === 'health' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Health"><AutomationHealthCard /></ErrorBoundary>}
       {tab === 'thispc' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="This PC"><RobotCapacity /><ThisPcCard /></ErrorBoundary>}
       {tab === 'integrations' && <>

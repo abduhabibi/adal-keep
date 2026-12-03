@@ -13,7 +13,7 @@
 const ICON = (id, cls = 'ico') => `<svg class="${cls}"><use href="#${id}"/></svg>`
 const NAV = [
   { g: 'Run the business' },
-  { key: 'overview', label: 'Overview', icon: 'i-home', k: 'o' },
+  { key: 'overview', label: 'Overview', icon: 'i-home', k: 'o', ...(window.controlView ? { subs: [['overview', 'Overview'], ['control', 'Control room']] } : {}) },
   { key: 'work', label: 'Work', icon: 'i-tasks', k: 'w' },
   { key: 'agencies', label: 'Agencies', icon: 'i-building', k: 'a' },
   { key: 'fleet', label: 'PCs / Fleet', icon: 'i-monitor', k: 'p', subs: [['fleet', 'Fleet'], ...(window.problemsView ? [['problems', 'Problems']] : []), ...(window.codesView ? [['codes', 'Sign-in codes']] : []), ['health', 'Health']] },
@@ -594,6 +594,8 @@ async function backupsList(A, el) {
     <form class="addform" id="bkChan"><input id="bkChanIn" placeholder="${ch ? 'Another channel: t.me/… or -100…' : 'Its channel: t.me/… or -100…'}" autocomplete="off"><button class="${ch ? 'ghost' : 'go'}">Set and send a test message</button></form>
     <p class="muted" style="font-size:12px">First add Adal's bot to that channel as an admin. The agency's PC (it must be on) sends the test message, and from then on every backup goes only there.</p>
     ${B.error ? `<p class="num bad" style="font-size:12px">Last try failed ${esc(ago(B.error_at))} ago: ${esc(B.error)}</p>` : ''}
+    ${B.verify ? `<p style="font-size:12px">Read back after the last backup: ${B.verify.ok ? `<span class="num">ok</span> (${B.verify.profiles ?? '?'} profiles)` : `<span class="num bad">failed</span>: ${esc(B.verify.why || '')}`} · ${esc(ago(B.verify.at))} ago</p>` : ''}
+    <p style="font-size:12px">Monthly restore test: ${B.verify_deep ? (B.verify_deep.ok ? `<span class="num">passed</span> — ${B.verify_deep.documents} documents from ${B.verify_deep.sets} old sets came back whole, ${esc(ago(B.verify_deep.at))} ago` : `<span class="num bad">failed</span>: ${esc(B.verify_deep.why || '')}, ${esc(ago(B.verify_deep.at))} ago`) : '<span class="muted">not yet (runs with the next full backup)</span>'}</p>
     ${B.list.length ? `<table><tr><th>When</th><th>Size</th><th>In it</th><th>PC</th><th>Where</th><th></th></tr>${B.list.map(h => `<tr>
       <td>${esc(new Date(h.at).toLocaleString())}<div class="muted" style="font-size:12px">${esc(ago(h.at))} ago</div></td><td>${mbOf(h.bytes)}</td>
       <td>${h.profiles != null ? `${h.profiles} girls · ` : ''}${h.documents ?? '?'} documents</td><td>${esc(h.pc || '—')}</td><td>${esc(h.channel || '—')}</td>

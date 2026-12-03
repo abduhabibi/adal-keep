@@ -27,6 +27,9 @@ import { tellChanged } from '../../lib/changes'
 import { byItself } from '../../lib/windowNote'
 import { swipeBack } from '../../lib/phoneApp'
 import { PhoneTabBar, PhoneTopBar, usePageMotion, prefetchTabs } from './PhoneChrome'
+import SearchAll from '../SearchAll'
+import WhatsNew from '../WhatsNew'
+import { onPhone } from '../../lib/phoneMode'
 
 const PAD_KEY = 'adal-search-pad'
 
@@ -157,6 +160,9 @@ export default function MainLayout() {
 
   return (
     <div className="app-shell flex h-[var(--app-h,100vh)] overflow-hidden bg-[var(--bg)]">
+      {/* Ctrl+K: one box for everything (components/SearchAll.jsx; off: ?adal_off=searchall). The page's help, the What's new note. */}
+      {!onPhone() && <SearchAll />}
+      <WhatsNew />
       {newVersion && (
         <button type="button" onClick={() => window.location.reload()}
           className="fixed bottom-4 left-1/2 z-[9990] -translate-x-1/2 rounded-full bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-teal-700">

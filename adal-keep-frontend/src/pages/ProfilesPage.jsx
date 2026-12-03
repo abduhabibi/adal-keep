@@ -26,8 +26,14 @@ import { onPhone } from '../lib/phoneMode'
 import { simpleOn, fiveOn, FIVE, fiveOf, fiveCounts } from '../lib/simpleActions'
 import { checkOn } from '../lib/profileChecksOn'
 import { profileWarnings } from '../lib/profileChecks'
+import { useStageTimes } from '../lib/stageTimes'
+import { girlOn } from '../lib/girlParts'
+import { gw, stageName } from '../lib/girlWords'
+import { dateWarnings, stageAge, isStuck } from '../lib/girlDates'
 import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
 import { waPageOn } from '../lib/waPage'
+import ExcelButton from '../components/ExcelButton'
+import ExcelImport from '../components/ExcelImport'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
 import { shows } from '../lib/stageActions'
 import { useDestination, goesTo } from '../lib/destination'
@@ -139,6 +145,10 @@ export default function ProfilesPage() {
   const PHASES = [...FIRST.filter(([k]) => k !== 'unfit' && !(k === 'waiting' && waPageOn())), ...after.map(([title, k, label]) => [k, label, title]), READY]
   const UNFIT = null // no Unfit tab (2026-11-19): an UNFIT girl stays on Wafid, marked on her card
   const phaseOfP = (p) => phaseOf(journey.steps[p.id], p, after)
+  // Her step as this list sees it, told to the PC, which keeps since when (lib/stageTimes.js; off: ADAL_STAGE_TIMES=0).
+  const seenSteps = {}
+  for (const p of profiles) if (journey.steps[p.id]) seenSteps[p.id] = phaseOfP(p)
+  const tracker = useStageTimes(seenSteps)
   // The tabs' counts: every profile (the search does not change them — greyed while searching).
   const phaseCounts = {}
   for (const p of allRows) { const k = phaseOfP(p); phaseCounts[k] = (phaseCounts[k] || 0) + 1 }
@@ -253,6 +263,10 @@ export default function ProfilesPage() {
         {!flat && <MusanedStageCounts />}
         <div className="flex flex-wrap items-center gap-2">
         {/* The same profiles by status, drag a card to change it (pages/StatusBoardPage.jsx; off: ADAL_STATUS_BOARD=0). */}
+        {/* Excel (2026-12-03): this list as it is shown now, and girls in bulk from a file (off: ?adal_off=excel / ADAL_EXCEL=0). */}
+        {!onPhone() && <ExcelButton name="Profiles" rows={() => [['Name', 'Passport', 'Phone', 'Labor ID', 'Broker', 'Status', 'Musaned', 'Chosen', 'Added'],
+          ...filtered.map(p => [p.full_name || '', p.passport_number || '', p.phone_number || '', p.labor_id || '', brokers.find(b => b.id === p.broker_id)?.name || '', p.status || '', p.musaned_stage || '', p.chosen_at ? String(p.chosen_at).slice(0, 10) : '', p.created_at ? String(p.created_at).slice(0, 10) : ''])]} />}
+        {!onPhone() && <ExcelImport onDone={() => load(true)} />}
         {boardOn() && <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" data-board-link onClick={() => navigate('/profiles/board')} title="The profiles in one column per status: drag a card to change her status">Board</Button>}
         {shows('musaned_scan', listPhase, after) && !searching && !onPhone() && (<>
           <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={scanMusaned} disabled={scanning || (checkInfo?.running && !checkInfo?.quiet)}
@@ -405,6 +419,13 @@ export default function ProfilesPage() {
                   {checkOn('passportwarn') && (() => { const w = profileWarnings(p); return w.length ? (
                     <p data-card-warning title={w.map(x => x.text).join('\n')} className={`mt-0.5 truncate text-[11px] font-semibold ${w.some(x => x.level === 'red') ? 'text-red-600' : 'text-amber-700 dark:text-amber-400'}`}>
                       {w.some(x => x.level === 'red') ? '⛔' : '⚠️'} {w[0].kind === 'passport' ? (w[0].level === 'red' ? 'Passport expired' : 'Passport running out') : 'Check her age'}{w.length > 1 ? ` +${w.length - 1}` : ''}
+                    </p>) : null })()}
+                  {/* Her step for how long, stuck past the days set in Settings; her dates that run out (lib/girlDates.js). */}
+                  {girlOn('stagetimes') && tracker.now[p.id] && (() => { const t = tracker.now[p.id], st = isStuck(t.stage, t.since, tracker.days)
+                    return <p data-card-stage className={`mt-0.5 truncate text-[11px] ${st ? 'font-semibold text-red-600' : 'text-slate-500'}`}>{st ? '⛔ ' : ''}{gw(st ? 'stuck' : 'inFor', { s: stageName(t.stage), d: stageAge(t.since) })}</p> })()}
+                  {girlOn('expiries') && tracker.dates[p.id] && (() => { const w = dateWarnings(tracker.dates[p.id]); return w.length ? (
+                    <p data-card-dates className={`mt-0.5 truncate text-[11px] font-semibold ${w.some(x => x.level === 'red') ? 'text-red-600' : 'text-amber-700 dark:text-amber-400'}`}>
+                      {w.some(x => x.level === 'red') ? '⛔' : '⚠️'} {gw(w[0].level === 'red' ? 'expired' : 'endsIn', { n: gw(`n_${w[0].key}`), d: w[0].date, x: w[0].days })}{w.length > 1 ? ` +${w.length - 1}` : ''}
                     </p>) : null })()}
                 </div>
               </div>

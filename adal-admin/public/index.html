@@ -170,6 +170,7 @@
   <div class="brand"><i>A</i> Adal Keep Admin</div>
   <div class="tabs">
     <button data-tab="work" class="on"><span class="ic"><svg class="ico"><use href="#i-home"/></svg></span>Home</button>
+    <button data-tab="control"><span class="ic"><svg class="ico"><use href="#i-chart"/></svg></span>Control room</button>
     <button data-tab="setup"><span class="ic"><svg class="ico"><use href="#i-star"/></svg></span>Setup</button>
     <button data-tab="agencies"><span class="ic"><svg class="ico"><use href="#i-building"/></svg></span>Agencies</button>
     <button data-tab="inbox"><span class="ic"><svg class="ico"><use href="#i-chat"/></svg></span>Inbox</button>
@@ -208,6 +209,7 @@
 <div id="toast"></div>
 <script src="/problems.js"></script>
 <script src="/codes.js"></script>
+<script src="/control.js"></script>
 <script src="/shell.js"></script>
 <script src="/day21.js"></script>
 <script src="/clock.js"></script>
@@ -593,6 +595,8 @@ async function fleetView() {
         ${p.forged ? `<div class="bad" style="font-size:12px">${p.forged} command(s) in this PC's row are not signed by you: the PC refuses them. Someone at the agency may have written them.</div>` : ''}
         ${p.pending.length ? `<div class="muted" style="font-size:12px">Waiting for the PC: ${p.pending.map(c => esc(K.kinds[c.kind] || c.kind)).join(', ')}</div>` : ''}
         ${p.acks.map(ackLine).join('') || '<div class="muted" style="font-size:12px">No commands yet.</div>'}
+        ${b.update ? `<div style="font-size:12px;margin-top:6px">Version <b>${esc(b.update.installed || b.version || '?')}</b>${b.update.newest && b.update.waiting ? ` · newest <b>${esc(b.update.newest)}</b> ${b.update.applying ? 'installing now' : b.update.wait_until ? `from ${esc(String(b.update.wait_until).slice(0, 16))}` : 'waiting for a quiet moment (night, or 10 min with nobody working)'}` : ' · up to date'}${b.update.error ? ` · <span class="bad">${esc(b.update.error)}</span>` : ''}</div>` : ''}
+        ${(b.health || []).length ? `<div style="font-size:12px;margin-top:4px">${b.health.map(h => `⚠️ ${esc(h)}`).join('<br>')}</div>` : ''}
         <div class="muted" style="font-size:11.5px;margin-top:6px">${esc(b.os || '')} · ${esc(b.cpu?.model || '')} · up ${b.uptime_min ?? '?'} min · tower: ${esc(p.open)}</div></td></tr>` : ''}`
   }
   $('#table').innerHTML = `
@@ -1405,6 +1409,7 @@ function showTable() {
   // Overview, Robots, Releases: public/shell.js
   if (window.SHELL?.has(tab)) return SHELL.view(tab)
   if (tab === 'work') return workTable()
+  if (tab === 'control') return window.controlView ? controlView() : ($('#table').innerHTML = '<p class="muted">Control room not loaded.</p>')
   if (tab === 'setup') return setupView()
   if (tab === 'agents') return agentsView()
   if (tab === 'ceos') return ceosView()

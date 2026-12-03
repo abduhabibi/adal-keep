@@ -325,6 +325,7 @@ func (s *standbyRunner) followServer(u *updater, m *releaseManifest, env *envelo
 	if t, ok := u.failed["server:"+m.SHA]; ok && time.Since(t) < 6*time.Hour {
 		return nil
 	}
+	u.useArchive(m) // the release's own archive, when Supabase gave it here (cloudserver.go)
 	next, err := s.stageServer(m, mark)
 	if err != nil {
 		return err // what came stays in server.next (checked by SHA-256): the next try goes on
@@ -333,6 +334,7 @@ func (s *standbyRunner) followServer(u *updater, m *releaseManifest, env *envelo
 		u.failed["server:"+m.SHA] = time.Now()
 		return err
 	}
+	doneWithArchive(s.root)
 	return nil
 }
 
@@ -417,6 +419,8 @@ func (s *standbyRunner) stageServer(m *releaseManifest, mark serverMark) (*stage
 			if err := copyFile(from, f); err != nil {
 				return nil, err
 			}
+		} else if fromArchive(sha, f) {
+			// from the release's archive Supabase gave (cloudserver.go)
 		} else if err := lanPatched(m, sha, here, f); err != nil {
 			if err := lanFile(sha, f); err != nil {
 				// npm's own notes in node_modules (".package-lock.json": npm writes it again at every install, so Main's

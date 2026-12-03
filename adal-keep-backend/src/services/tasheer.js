@@ -332,6 +332,12 @@ export async function captchaByNotice(page, ctx, { title = 'Tasheer: type the co
   if (!pic) return 'no-picture'
   const forget = () => { try { ctx.forgetCaptcha ? ctx.forgetCaptcha() : (ctx.runId != null && doneWith(ctx.runId, { force: true })) } catch {} }
   log(ctx, `🔔 the captcha picture is in the notification — waiting for its code (${Math.round(waitMs / 60000)} min)`)
+  // In the robot window too (the owner, 2026-12-03: "a person solves the picture check in the robot window"): its tab
+  // comes to the front there; letters typed straight into the box are seen, and the robot does the rest (LOGIN /
+  // Confirm) — the person reads and types the picture, never the robot. Off: ADAL_TASHEER_IN_WINDOW=0.
+  const inWindow = process.env.ADAL_TASHEER_IN_WINDOW !== '0'
+  if (inWindow) import('./browser.js').then(B => B.raiseForPerson(page)).catch(() => {})
+  let typing = false, seenValue = '', seenTimes = 0
   return new Promise((resolve) => {
     let over = false
     const finish = (v) => { if (over) return; over = true; clearTimeout(timer); clearInterval(watch); resolve(v) }
@@ -339,8 +345,21 @@ export async function captchaByNotice(page, ctx, { title = 'Tasheer: type the co
     const watch = setInterval(async () => {
       if (over) return
       if (cancelled(ctx) || page.isClosed?.() || await gone().catch(() => false)) { forget(); finish('gone') }
+      if (over || !inWindow || typing) return
+      // Typed in the window: the same letters for two looks (3 s) — then the robot presses on, once.
+      const v = await page.evaluate(() => document.querySelector('[data-adal-tcap]')?.value || '').catch(() => '')
+      if (String(v).trim().length >= 3 && v === seenValue) seenTimes++; else { seenValue = v; seenTimes = 0 }
+      if (seenTimes < 1 || typing || over) return
+      typing = true
+      try {
+        log(ctx, `code typed in the robot window (${String(v).length} characters)`)
+        if (press === 'login') log(ctx, (await pressLogin(page)) ? '✓ LOGIN pressed' : 'the LOGIN button was not found', 'info')
+        else if (press === 'confirm') { if (await pressConfirm(page)) log(ctx, '✓ Confirm pressed') }
+      } catch (e) { log(ctx, `after the code typed in the window: ${e.message}`, 'warn') } finally { forget(); finish('typed') }
     }, 1500)
     ctx.askCaptcha(pic, async (text) => {
+      if (typing || over) return
+      typing = true
       try {
         if (!onTasheerSite(page)) { log(ctx, 'the page is not Tasheer any more — the code is not typed', 'warn'); return }
         if (press === 'login' && creds?.user && creds?.pass) {

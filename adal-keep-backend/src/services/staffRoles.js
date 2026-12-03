@@ -30,6 +30,8 @@ export const PERMS = {
   // may add or change them (delete: delete_profiles above). A role saved before has both on. Off: ADAL_PERMS_SEE_CHANGE=0.
   see_profiles: 'see profiles and documents',
   change_profiles: 'add and change profiles',
+  // Money per girl (services/money.js, 2026-12-03): costs, what the agent paid, profit. Off with ADAL_MONEY=0.
+  ...(process.env.ADAL_MONEY !== '0' ? { see_money: 'see money (costs, fees, profit)' } : {}),
 }
 const NEW_ON = ['see_profiles', 'change_profiles']   // missing in a role saved before them: on
 export const seeChangeOn = (env = process.env) => env.ADAL_PERMS_SEE_CHANGE !== '0'

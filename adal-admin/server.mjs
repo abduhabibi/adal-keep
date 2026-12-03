@@ -838,7 +838,7 @@ const api = {
     const d = row?.data || {}
     const list = (d.history || []).slice().reverse()
     if (!list.length && d.file_id) list.push({ at: d.at, file_id: d.file_id, documents: d.files_sent ?? null, channel: d.channel?.title || null })
-    return { list, channel: d.channel || null, error: d.error || null, error_at: d.error_at || null, verify: d.verify || null, updated_at: row?.updated_at || null }
+    return { list, channel: d.channel || null, error: d.error || null, error_at: d.error_at || null, verify: d.verify || null, verify_deep: d.verify_deep || null, updated_at: row?.updated_at || null }
   },
   // Its own channel: Adal's bot added there as an admin first; the agency's PC proves it with a test message.
   'POST /api/backup-channel': async (q, b) => agencyCall(String(b.agency || ''), 'POST', '/_adal/backup/channel', { channel: String(b.channel || '') }),
@@ -1232,6 +1232,15 @@ async function buildAgencyPages() {
 }
 setTimeout(() => buildAgencyPages().catch(() => {}), 2000)
 setInterval(() => buildAgencyPages().catch(() => {}), 10 * 60000).unref?.()
+// Supabase kept small (supabase/keep-trim.sql): once a day the short-lived rows older than 14 days go — in case
+// pg_cron is not there (the function does the same either way; twice a day does no harm). Off: ADAL_ADMIN_TRIM=0.
+async function trimOld() {
+  if (process.env.ADAL_ADMIN_TRIM === '0') return
+  try { const r = await rest('POST', 'rpc/keep_trim_old', { days: 14 }); if (r && Object.values(r).some(v => Number(v) > 0)) console.log('[trim] old rows removed:', JSON.stringify(r)) }
+  catch (e) { if (!/keep_trim_old|does not exist|schema cache/i.test(e.message)) console.warn('[trim]', e.message) }
+}
+setTimeout(trimOld, 60000).unref?.()
+setInterval(trimOld, 24 * 3600000).unref?.()
 const SB_TABLES = /^(keep_meta|keep_files|keep_calls|keep_changes|keep_secrets)$/
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }
 let knownAgencies = { at: 0, ids: new Set() }
@@ -1321,6 +1330,23 @@ await import('./day21.mjs').then(m => Object.assign(api, m.day21Api({ dir: HERE,
 await Promise.all([import('./clock.mjs'), import('../adal-keep-backend/src/services/openClock.js'), import('../adal-keep-backend/src/services/updateChannel.js')])
   .then(([m, C, U]) => Object.assign(api, m.clockApi({ sb, SIGNING, mainAgencies, nudgePc, C, signManifest: U.signManifest, canonical: U.canonical }).routes))
   .catch(e => console.error('[clock] not working:', e.message))
+// The months given to each agency (months.mjs): "Add N days" in Plans and the day-21 "Paid / OK" are written to the
+// record too (after they worked; a failed record never undoes them). Off: ADAL_ADMIN_MONTHS_RECORD=0.
+await import('./months.mjs').then(m => {
+  const M = m.monthsApi({ rest })
+  Object.assign(api, M.routes)
+  const after = (key, rec) => { const fn = api[key]; if (fn) api[key] = async (q, b) => { const out = await fn(q, b); try { const r = rec(b || {}, out); if (r) await M.recordQuietly(r) } catch {} return out } }
+  const uuid = (s) => /^[0-9a-f-]{36}$/i.test(String(s || ''))
+  after('POST /api/plans/save', (b) => Number(b.add_paid_days) > 0 && { pc_number: b.pc, agency_id: uuid(b.agency) ? b.agency : null, days: b.add_paid_days, note: `${b.add_paid_days} paid days added`, source: 'admin' })
+  after('POST /api/day21/mark', (b, out) => out?.ok && { pc_number: /^\d{6}$/.test(String(b.pc || '')) ? b.pc : null, agency_id: uuid(b.pc) ? b.pc : null, days: out.mark.days, note: out.mark.note || 'Paid / OK (day 21)', source: 'day21' })
+}).catch(e => console.error('[months] not working:', e.message))
+// The owner's control room (control.mjs): every agency's PCs, versions, backups, runs and usage on one screen. Off: ADAL_ADMIN_CONTROL_ROOM=0.
+await import('./control.mjs').then(async m => {
+  const C = m.controlApi({ rest, mainAgencies })
+  Object.assign(api, C.routes)
+  // The owner's daily Telegram report and the alerts (report.mjs). Off: ADAL_ADMIN_DAILY_REPORT=0 / ADAL_ADMIN_ALERTS=0.
+  await import('./report.mjs').then(r => { const R = r.reportApi({ dir: HERE, room: C.room }); Object.assign(api, R.routes); R.start() }).catch(e => console.error('[report] not working:', e.message))
+}).catch(e => console.error('[control room] not working:', e.message))
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost')
@@ -1495,7 +1521,7 @@ http.createServer(async (req, res) => {
     if (u.pathname === '/api/image') return await image(res, u.searchParams.get('path'))
     if (u.pathname === '/api/live') return HOME.live(req, res)
     // The page's own script and styles (public/shell.js, shell.css): nothing else is served from public/.
-    if (/^\/(shell\.(js|css)|problems\.js|day21\.js)$/.test(u.pathname)) {
+    if (/^\/(shell\.(js|css)|problems\.js|day21\.js|control\.js)$/.test(u.pathname)) {
       res.writeHead(200, { 'Content-Type': u.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8', 'Cache-Control': 'no-store' }).end(fs.readFileSync(path.join(HERE, 'public', u.pathname.slice(1))))
       return
     }

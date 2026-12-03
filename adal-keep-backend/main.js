@@ -168,6 +168,7 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'data/SafeStorage'))
 
 app.use(attachAuth)
 // Staff roles: each change needs the toggle its role has (services/staffRoles.js).
+app.use('/api', (await import('./src/services/quietInstall.js')).notePerson)   // when a person last changed something: updates install when nobody works (off: ADAL_UPDATE_QUIET=0)
 app.use('/api', staffGuard)
 // Who changed or deleted what (services/auditLog.js; off: ADAL_AUDIT_LOG=0): names of the fields only, never values.
 { const A = await import('./src/services/auditLog.js'); app.use('/api', A.auditMiddleware); app.get('/api/audit', A.auditRoute) }
@@ -220,6 +221,7 @@ app.get('/api/app/short-words', (req, res) => res.set('Cache-Control', 'no-store
 app.get('/api/app/no-inner-browser', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_NO_INNER_BROWSER !== '0' }))   // no browser view inside Adal Keep, the robot's own window on a click (frontend lib/noInnerBrowser.js); off: ADAL_NO_INNER_BROWSER=0
 app.get('/api/app/wa-page', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_WA_PAGE !== '0' }))   // the WhatsApp page instead of the Profiles tab (services/waAgentPage.js); off: ADAL_WA_PAGE=0
 app.get('/api/app/dismiss-notice', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_DISMISS_NOTICE !== '0' }))   // a "passport read" / "already has a profile" notice clicked or ✕ is gone for good (frontend lib/dismissNotice.js); off: ADAL_DISMISS_NOTICE=0
+app.use('/api', (await import('./src/services/girlTracker.js')).girlRoutes(express))   // each girl's step times, after Wafid, dates that run out, country documents, same girl, family (services/girlTracker.js; each part off: ADAL_STAGE_TIMES / ADAL_AFTER_WAFID / ADAL_EXPIRIES / ADAL_COUNTRY_DOCS / ADAL_DUP_NAME_DOB / ADAL_FAMILY =0)
 app.get('/api/app/profile-checks', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_PROFILE_CHECKS !== '0' }))   // passport expiry / age warnings, same passport on the form, sort by passport expiry (frontend lib/profileChecksOn.js); off: ADAL_PROFILE_CHECKS=0
 app.get('/api/app/fast-step', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_FAST_STEP !== '0' }))   // the step pop-up shows its action at once, never a lasting "…"; the AI actions on the Musaned stage (frontend lib/fastStep.js); off: ADAL_FAST_STEP=0
 app.get('/api/app/labour-id-rule', (req, res) => res.set('Cache-Control', 'no-store').json({ on: process.env.ADAL_LABOUR_ID_RULE !== '0' }))   // EF + 8 digits (src/services/labourIdRule.js); off: ADAL_LABOUR_ID_RULE=0
@@ -254,6 +256,8 @@ app.use('/api', (await import('./src/routes/scan.js')).default)   // the Scan bu
 app.use('/api', (await import('./src/routes/refineCompare.js')).default)   // faithful Refine with before / after
 app.use('/tess', tessFilesRouter)   // the passport reader's files for another PC's window
 app.use('/api', runHistoryRouter)   // what each robot did, 30 days
+app.use('/api', (await import('./src/routes/money.js')).default)   // money per girl, only for a role that may see money (services/money.js; off: ADAL_MONEY=0)
+app.use('/api', (await import('./src/routes/reportsExcel.js')).default)   // the reports page, Excel export and bulk import (off: ADAL_REPORTS=0, ADAL_EXCEL=0)
 app.use('/api', runPriorityRouter)  // runs waiting to start: move up/down, run next
 app.use('/api', (await import('./src/routes/tower.js')).default)   // crash reports from the pages and Go programs (Admin → Fleet)
 app.use('/api', cropReviewsRouter)   // crops a person checks before they go into her boxes
@@ -272,6 +276,8 @@ app.use('/api', backupRouter)
 app.use('/api', officeRouter)    // office health, morning backup line, end-of-day card
 app.use('/api', replicaRouter)   // Companions keep a locked copy; /safety (backup age, licence end)
 app.use('/api', contractsRouter)
+app.use('/api', (await import('./src/routes/robotResults.js')).default)   // the robots' results page (off: ADAL_ROBOT_RESULTS=0)
+app.use('/api', (await import('./src/routes/nightChecks.js')).default)   // Settings → Robots at night (off: ADAL_NIGHT_CHECKS=0)
 app.use('/api', (await import('./src/routes/statusSweep.js')).default)   // "Update all statuses" (off: ADAL_STATUS_SWEEP=0)
 app.use('/api', (await import('./src/routes/codeNotices.js')).default)   // the 🔑 code notices: ✕, newest only (off: ADAL_CODE_NOTICE_ONE=0)
 app.use('/api', embassyRouter)   // the embassy print (3 pages a girl)
@@ -1340,6 +1346,7 @@ initSystem().then(() => {
     import('./src/services/clipRelay.js').then(c => c.startClipRelay()).catch(e => console.warn('[clip]', e.message))   // a Companion: its crops reach its own window on the main PC's pages
     // New selections on Musaned, every hour, on ONE PC of the agency (the main PC picks the strongest).
     if (ROBOTS_HERE) import('./src/services/selectionCheck.js').then(s => s.startSelectionCheck(app.locals.db)).catch(e => console.warn('[selection-check]', e.message))
+    import('./src/services/nightChecks.js').then(s => s.startNightChecks(app.locals.db)).catch(e => console.warn('[night]', e.message))   // the read-only checks at night (off: ADAL_NIGHT_CHECKS=0)
     import('./src/services/pressedPC.js').then(s => s.startPressedRescue(app.locals.db)).catch(e => console.warn('[pressed]', e.message))   // a run pressed on a PC no robots answer to (off: ADAL_PRESSED_RESCUE=0)
     if (isFollower()) {
       // Another PC is the main PC: all work happens there, nothing here.

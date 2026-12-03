@@ -39,9 +39,12 @@ import { MusanedState, useMusanedAsk } from '../components/MusanedState'
 import { fastStepOn, STEP_HOLD_MS } from '../lib/fastStep'
 import '../components/solidPop.css'
 import { useCan } from '../lib/staffPerms'
-import { ProfileWarnings } from '../components/ProfileChecks'
+import { ProfileWarnings, SameGirl } from '../components/ProfileChecks'
+import GirlPanel from '../components/GirlPanel'
+import ErrorBoundary from '../components/shared/ErrorBoundary'
 import DataRights from '../components/DataRights'
 import { ShareToBranchButton, SentToBranches } from '../components/BranchShare'
+import GirlMoney from '../components/GirlMoney'
 
 // Her father's name as the emergency contact: his name and his father's (her surname),
 // e.g. "ABAGOLE KEDIR". A saved name that was only his first name gets the surname too.
@@ -380,12 +383,16 @@ export default function ProfileDetailPage() {
 
       <MusanedState ask={ask} />
       <ProfileWarnings profile={profile} />
+      <SameGirl name={profile?.full_name} dob={profile?.date_of_birth} selfId={id} />
+      <ErrorBoundary small name="Her tracker"><GirlPanel profile={profile} fields={fields} /></ErrorBoundary>
       <ProfileJourney profileId={id} />
       {can('day_by_day') && !simpleOn() && <ProfileDays profileId={id} />}
 
       {import.meta.env.VITE_DEMO !== '1' && <WhatsAppSend profile={profile} />}
 
       {(profile.chosen_at || profile.contract_number) && <ContractCard profile={profile} />}
+
+      {import.meta.env.VITE_DEMO !== '1' && <GirlMoney profileId={id} />}
 
       {can('print_embassy') && <div className="flex flex-wrap items-center gap-2"><EmbassyPrintButton profile={profile} /></div>}
 

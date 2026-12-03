@@ -33,7 +33,7 @@ export async function checkDatabase(db) {
   } catch (e) { return { ok: false, at, why: String(e.message).slice(0, 200) } }
 }
 
-function lastFreeze() {
+export function lastFreeze() {
   try {
     const f = JSON.parse(fs.readFileSync(path.join(BACKEND, 'data', 'last-freeze.json'), 'utf8'))
     return Date.now() - Date.parse(f.at) < 7 * DAY ? f : null

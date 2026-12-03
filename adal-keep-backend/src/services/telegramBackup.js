@@ -134,6 +134,7 @@ export function getConfig() {
     last_fail: s.last_fail || null,
     last_fail_at: s.last_fail_at || null,
     verify: s.verify || null,
+    verify_deep: s.verify_deep || null,   // the monthly restore test (verifyBackup deep)
     last_full_ok: lastFullAt(s),
     last_good_at: backupHealth(s).last_good_at,
     companion_backup: s.companion_backup || null,
@@ -705,9 +706,13 @@ export async function runBackup(db, { force = false, docsOnly = false, light = f
     // 4. Proven, not hoped: the backup is read back from Telegram and opened.
     if (!docsOnly && sentWhole) {
       progress.step = 'checking'
-      const verify = await verifyBackup(db, { token, password, indexId, profiles: profilesAtSnap })
-      const st = readState(); st.verify = verify; writeState(st)
-      await publishBackup(db, { verify }).catch(() => {})
+      const deep = deepRestoreDue(readState())
+      const verify = await verifyBackup(db, { token, password, indexId, profiles: profilesAtSnap, deep })
+      const st = readState(); st.verify = verify
+      if (verify.deep?.ok) { st.verify_deep_at = verify.deep.at; st.verify_deep = verify.deep }
+      else if (deep) st.verify_deep = { ok: false, at: verify.at, why: verify.why }
+      writeState(st)
+      await publishBackup(db, { verify, ...(st.verify_deep ? { verify_deep: st.verify_deep } : {}) }).catch(() => {})   // (Admin: the backup check and the monthly restore test)
       if (!verify.ok) console.error(`[backup] the backup did not read back: ${verify.why}`)
     }
     return { ok: true, documents_left: left, route: route.online ? `online storage (${route.online} piece(s); Telegram did not answer)` : 'telegram' }
@@ -728,7 +733,22 @@ export async function runBackup(db, { force = false, docsOnly = false, light = f
  * (unlocked, unzipped and opened: its profiles counted), and that the newest
  * document pieces are still in Telegram. Never throws: { ok, why, … }.
  */
-export async function verifyBackup(db, { token, password, indexId, profiles = null, fetch: get = fetchPiece, exists = pieceExists } = {}) {
+// Once a month the check goes deeper (2026-12-03, the owner's list: "a monthly restore test"): 3 document sets chosen
+// from the whole history (not only the newest) are downloaded, unlocked and unpacked as a restore would, and every
+// document in them must come out whole (its size as packed). Nothing is written anywhere. Off: ADAL_DEEP_RESTORE=0.
+export const deepRestoreDue = (s, now = Date.now()) => process.env.ADAL_DEEP_RESTORE !== '0' && now - (Date.parse(s?.verify_deep_at || 0) || 0) > 30 * 86400_000
+export function unpackCount(buf) {
+  let off = 0, n = 0
+  while (off < buf.length) {
+    if (off + 4 > buf.length) throw new Error('a document set ends in the middle')
+    const hl = buf.readUInt32BE(off); off += 4
+    const { size } = JSON.parse(buf.subarray(off, off + hl).toString()); off += hl
+    if (!(size >= 0) || off + size > buf.length) throw new Error('a document in the set is cut short')
+    off += size; n++
+  }
+  return n
+}
+export async function verifyBackup(db, { token, password, indexId, profiles = null, fetch: get = fetchPiece, exists = pieceExists, deep = false, pick = Math.random } = {}) {
   const at = new Date().toISOString()
   // Its own folder: the backup's folder is emptied when a run ends.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adal-verify-'))
@@ -753,7 +773,21 @@ export async function verifyBackup(db, { token, password, indexId, profiles = nu
     const fileSets = index.sets.filter(x => x.type === 'files' || x.type === 'rfile')
     let checked = 0
     for (const set of fileSets.slice(-3)) for (const id of set.parts) { if (!(await exists(token, id))) return { ok: false, at, why: 'a document piece is missing in Telegram' }; checked++ }
-    return { ok: true, at, profiles: n, database_mb: Math.round(raw.length / 104857.6) / 10, document_sets: fileSets.length, pieces_checked: checked }
+    let deepOut = null
+    if (deep && fileSets.length) {
+      const read = setReader((id) => get(token, id), password)
+      const chosen = [...fileSets].sort(() => pick() - 0.5).slice(0, 3)
+      let docs = 0
+      for (const set of chosen) {
+        try {
+          const buf = await read(set)
+          docs += set.type === 'files' ? unpackCount(buf) : (buf.length ? 1 : 0)
+          if (set.type === 'rfile' && set.length != null && buf.length < set.length) throw new Error('a document came back short')
+        } catch (e) { return { ok: false, at, why: `monthly restore test: ${String(e.message).slice(0, 120)}`, deep: { ok: false, at } } }
+      }
+      deepOut = { ok: true, at, sets: chosen.length, documents: docs }
+    }
+    return { ok: true, at, profiles: n, database_mb: Math.round(raw.length / 104857.6) / 10, document_sets: fileSets.length, pieces_checked: checked, ...(deepOut ? { deep: deepOut } : {}) }
   } catch (e) {
     return { ok: false, at, why: String(e.message || e).slice(0, 200) }
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }

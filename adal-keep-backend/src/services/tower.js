@@ -167,6 +167,16 @@ async function robots(db) {
 }
 
 /** The beat: small (well under 4 KB), no personal data. */
+async function healthAndUpdate() {
+  const out = {}
+  try { out.health = (await import('./pcHealth.js')).pcCalls().map(c => String(c.title).slice(0, 160)) } catch {}
+  try {
+    const n = (await import('../routes/systemUpdate.js')).updateNotice
+    const r = n.result
+    out.update = { checked_at: n.checkedAt, installed: r?.installed?.short || null, newest: r?.latest?.short || null, waiting: !!r?.hasUpdate, applying: !!n.applying, error: n.autoError || n.error || null, wait_until: r?.waitUntil || null }
+  } catch {}
+  return out
+}
 export async function beatData(db, { agencyName = null } = {}) {
   const M = await import('./mainPC.js').catch(() => ({}))
   const cpus = os.cpus()
@@ -193,6 +203,8 @@ export async function beatData(db, { agencyName = null } = {}) {
     capacity: await import('./capacity.js').then(C => { const c = C.readCapacity(); return { n: c.n, threads: c.threads, total_mb: c.totalMB, robot_mb: c.tabMB, why: c.why } }).catch(() => null),
     held: st().held ? { at: st().held.at, note: st().held.note || '' } : null,
     uptime_min: Math.round(process.uptime() / 60),
+    // Its health in plain words (pcHealth.js: disk, database, copying, backups) and its update (installed, waiting, why).
+    ...(process.env.ADAL_TOWER_HEALTH !== '0' ? await healthAndUpdate() : {}),
     last_error: errs.length ? { at: errs[errs.length - 1].at, line: hide(errs[errs.length - 1].line).slice(0, 240) } : null,
     crashes: crashList().slice(0, 15).map(({ key, stack, ...g }) => g),
     last_cmd: st().acks[0] ? { id: st().acks[0].id, kind: st().acks[0].kind, status: st().acks[0].status } : null,
@@ -445,6 +457,9 @@ export async function towerOn({ cloud, me, agencyName }) {
   if (env === '0') return { on: false, why: 'ADAL_TOWER=0' }
   if (env === '1') return { on: true, why: 'ADAL_TOWER=1' }
   if (TEST_AGENCY.test(agencyName || '')) return { on: true, why: 'Adal Test agency' }
+  // Every PC is reachable from anywhere (2026-12-03, the owner: "reach the PCs from anywhere"): its beat goes to Admin
+  // and Adal's signed commands run, for every agency. Off: ADAL_TOWER_EVERYONE=0 (the test agency or a signed flag only).
+  if (process.env.ADAL_TOWER_EVERYONE !== '0') return { on: true, why: 'every PC' }
   const rows = await cloud('GET', `/rest/v1/keep_meta?agency_id=eq.${me}&key=eq.${encodeURIComponent('/_tower/flag')}&select=data`).catch(() => null)
   const f = openSigned(rows?.[0]?.data)
   if (f && f.target === me && f.on === true) return { on: true, why: 'opened by Adal' }

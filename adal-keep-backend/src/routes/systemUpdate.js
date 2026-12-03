@@ -463,6 +463,14 @@ async function autoUpdate(db, result) {
     console.log(`🆕 Update ${result.latest?.short} waits: ${b.running} run(s) working, ${b.waiting} in line`)
     return
   }
+  // At night, or once nobody has typed or saved for 10 minutes (services/quietInstall.js; off: ADAL_UPDATE_QUIET=0).
+  try {
+    const q = (await import('../services/quietInstall.js')).quietMoment()
+    if (!q.ok) {
+      if (Date.now() - (autoState.quietSaid || 0) > 3600_000) { autoState.quietSaid = Date.now(); console.log(`🆕 Update ${result.latest?.short} waits for a quiet moment (${q.why}): it installs at night, or after 10 minutes with nobody working`) }
+      return
+    }
+  } catch {}
   if (b.busy) console.log(`🆕 Update ${result.latest?.short} waited ${Math.round(waited / 60000)} min for ${b.running} run(s) working, ${b.waiting} in line — installing now`)
   autoState.waitingSince = 0
   console.log(`🆕 Installing update ${result.latest?.short} by itself (${result.count} change(s))`)

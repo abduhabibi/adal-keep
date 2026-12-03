@@ -1133,7 +1133,16 @@ func (u *updater) fromCloud() error {
 		return nil
 	}
 	log.Printf("🆕 update %s from Supabase", m.Short)
-	return u.install(m, env, true)
+	if err := u.install(m, env, true); err != nil {
+		return err
+	}
+	// The server kept here follows at once, from the archive Supabase gave (cloudserver.go; off: ADAL_SERVER_FROM_CLOUD=0).
+	if serverFromCloudOn() && standby != nil && !standbyActing() && waitForRuns(nil) {
+		if err := standby.followServer(u, m, env); err != nil {
+			log.Printf("update: the server kept here did not follow %s from Supabase yet: %v", m.Short, err)
+		}
+	}
+	return nil
 }
 
 // handler: what this program answers on :47810 (this PC's own window; no update pieces since 2026-11-23).

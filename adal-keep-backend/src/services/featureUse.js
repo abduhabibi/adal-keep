@@ -158,5 +158,31 @@ export async function usageReport(db) {
     const group = new Map(RULES.map(([g, f]) => [f, g]))
     for (const r of await db('feature_use').select('day', 'feature', 'count')) add(group.get(r.feature) || 'Other', r.feature, r.day, Number(r.count))
   } catch {}
-  return { at: new Date().toISOString(), days: DAYS, first_day: since, features: [...out.values()].sort((a, b) => b.total - a.total), catalog: catalog() }
+  const report = { at: new Date().toISOString(), days: DAYS, first_day: since, features: [...out.values()].sort((a, b) => b.total - a.total), catalog: catalog() }
+  if (usageSummaryOn()) report.summary = await usageSummary(db, since, dayOf).catch(() => null)
+  return report
+}
+
+/**
+ * The control room's own numbers (Admin, the owner 2026-12-03), per day: robot runs that ended done / failed (by the
+ * day they ended), and how many employees did something (Umar's audit_log: distinct employees, no names sent).
+ * Only counts. Off: ADAL_USAGE_SUMMARY=0 (the report is as before).
+ */
+export const usageSummaryOn = () => process.env.ADAL_USAGE_SUMMARY !== '0'
+export async function usageSummary(db, since, dayOf) {
+  const runs = {}, active = {}
+  try {
+    const rows = await db.raw(`select ${dayOf('coalesce(finished_at, updated_at, created_at)')} as day, status, count(*) as n from automation_queue
+      where status in ('done', 'completed', 'failed') group by day, status`)
+    for (const r of rows) {
+      if (!r.day || r.day < since) continue
+      const d = runs[r.day] ||= { done: 0, failed: 0 }
+      d[r.status === 'failed' ? 'failed' : 'done'] += Number(r.n)
+    }
+  } catch {}
+  try {
+    const rows = await db.raw(`select ${dayOf('at')} as day, count(distinct user_id) as n from audit_log where user_id is not null group by day`)
+    for (const r of rows) if (r.day && r.day >= since) active[r.day] = Number(r.n)
+  } catch {}
+  return { runs, active }
 }

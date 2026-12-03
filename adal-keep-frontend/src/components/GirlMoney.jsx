@@ -43,12 +43,12 @@ export default function GirlMoney({ profileId }) {
       {kinds && <MoneyKinds types={types} onChange={load} />}
       {data === null ? <p className="text-sm text-slate-500">Loading…</p> : (<>
         {totals.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-2" data-money-totals>
+          <div className={`grid gap-2 ${totals.length > 1 ? 'sm:grid-cols-2' : ''}`} data-money-totals>
             {totals.map(([c, t]) => (
               <div key={c} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
-                <div className="flex justify-between"><span>Costs</span><span>{fmtMoney(t.cost, c)}</span></div>
-                <div className="flex justify-between"><span>Received from the agent</span><span>{fmtMoney(t.income, c)}</span></div>
-                <div className={`flex justify-between font-bold ${t.profit < 0 ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400'}`}><span>Profit</span><span>{fmtMoney(t.profit, c)}</span></div>
+                <div className="flex justify-between gap-3"><span>Costs</span><span className="whitespace-nowrap">{fmtMoney(t.cost, c)}</span></div>
+                <div className="flex justify-between gap-3"><span>Received from the agent</span><span className="whitespace-nowrap">{fmtMoney(t.income, c)}</span></div>
+                <div className={`flex justify-between gap-3 font-bold ${t.profit < 0 ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400'}`}><span>Profit</span><span className="whitespace-nowrap">{fmtMoney(t.profit, c)}</span></div>
               </div>
             ))}
           </div>

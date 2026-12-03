@@ -3,7 +3,7 @@
  * average days each step takes, and the money totals (only for a role that may see money). Plain bars, Print
  * and Excel. Off: ADAL_REPORTS=0 on the PC (the page says so) / ?adal_off=reports (no menu entry).
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 import ExcelButton from '../components/ExcelButton'
 import { fmtMoney } from '../lib/money'
@@ -15,6 +15,8 @@ export default function ReportsPage() {
   const [months, setMonths] = useState(12)
   const [r, setR] = useState(null)
   const [error, setError] = useState('')
+  const wide = useRef(null)   // the month table: the newest months in sight (narrow windows scroll left for older ones)
+  useEffect(() => { const el = wide.current; if (el) el.scrollLeft = document.documentElement.dir === 'rtl' ? -el.scrollWidth : el.scrollWidth }, [r])
   useEffect(() => {
     setR(null); setError('')
     api.get('/reports/summary', { params: { months }, adalNoCache: true }).then(x => setR(x.data))
@@ -47,17 +49,17 @@ export default function ReportsPage() {
         : !r ? <p className="text-slate-500">Loading…</p> : (<>
           <p className="text-sm text-slate-500">{r.total_girls} girls in all.</p>
           <Box title="Girls reaching each stage, month by month">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" ref={wide}>
               <table className="w-full text-sm" data-report="months">
-                <thead><tr><th className="py-1 pe-3 text-start">Stage</th>{r.months.map(m => <th key={m} className="px-1 py-1 text-center font-medium text-slate-500">{monthName(m)}</th>)}</tr></thead>
+                <thead><tr><th className="py-1 pe-3 text-start">Stage</th>{r.months.map(m => <th key={m} className="px-0.5 py-1 text-center text-xs font-medium text-slate-500">{monthName(m)}</th>)}</tr></thead>
                 <tbody>{r.per_month.map((s, i) => {
                   const top = Math.max(1, ...s.counts)
                   return (
                     <tr key={s.key}>
                       <td className="whitespace-nowrap py-1 pe-3 font-medium">{s.label}</td>
                       {s.counts.map((n, j) => (
-                        <td key={j} className="px-1 py-1 align-bottom text-center">
-                          <div className="mx-auto flex h-12 w-6 items-end"><div className="w-full rounded-t" style={{ height: `${(n / top) * 100}%`, minHeight: n ? 3 : 0, background: COLORS[i % COLORS.length] }} /></div>
+                        <td key={j} className="px-0.5 py-1 align-bottom text-center">
+                          <div className="mx-auto flex h-12 w-5 items-end"><div className="w-full rounded-t" style={{ height: `${(n / top) * 100}%`, minHeight: n ? 3 : 0, background: COLORS[i % COLORS.length] }} /></div>
                           <div className="text-xs">{n || ''}</div>
                         </td>
                       ))}
@@ -77,12 +79,12 @@ export default function ReportsPage() {
           {r.money && (
             <Box title="Money">
               {!Object.keys(r.money).length ? <p className="text-sm text-slate-500">No money written yet.</p> : (
-                <div className="grid gap-2 sm:grid-cols-2">{Object.entries(r.money).map(([c, m]) => (
+                <div className={`grid gap-2 ${Object.keys(r.money).length > 1 ? 'sm:grid-cols-2' : ''}`}>{Object.entries(r.money).map(([c, m]) => (
                   <div key={c} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800" data-report-money={c}>
-                    <div className="flex justify-between"><span>Girls</span><span>{m.girls}</span></div>
-                    <div className="flex justify-between"><span>Costs</span><span>{fmtMoney(m.cost, c)}</span></div>
-                    <div className="flex justify-between"><span>Received from the agent</span><span>{fmtMoney(m.income, c)}</span></div>
-                    <div className={`flex justify-between font-bold ${m.profit < 0 ? 'text-red-600' : 'text-emerald-700'}`}><span>Profit</span><span>{fmtMoney(m.profit, c)}</span></div>
+                    <div className="flex justify-between gap-3"><span>Girls</span><span>{m.girls}</span></div>
+                    <div className="flex justify-between gap-3"><span>Costs</span><span className="whitespace-nowrap">{fmtMoney(m.cost, c)}</span></div>
+                    <div className="flex justify-between gap-3"><span>Received from the agent</span><span className="whitespace-nowrap">{fmtMoney(m.income, c)}</span></div>
+                    <div className={`flex justify-between gap-3 font-bold ${m.profit < 0 ? 'text-red-600' : 'text-emerald-700'}`}><span>Profit</span><span className="whitespace-nowrap">{fmtMoney(m.profit, c)}</span></div>
                   </div>
                 ))}</div>
               )}

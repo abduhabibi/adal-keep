@@ -42,6 +42,7 @@ import EproSignatureCard from '../components/EproSignatureCard'
 import Segmented from '../components/shared/Segmented'
 import { w, Say } from '../lib/shortWords'
 import PortalAccountsCard from '../components/PortalAccountsCard'
+import WhatsAppBusinessCard from '../components/WhatsAppBusinessCard'
 import SetupChecklistCard from '../components/SetupChecklistCard'
 import AgencyDetailsCard from '../components/AgencyDetailsCard'
 import { portalsOn } from '../lib/portalAccounts'
@@ -300,6 +301,7 @@ export default function SettingsPage() {
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned authenticator"><MusanedAuthenticatorCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Wafid"><WafidCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Insurance"><InsuranceCard /></ErrorBoundary>}
+      {portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="WhatsApp Business"><WhatsAppBusinessCard /></ErrorBoundary>}
       {portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
       {portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Telegram"><TelegramChannelCard /></ErrorBoundary>}
       </>}

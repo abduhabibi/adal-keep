@@ -1,6 +1,9 @@
 import GlassSelect from './shared/GlassSelect'
 import { passportDaysLeft } from '../lib/profileChecks'
 import { checkOn } from '../lib/profileChecksOn'
+import { sinceOf } from '../lib/stageTimes'
+import { girlOn } from '../lib/girlParts'
+import { gw } from '../lib/girlWords'
 import { startTransition, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import { after } from './ProfileJourney'
@@ -202,6 +205,7 @@ export function useProfileFilters(profiles) {
     })
     const key = (p) => sort === 'age' ? (ageOf(p.date_of_birth) ?? -1)
       : sort === 'passport_left' ? passportDaysLeft(p)
+      : sort === 'stage_since' ? (Date.parse(sinceOf(p.id) || '') || 9e15)
       : sort === 'full_name' ? norm(p.full_name).toLowerCase()
       : sort === 'updated_at' ? Math.max(new Date(p.updated_at || 0).getTime() || 0, new Date(p.last_opened_at || 0).getTime() || 0)
       : new Date(p[sort] || 0).getTime()
@@ -220,9 +224,9 @@ export function useProfileFilters(profiles) {
   const sortBar = (
     <div className="flex items-center gap-2 text-sm">
       <span className="text-slate-500 whitespace-nowrap">Sort by:</span>
-      <GlassSelect value={sort} onChange={e => { setSort(e.target.value); if (e.target.value === 'passport_left') setDir('asc') }}
+      <GlassSelect value={sort} onChange={e => { setSort(e.target.value); if (e.target.value === 'passport_left' || e.target.value === 'stage_since') setDir('asc') }}
         className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm">
-        {[...SORTS, ...(checkOn('expirysort') ? [['passport_left', 'Passport expires soonest']] : [])].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        {[...SORTS, ...(checkOn('expirysort') ? [['passport_left', 'Passport expires soonest']] : []), ...(girlOn('stagetimes') ? [['stage_since', gw('waitingLongest')]] : [])].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </GlassSelect>
       {[['asc', '↑', 'Oldest / A–Z / youngest first'], ['desc', '↓', 'Newest / Z–A / oldest first']].map(([d, arrow, tip]) => (
         <button key={d} type="button" title={tip} onClick={() => setDir(d)}

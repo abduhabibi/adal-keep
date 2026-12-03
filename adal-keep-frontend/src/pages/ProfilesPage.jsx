@@ -26,6 +26,10 @@ import { onPhone } from '../lib/phoneMode'
 import { simpleOn, fiveOn, FIVE, fiveOf, fiveCounts } from '../lib/simpleActions'
 import { checkOn } from '../lib/profileChecksOn'
 import { profileWarnings } from '../lib/profileChecks'
+import { useStageTimes } from '../lib/stageTimes'
+import { girlOn } from '../lib/girlParts'
+import { gw, stageName } from '../lib/girlWords'
+import { dateWarnings, stageAge, isStuck } from '../lib/girlDates'
 import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
 import { waPageOn } from '../lib/waPage'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
@@ -139,6 +143,10 @@ export default function ProfilesPage() {
   const PHASES = [...FIRST.filter(([k]) => k !== 'unfit' && !(k === 'waiting' && waPageOn())), ...after.map(([title, k, label]) => [k, label, title]), READY]
   const UNFIT = null // no Unfit tab (2026-11-19): an UNFIT girl stays on Wafid, marked on her card
   const phaseOfP = (p) => phaseOf(journey.steps[p.id], p, after)
+  // Her step as this list sees it, told to the PC, which keeps since when (lib/stageTimes.js; off: ADAL_STAGE_TIMES=0).
+  const seenSteps = {}
+  for (const p of profiles) if (journey.steps[p.id]) seenSteps[p.id] = phaseOfP(p)
+  const tracker = useStageTimes(seenSteps)
   // The tabs' counts: every profile (the search does not change them — greyed while searching).
   const phaseCounts = {}
   for (const p of allRows) { const k = phaseOfP(p); phaseCounts[k] = (phaseCounts[k] || 0) + 1 }
@@ -405,6 +413,13 @@ export default function ProfilesPage() {
                   {checkOn('passportwarn') && (() => { const w = profileWarnings(p); return w.length ? (
                     <p data-card-warning title={w.map(x => x.text).join('\n')} className={`mt-0.5 truncate text-[11px] font-semibold ${w.some(x => x.level === 'red') ? 'text-red-600' : 'text-amber-700 dark:text-amber-400'}`}>
                       {w.some(x => x.level === 'red') ? '⛔' : '⚠️'} {w[0].kind === 'passport' ? (w[0].level === 'red' ? 'Passport expired' : 'Passport running out') : 'Check her age'}{w.length > 1 ? ` +${w.length - 1}` : ''}
+                    </p>) : null })()}
+                  {/* Her step for how long, stuck past the days set in Settings; her dates that run out (lib/girlDates.js). */}
+                  {girlOn('stagetimes') && tracker.now[p.id] && (() => { const t = tracker.now[p.id], st = isStuck(t.stage, t.since, tracker.days)
+                    return <p data-card-stage className={`mt-0.5 truncate text-[11px] ${st ? 'font-semibold text-red-600' : 'text-slate-500'}`}>{st ? '⛔ ' : ''}{gw(st ? 'stuck' : 'inFor', { s: stageName(t.stage), d: stageAge(t.since) })}</p> })()}
+                  {girlOn('expiries') && tracker.dates[p.id] && (() => { const w = dateWarnings(tracker.dates[p.id]); return w.length ? (
+                    <p data-card-dates className={`mt-0.5 truncate text-[11px] font-semibold ${w.some(x => x.level === 'red') ? 'text-red-600' : 'text-amber-700 dark:text-amber-400'}`}>
+                      {w.some(x => x.level === 'red') ? '⛔' : '⚠️'} {gw(w[0].level === 'red' ? 'expired' : 'endsIn', { n: gw(`n_${w[0].key}`), d: w[0].date, x: w[0].days })}{w.length > 1 ? ` +${w.length - 1}` : ''}
                     </p>) : null })()}
                 </div>
               </div>

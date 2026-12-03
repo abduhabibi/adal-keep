@@ -39,7 +39,9 @@ import { MusanedState, useMusanedAsk } from '../components/MusanedState'
 import { fastStepOn, STEP_HOLD_MS } from '../lib/fastStep'
 import '../components/solidPop.css'
 import { useCan } from '../lib/staffPerms'
-import { ProfileWarnings } from '../components/ProfileChecks'
+import { ProfileWarnings, SameGirl } from '../components/ProfileChecks'
+import GirlPanel from '../components/GirlPanel'
+import ErrorBoundary from '../components/shared/ErrorBoundary'
 import DataRights from '../components/DataRights'
 import { ShareToBranchButton, SentToBranches } from '../components/BranchShare'
 
@@ -380,6 +382,8 @@ export default function ProfileDetailPage() {
 
       <MusanedState ask={ask} />
       <ProfileWarnings profile={profile} />
+      <SameGirl name={profile?.full_name} dob={profile?.date_of_birth} selfId={id} />
+      <ErrorBoundary small name="Her tracker"><GirlPanel profile={profile} fields={fields} /></ErrorBoundary>
       <ProfileJourney profileId={id} />
       {can('day_by_day') && !simpleOn() && <ProfileDays profileId={id} />}
 

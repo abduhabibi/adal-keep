@@ -38,7 +38,7 @@ import('./hardware.js').then(H => { hwBeat = () => ({ hw: H.hardwareBeat() }) })
 const beatData = () => ({ at: new Date().toISOString(), ...hwBeat(), ...(isFollower() ? {} : { pc: myPcNumber(), lan: lanNow(), port: Number(process.env.ADAL_ADVERTISE_PORT) || PORT(), ...(process.env.ADAL_ACTING_MAIN === '1' ? { acting: true } : {}), ...(licBeat?.() || {}) }) })
 import { accountIsAgencys } from './cloudGuard.js'
 import { waitForQuiet, afterClicks, breath } from './userUploads.js'
-import { tgReady, tgPut, tgDelete, TG_MAX_DOWNLOAD, findStorageChat } from './tgStore.js'
+import { tgReady, tgPut, tgDelete, TG_MAX_DOWNLOAD, findStorageChat, useAgencyChat } from './tgStore.js'
 import { viewCopy } from './viewCopy.js'
 import fs from 'fs'
 import path from 'path'
@@ -627,9 +627,11 @@ export function installedVersion() {
 /** The agency's file key, live channel name and storage bot (made once). */
 let secretsCache = null
 export async function agencySecrets(db, agency) {
-  if (secretsCache?.agency_id === agency && secretsCache.bot === (process.env.TELEGRAM_BOT_TOKEN || null)) return secretsCache
+  if (secretsCache?.agency_id === agency && Date.now() - (secretsCache.at || 0) < 3600_000) return secretsCache
   let [row] = await cloudCall(db, 'GET', `/rest/v1/keep_secrets?agency_id=eq.${agency}&select=agency_id,file_key,live,bot`)
-  const bot = process.env.TELEGRAM_BOT_TOKEN || null
+  // (Not handed to the phones once the preview on Supabase answers: tgStore.previewAnswers.)
+  const { previewAnswers } = await import('./tgStore.js')
+  const bot = (await previewAnswers(process.env.SUPABASE_URL)) ? null : (process.env.TELEGRAM_BOT_TOKEN || null)
   // The documents' key is kept on this PC too (locked, with the agency's other
   // secrets): so it is in every Telegram backup and on every Companion as well.
   // Never a new one while a kept one exists — every document online is locked with it.
@@ -645,7 +647,7 @@ export async function agencySecrets(db, agency) {
     await cloudCall(db, 'PATCH', `/rest/v1/keep_secrets?agency_id=eq.${agency}`, { bot }, { headers: { Prefer: 'return=minimal' } })
     row.bot = bot
   }
-  secretsCache = row
+  secretsCache = { ...row, at: Date.now() }
   return row
 }
 
@@ -667,6 +669,8 @@ async function pushFilesNow(db, agency, state) {
   if (!state.get(TEXT_DONE)) { cloudStatus.filesLeft = -1; return }
   // Documents go to Telegram (encrypted) once it is set up; the copies in
   // Supabase storage are moved there and removed — Supabase keeps no files.
+  // The agency's own Telegram channel (its backups') holds its files (tgStore.useAgencyChat; off: ADAL_TG_FILES=0).
+  try { const { getConfig } = await import('./telegramBackup.js'); useAgencyChat(() => { const c = getConfig(); return c.own_channel ? String(c.chat_id) : '' }) } catch {}
   const tg = tgReady()
   if (tg && state.get('storage') !== 'tg') {
     await db('cloud_sync').where('key', 'like', 'file:%').del()

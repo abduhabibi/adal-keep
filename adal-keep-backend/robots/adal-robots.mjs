@@ -126,6 +126,7 @@ async function main() {
   try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch {}
   const token = robotsToken(process.env.ADAL_ROBOTS_DATA || undefined)
   const db = await openDb()
+  import('../src/services/robotsEverywhere.js').then(E => E.setNoticeDb(db)).catch(() => {})   // (its 🔔 notice when the robot window cannot open)
   await db.raw('select 1')
   const express = (await import('express')).default
   const app = express()

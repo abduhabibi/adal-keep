@@ -27,6 +27,7 @@ func main() {
 	// office's PCs heard by theirs (presence.go).
 	if exe, err := os.Executable(); err == nil {
 		startPresence(filepath.Dir(exe))
+		initRobotToken(filepath.Dir(exe)) // the robots' key, the same across starts (robot_token.go)
 	}
 
 	// Company name first (used in every log line and in the client id).

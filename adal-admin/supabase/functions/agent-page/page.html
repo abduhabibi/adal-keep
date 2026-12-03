@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CVs</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#14171c;--mut:#6b7280;--line:#e5e7eb;--ok:#0d9488}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--ink:#eef0f4;--mut:#9aa1ad;--line:#262b35}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{padding:18px 16px 8px;max-width:760px;margin:auto}h1{margin:0;font-size:20px}p.s{margin:4px 0 0;color:var(--mut);font-size:13px}
+main{max-width:760px;margin:auto;padding:8px 16px 40px;display:grid;gap:14px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.ph{display:flex;gap:2px;overflow-x:auto;background:var(--line)}.ph img{height:340px;max-width:100%;object-fit:contain;background:#000}
+.b{padding:12px 14px}.n{font-weight:700;font-size:17px}.i{color:var(--mut);font-size:13px;margin:4px 0 10px}
+.r{display:flex;gap:8px;flex-wrap:wrap}button,a.cv{font:inherit;border:0;border-radius:12px;padding:10px 16px;cursor:pointer}
+button.y{background:var(--ok);color:#fff;font-weight:700}button.n2{background:var(--line);color:var(--ink)}a.cv{background:var(--line);color:var(--ink);text-decoration:none}
+.st{margin-left:auto;align-self:center;font-size:13px;color:var(--mut)}.msg{padding:40px 16px;text-align:center;color:var(--mut)}
+</style></head><body>
+<header><h1 id="t">…</h1><p class="s" id="s"></p></header><main id="m"><div class="msg">Loading…</div></main>
+<script>
+var CFG=window.__AGENT_CFG__||{},T=(location.hash.match(/t=([A-Za-z0-9_-]+)/)||[])[1]||''
+function rpc(n,b){return fetch(CFG.url+'/rest/v1/rpc/'+n,{method:'POST',headers:{apikey:CFG.anon,Authorization:'Bearer '+CFG.anon,'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json()})}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var LAB={age:'Age',religion:'Religion',experience:'Experience',experience_country:'Worked in',experience_years:'Years',marital_status:'Status',children:'Children',nationality:'Nationality',skills:'Skills'}
+function card(it){var c=el('div','c'),ph=el('div','ph');(it.photos||[]).forEach(function(p){var i=new Image();i.src=p.url;i.alt=it.name;ph.appendChild(i)});if(ph.children.length)c.appendChild(ph)
+ var b=el('div','b');b.appendChild(el('div','n',it.name))
+ b.appendChild(el('div','i',Object.keys(it.info||{}).map(function(k){return (LAB[k]||k)+': '+it.info[k]}).join(' · ')))
+ var r=el('div','r'),st=el('span','st',it.choice==='choose'?'You chose her':it.choice==='not_now'?'Not now':'')
+ function ans(ch){rpc('keep_agent_choose',{p_token:T,p_item:it.id,p_choice:ch}).then(function(ok){if(ok===true){st.textContent=ch==='choose'?'You chose her':'Not now'}else st.textContent='Not sent — try again'}).catch(function(){st.textContent='No connection — try again'})}
+ var y=el('button','y','Choose');y.onclick=function(){ans('choose')};var n=el('button','n2','Not now');n.onclick=function(){ans('not_now')}
+ r.appendChild(y);r.appendChild(n);if(it.cv_url){var a=el('a','cv','CV');a.href=it.cv_url;a.target='_blank';a.rel='noopener';r.appendChild(a)}
+ r.appendChild(st);b.appendChild(r);c.appendChild(b);return c}
+if(!T){document.getElementById('m').innerHTML='<div class="msg">This link is not complete.</div>'}
+else rpc('keep_agent_view',{p_token:T}).then(function(v){var m=document.getElementById('m');m.innerHTML=''
+ if(!v||!v.items){m.appendChild(el('div','msg','This link has ended or does not exist.'));document.getElementById('t').textContent='';return}
+ document.getElementById('t').textContent=v.title||'CVs';document.getElementById('s').textContent='Open until '+new Date(v.until).toLocaleString()
+ v.items.forEach(function(it){m.appendChild(card(it))})}).catch(function(){document.getElementById('m').innerHTML='<div class="msg">No connection.</div>'})
+</script></body></html>

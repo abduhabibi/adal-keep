@@ -1,5 +1,6 @@
 import CreatingBadge from '../CreatingBadge'
 import { useGirlSmsLoop } from '../GirlSmsSender'
+import OutboxBadge from '../OutboxBadge'
 import ChosenToasts from '../ChosenToasts'
 import AskCards from '../AskCards'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -205,6 +206,7 @@ export default function MainLayout() {
               <Outlet key={pageKey} />
               <CreatingBadge />
               <ChosenToasts />
+              <OutboxBadge />
               <AskCards />
             </div>
           </main>

@@ -71,6 +71,10 @@ export function healthOf(beat, now = Date.now()) {
   if (beat.held) why.push('robots suspended')
   if (beat.net && beat.net.ok != null && beat.net.ok < 0.7) why.push('weak internet')
   if ((beat.crashes || []).some(c => now - Date.parse(c.last) < 3600e3)) why.push('crash in the last hour')
+  // The PC's own health lines (pcHealth.js: disk, database, copying, backups) and its update, as it says them.
+  for (const line of (beat.health || []).slice(0, 4)) why.push(String(line).slice(0, 120))
+  if (beat.update?.error) why.push(`update: ${String(beat.update.error).slice(0, 100)}`)
+  else if (beat.update?.waiting && beat.update.checked_at && now - Date.parse(beat.update.checked_at) < 3600e3 && beat.update.newest) why.push(`update ${beat.update.newest} waiting`)
   return { light: why.length ? 'amber' : 'green', why }
 }
 

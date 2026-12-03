@@ -838,7 +838,7 @@ const api = {
     const d = row?.data || {}
     const list = (d.history || []).slice().reverse()
     if (!list.length && d.file_id) list.push({ at: d.at, file_id: d.file_id, documents: d.files_sent ?? null, channel: d.channel?.title || null })
-    return { list, channel: d.channel || null, error: d.error || null, error_at: d.error_at || null, verify: d.verify || null, updated_at: row?.updated_at || null }
+    return { list, channel: d.channel || null, error: d.error || null, error_at: d.error_at || null, verify: d.verify || null, verify_deep: d.verify_deep || null, updated_at: row?.updated_at || null }
   },
   // Its own channel: Adal's bot added there as an admin first; the agency's PC proves it with a test message.
   'POST /api/backup-channel': async (q, b) => agencyCall(String(b.agency || ''), 'POST', '/_adal/backup/channel', { channel: String(b.channel || '') }),
@@ -1232,6 +1232,15 @@ async function buildAgencyPages() {
 }
 setTimeout(() => buildAgencyPages().catch(() => {}), 2000)
 setInterval(() => buildAgencyPages().catch(() => {}), 10 * 60000).unref?.()
+// Supabase kept small (supabase/keep-trim.sql): once a day the short-lived rows older than 14 days go — in case
+// pg_cron is not there (the function does the same either way; twice a day does no harm). Off: ADAL_ADMIN_TRIM=0.
+async function trimOld() {
+  if (process.env.ADAL_ADMIN_TRIM === '0') return
+  try { const r = await rest('POST', 'rpc/keep_trim_old', { days: 14 }); if (r && Object.values(r).some(v => Number(v) > 0)) console.log('[trim] old rows removed:', JSON.stringify(r)) }
+  catch (e) { if (!/keep_trim_old|does not exist|schema cache/i.test(e.message)) console.warn('[trim]', e.message) }
+}
+setTimeout(trimOld, 60000).unref?.()
+setInterval(trimOld, 24 * 3600000).unref?.()
 const SB_TABLES = /^(keep_meta|keep_files|keep_calls|keep_changes|keep_secrets)$/
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }
 let knownAgencies = { at: 0, ids: new Set() }

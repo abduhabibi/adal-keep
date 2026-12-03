@@ -137,12 +137,23 @@ test('crashes are grouped by message, numbers hidden', () => {
 test('the beat is small and has what Admin shows', async () => {
   const db = await makeDb()
   const b = await T.beatData(db, { agencyName: 'Adal Test agency' })
-  for (const k of ['pc_name', 'cpu', 'ram', 'disk_free_mb', 'robots', 'net_type', 'crashes', 'role']) assert.ok(k in b, k)
+  for (const k of ['pc_name', 'cpu', 'ram', 'disk_free_mb', 'robots', 'net_type', 'crashes', 'role', 'health', 'update']) assert.ok(k in b, k)
+  assert.ok(Array.isArray(b.health), 'its health in plain words')
   assert.ok(JSON.stringify(b).length < 6000)
 })
 
-test('the flag: Adal Test agency on, others only with a signed flag for their own account', async () => {
+test('every PC is on (2026-12-03); ADAL_TOWER=0 still turns it off', async () => {
+  delete process.env.ADAL_TOWER; delete process.env.ADAL_TOWER_EVERYONE
+  const none = async () => []
+  assert.deepEqual(await T.towerOn({ cloud: none, me: ME, agencyName: 'Nuzla Agency' }), { on: true, why: 'every PC' })
+  process.env.ADAL_TOWER = '0'
+  assert.equal((await T.towerOn({ cloud: none, me: ME, agencyName: 'Nuzla Agency' })).on, false)
   delete process.env.ADAL_TOWER
+})
+
+test('the flag (ADAL_TOWER_EVERYONE=0): Adal Test agency on, others only with a signed flag for their own account', async () => {
+  delete process.env.ADAL_TOWER
+  process.env.ADAL_TOWER_EVERYONE = '0'
   const none = async () => []
   assert.equal((await T.towerOn({ cloud: none, me: ME, agencyName: 'Adal Test agency' })).on, true)
   assert.equal((await T.towerOn({ cloud: none, me: ME, agencyName: 'Nuzla Agency' })).on, false)
@@ -152,7 +163,7 @@ test('the flag: Adal Test agency on, others only with a signed flag for their ow
   assert.equal((await T.towerOn({ cloud: flag(ME, crypto.generateKeyPairSync('ed25519').privateKey), me: ME, agencyName: 'Nuzla' })).on, false)
   process.env.ADAL_TOWER = '0'
   assert.equal((await T.towerOn({ cloud: none, me: ME, agencyName: 'Adal Test agency' })).on, false)
-  delete process.env.ADAL_TOWER
+  delete process.env.ADAL_TOWER; delete process.env.ADAL_TOWER_EVERYONE
 })
 
 test('Help: a ticket goes online with logs and the picture; Adal\'s signed answer comes back as a notification', async () => {

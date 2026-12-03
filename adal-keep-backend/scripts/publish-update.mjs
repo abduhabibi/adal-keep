@@ -57,6 +57,7 @@ import { cleanNotes } from '../src/services/whatsNew.js'
 import zlib from 'zlib'
 import { diff as bsdiff } from '../src/services/bsdiff.js'
 import { newRollout, changeRollout, stageOf } from '../src/services/rollout.js'
+import { trimOldOn, TRIM_DIRS, unneeded } from '../src/services/releaseTrim.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const BACK = path.join(HERE, '..')
@@ -476,11 +477,26 @@ try {
     console.log(`✓ phone app ${ver.versionName} published`)
   }
 
-  // 5. Only the newest 3 versions stay.
-  const list = await (await storage('POST', `object/list/${BUCKET}`, JSON.stringify({ prefix: 'release/', limit: 100, sortBy: { column: 'created_at', order: 'desc' } }), { 'Content-Type': 'application/json' })).json()
-  const keep = list.filter(o => o.name.endsWith('.tar.gz')).slice(0, 3).map(o => o.name.slice(0, 40))
-  const old = list.filter(o => /^[0-9a-f]{40}\.(tar\.gz|json)$/.test(o.name) && !keep.includes(o.name.slice(0, 40))).map(o => `release/${o.name}`)
-  if (old.length) { await storage('DELETE', `object/${BUCKET}`, JSON.stringify({ prefixes: old }), { 'Content-Type': 'application/json' }); console.log(`removed ${old.length} older version(s)`) }
+  // 5. What this release replaces is removed: everything under release/ programs/ online/ that neither this release
+  // nor the one before it (its way back) names (services/releaseTrim.js; off: ADAL_TRIM_OLD=0 — the newest 3 versions).
+  if (trimOldOn()) {
+    const paths = []
+    for (const dir of TRIM_DIRS) {
+      for (let off = 0; ; off += 1000) {
+        const got = await (await storage('POST', `object/list/${BUCKET}`, JSON.stringify({ prefix: `${dir}/`, limit: 1000, offset: off }), { 'Content-Type': 'application/json' })).json()
+        for (const o of got) if (o.id) paths.push(`${dir}/${o.name}`)
+        if (got.length < 1000) break
+      }
+    }
+    const gone = unneeded(paths, manifest)
+    for (let i = 0; i < gone.length; i += 100) await storage('DELETE', `object/${BUCKET}`, JSON.stringify({ prefixes: gone.slice(i, i + 100) }), { 'Content-Type': 'application/json' })
+    console.log(gone.length ? `removed ${gone.length} file(s) this release replaces (kept: this one and the one before)` : 'nothing older to remove')
+  } else {
+    const list = await (await storage('POST', `object/list/${BUCKET}`, JSON.stringify({ prefix: 'release/', limit: 100, sortBy: { column: 'created_at', order: 'desc' } }), { 'Content-Type': 'application/json' })).json()
+    const keep = list.filter(o => o.name.endsWith('.tar.gz')).slice(0, 3).map(o => o.name.slice(0, 40))
+    const old = list.filter(o => /^[0-9a-f]{40}\.(tar\.gz|json)$/.test(o.name) && !keep.includes(o.name.slice(0, 40))).map(o => `release/${o.name}`)
+    if (old.length) { await storage('DELETE', `object/${BUCKET}`, JSON.stringify({ prefixes: old }), { 'Content-Type': 'application/json' }); console.log(`removed ${old.length} older version(s)`) }
+  }
 
   // 6. The website's download (adalkeep.pages.dev → /api/download → site/install-x64.ps1 in the private adal-install bucket):
   // refreshed with every release, no manual step. It re-uploads the installers on the USB folder (they update themselves to

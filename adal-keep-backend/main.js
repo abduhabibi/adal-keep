@@ -168,6 +168,7 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'data/SafeStorage'))
 
 app.use(attachAuth)
 // Staff roles: each change needs the toggle its role has (services/staffRoles.js).
+app.use('/api', (await import('./src/services/quietInstall.js')).notePerson)   // when a person last changed something: updates install when nobody works (off: ADAL_UPDATE_QUIET=0)
 app.use('/api', staffGuard)
 // Who changed or deleted what (services/auditLog.js; off: ADAL_AUDIT_LOG=0): names of the fields only, never values.
 { const A = await import('./src/services/auditLog.js'); app.use('/api', A.auditMiddleware); app.get('/api/audit', A.auditRoute) }

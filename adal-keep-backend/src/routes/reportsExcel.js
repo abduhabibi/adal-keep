@@ -4,7 +4,8 @@
  *   POST /excel/export { name, sheets }        any list → .xlsx
  *   POST /excel/import/preview  (the file)     her lines checked, nothing saved
  *   POST /excel/import/confirm { rows }        the fine and new ones added
- * Off: ADAL_REPORTS=0, ADAL_EXCEL=0.
+ *   GET  /search/all?q=                       girls, agents, offices, brokers, employees (services/searchAll.js)
+ * Off: ADAL_REPORTS=0, ADAL_EXCEL=0, ADAL_SEARCH_ALL=0.
  */
 import express from 'express'
 import { summary } from '../services/reports.js'
@@ -40,5 +41,13 @@ router.post('/excel/import/confirm', async (req, res) => {
     res.json(await confirm(req.app.locals.db, req.body?.rows, user?.name || by(req)))
   } catch (e) { fail(res, e) }
 })
+
+// Search everything (services/searchAll.js, #37). Off: ADAL_SEARCH_ALL=0.
+router.get('/search/all', async (req, res) => {
+  try { const { searchAll } = await import('../services/searchAll.js'); res.set('Cache-Control', 'no-store').json(await searchAll(req.app.locals.db, req.query.q)) } catch (e) { fail(res, e) }
+})
+
+// What's new after an update (services/whatsNew.js, #39): the release's src/whats-new.json. Off: ADAL_WHATS_NEW=0.
+router.get('/app/whats-new', async (req, res) => { const { whatsNew } = await import('../services/whatsNew.js'); res.set('Cache-Control', 'no-store').json(whatsNew()) })
 
 export default router

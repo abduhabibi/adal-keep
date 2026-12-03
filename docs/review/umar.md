@@ -34,7 +34,7 @@ Branch `claude/umar-clock` from `release-1202c` (c19b787a). Every piece has its 
 | Audit + erase | the change log now writes into the one audit_log table (it used its own columns, which that table does not have: nothing was written on a real PC); "Erase her data" shows in the same list | `auditLog.test.js` | `ADAL_AUDIT_LOG=0` |
 
 Left / to do by a person:
-- **Starting dates** need Admin's clicks once this is installed (I did not write to the live Supabase): Test agency → "never ends"; Adal Nuzla → date 2027-06-03. Without them, every agency is on the 21-day start (first view-only day: 2026-12-27).
+- **Starting dates** need Admin's clicks once this is installed (I did not write to the live Supabase): Test agency → "never ends"; Adal Nuzla → date 2027-06-03. Without them, every agency is on the 21-day start: open until 21 days after this version first runs there (never before 2026-12-24), then 3 grace days, then view-only.
 - The per-employee page is the roles table (each employee has a role); there are no per-person overrides.
 - Peer (LAN) time is not used for the trusted time: only Supabase's clock and this PC's steady timer.
 - Not tested in a browser: the line, the code box, the Admin panel's look, the idle timer. Not run on the office PCs.

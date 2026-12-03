@@ -149,6 +149,7 @@ async function main() {
   // A run pressed here came in (Adal Keep heard it through the agency's copying, robotsNudge.js): look at the queue now,
   // not at the next 5-s poll. Off: ADAL_ROBOTS_NUDGE=0 (Adal Keep sends nothing).
   app.post('/api/robots/drain', (req, res) => { import('../src/services/worker.js').then(W => W.drainQueue(db)).catch(() => {}); res.json({ ok: true }) })
+  app.use('/api', (await import('../src/routes/contracts.js')).default)   // "Check now" on Musaned, here where the robot browser is (robotsLink PASSED)
   app.use('/api', (await import('../src/routes/statusSweep.js')).default)   // LMIS's list for "Update all statuses"
   app.use('/api', (await import('../src/routes/automations.js')).default)
   const server = await new Promise((resolve, reject) => {

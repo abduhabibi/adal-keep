@@ -38,6 +38,9 @@ import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase
 import { shows } from '../lib/stageActions'
 import { useDestination, goesTo } from '../lib/destination'
 import { keepView } from '../lib/lastPlace'
+import { off } from '../lib/offSwitch'
+import { searchContext, parseSearch, matchProfile, dropChip } from '../lib/smartSearch'
+import ProfilesToolbar from '../components/ProfilesToolbar'
 
 const STATUS_OPTIONS_AM = [
   { value: 'pending', label: 'በመጠባበቅ ላይ' },
@@ -117,7 +120,7 @@ export default function ProfilesPage() {
   useEffect(() => { prefetchRecent() }, [])
 
   // Date range, experience, age, married, country, skill, religion + sort.
-  const { rows: allRows, filterBar, sortBar, active: filtering, clear, step, setStep, stepCounts, activeCount, journey, filterKey } = useProfileFilters(byStatusBroker)
+  const { rows: allRows, filterBar, sortBar, active: filtering, clear, step, setStep, stepCounts, activeCount, journey, filterKey, sort, setSortOne } = useProfileFilters(byStatusBroker)
   // An old link ?chosen=1 (the 🤝 Selected button, now the journey's Selected phase).
   useEffect(() => { if (searchParams.get('chosen') === '1') { setStep('selected'); const n = new URLSearchParams(searchParams); n.delete('chosen'); setSearchParams(n, { replace: true }) } }, [searchParams.get('chosen')]) // eslint-disable-line react-hooks/exhaustive-deps
   const [phase, setPhase] = useState(() => { try { return localStorage.getItem('adal-list-phase') || 'cv' } catch { return 'cv' } })
@@ -168,7 +171,14 @@ export default function ProfilesPage() {
   // Continue (2026-12-03): the phase, tab and step kept with the place; the step Continue put back is taken once.
   useEffect(() => { keepView({ 'adal-list-phase': phase, 'adal-list-five': tab, 'adal-list-step': step || '' }) }, [phase, tab, step])
   useEffect(() => { let s = ''; try { s = localStorage.getItem('adal-list-step') || ''; localStorage.removeItem('adal-list-step') } catch {} if (s && s !== step) setStep(s) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const filtered = searching ? allRows.filter(found) : flat ? allRows.filter(p => inTab(p) && (!stageF || phaseOfP(p) === stageF)) : allRows.filter(p => phaseOfP(p) === phase)
+  // One row, one search box that understands everything (components/ProfilesToolbar.jsx, lib/smartSearch.js; the owner
+  // 2026-12-03: "simplify … the search is covering everything"). Off: ?adal_off=simplelist — the old toolbar.
+  const simple = !off('simplelist')
+  const phaseKeys = PHASES.map(x => x[0]).join()
+  const sctx = useMemo(() => searchContext({ brokers, phases: PHASES, profiles }), [brokers, profiles, phaseKeys]) // eslint-disable-line react-hooks/exhaustive-deps
+  const parsed = useMemo(() => parseSearch(q, sctx), [q, sctx])
+  const matches = simple ? (p) => matchProfile(p, parsed, sctx, phaseOfP) : found
+  const filtered = searching ? allRows.filter(matches) : flat ? allRows.filter(p => inTab(p) && (!stageF || phaseOfP(p) === stageF)) : allRows.filter(p => phaseOfP(p) === phase)
   // 100 a page: quick to draw on any phone.
   const PAGE = 100
   const [page, setPage] = useState(1)
@@ -178,7 +188,15 @@ export default function ProfilesPage() {
   // Only the Waiting tab sends CVs to agents on WhatsApp.
   const listPhase = flat ? (stageF || (five && ['cv', 'selected', 'wafid'].includes(tab) ? tab : null)) : phase   // (flat: the stage filter; none → every stage's buttons)
   const waitingHere = !searching && listPhase === 'waiting'
-  const rows = filtered.slice((Math.min(page, pages) - 1) * PAGE, Math.min(page, pages) * PAGE)
+  // The simple list: 100, then 100 more as she scrolls to the end (no numbered pages).
+  const [shown, setShown] = useState(PAGE)
+  useEffect(() => { setShown(PAGE) }, [step, phase, tab, stageF, term, status, brokerId, filterKey, dest])
+  const rows = simple ? filtered.slice(0, shown) : filtered.slice((Math.min(page, pages) - 1) * PAGE, Math.min(page, pages) * PAGE)
+  // An old link's ?status= or ?broker_id= stays working, shown as a chip too.
+  const urlChips = [
+    ...(status !== 'all' ? [{ kind: 'url-status', label: `Status: ${STATUS_OPTIONS_AM.find(x => x.value === status)?.label || status}` }] : []),
+    ...(brokerId ? [{ kind: 'url-broker', label: `Broker: ${brokers.find(b => String(b.id) === String(brokerId))?.name || brokerId}` }] : []),
+  ]
 
   // 🔎 The whole Musaned Employment Requests list: who is newly chosen (the
   // Waiting tab). By itself every hour on one PC; Check now here, at most
@@ -265,7 +283,35 @@ export default function ProfilesPage() {
         {five && <StageSteps phases={FIVE} unfit={null} counts={tabCounts} phase={tab} searching={searching}
           onPick={pickTab} dragging={null} setDragging={() => {}} dropOn={() => {}} />}
         {!flat && <MusanedStageCounts />}
-        <div className="flex flex-wrap items-center gap-2">
+        {simple && (
+          <ProfilesToolbar query={query} setQuery={setQuery} sort={sort} setSort={setSortOne}
+            chips={[...parsed.chips, ...urlChips]}
+            onDrop={(c) => { if (c.kind === 'url-status') updateFilter('status', ''); else if (c.kind === 'url-broker') updateFilter('broker_id', ''); else setQuery(v => dropChip(v, c)) }}
+            right={<>
+              {!onPhone() && <ScanButton className="hidden md:inline-flex" />}
+              <Button data-tour="new-profile" className="whitespace-nowrap hidden md:inline-flex" onClick={() => navigate('/profiles/new')}>+ ፕሮፋይል አክል</Button>
+            </>}
+            menu={<>
+              {!onPhone() && <ExcelButton name="Profiles" rows={() => [['Name', 'Passport', 'Phone', 'Labor ID', 'Broker', 'Status', 'Musaned', 'Chosen', 'Added'],
+                ...filtered.map(p => [p.full_name || '', p.passport_number || '', p.phone_number || '', p.labor_id || '', brokers.find(b => b.id === p.broker_id)?.name || '', p.status || '', p.musaned_stage || '', p.chosen_at ? String(p.chosen_at).slice(0, 10) : '', p.created_at ? String(p.created_at).slice(0, 10) : ''])]} />}
+              {!onPhone() && <ExcelImport onDone={() => load(true)} />}
+              {boardOn() && <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" data-board-link onClick={() => navigate('/profiles/board')} title="The profiles in one column per status: drag a card to change her status">Board</Button>}
+              {!onPhone() && <div className="[&>span]:flex-col [&>span]:items-stretch"><StatusSweepButton /></div>}
+              {shows('musaned_scan', listPhase, after) && !onPhone() && (<>
+                <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={scanMusaned} disabled={scanning || (checkInfo?.running && !checkInfo?.quiet)}
+                  title={`Check for new selections on Musaned (by itself every ${checkInfo?.every_min || 60} minutes; Check now stops after ${checkInfo?.manual_limit_min || 10} minutes)`}>
+                  {scanning || (checkInfo?.running && !checkInfo?.quiet) ? 'Checking…' : 'Check now'}
+                </Button>
+                {(scanning || (checkInfo?.running && !checkInfo?.quiet)) && <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={cancelScan}>Cancel</Button>}
+                {checkInfo && <p className="text-xs text-slate-500">{checkInfo.running ? `Checking on ${checkInfo.checking_on || checkInfo.by || 'this PC'}…`
+                  : `${checkInfo.last ? `Last checked ${new Date(checkInfo.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Not checked yet'}${checkInfo.next_at ? ` · next ${new Date(checkInfo.next_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}${checkInfo.why ? ` · ${checkInfo.why}` : ''}`}</p>}
+              </>)}
+            </>} />
+        )}
+        {simple && createPortal(<button type="button" aria-label="ፕሮፋይል አክል" onClick={() => navigate('/profiles/new')}
+          className="md:hidden fixed right-4 z-40 h-14 w-14 rounded-full bg-gradient-to-br from-teal-600 to-indigo-600 text-3xl font-light text-white shadow-xl active:scale-95"
+          style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}>＋</button>, document.body)}
+        {!simple && <div className="flex flex-wrap items-center gap-2">
         {/* The same profiles by status, drag a card to change it (pages/StatusBoardPage.jsx; off: ADAL_STATUS_BOARD=0). */}
         {/* Excel (2026-12-03): this list as it is shown now, and girls in bulk from a file (off: ?adal_off=excel / ADAL_EXCEL=0). */}
         {!onPhone() && <ExcelButton name="Profiles" rows={() => [['Name', 'Passport', 'Phone', 'Labor ID', 'Broker', 'Status', 'Musaned', 'Chosen', 'Added'],
@@ -294,10 +340,21 @@ export default function ProfilesPage() {
         {createPortal(<button type="button" aria-label="ፕሮፋይል አክል" onClick={() => navigate('/profiles/new')}
           className="md:hidden fixed right-4 z-40 h-14 w-14 rounded-full bg-gradient-to-br from-teal-600 to-indigo-600 text-3xl font-light text-white shadow-xl active:scale-95"
           style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}>＋</button>, document.body)}
-        </div>
+        </div>}
       </div>
 
-      <div className="panel mb-4 sm:mb-5 grid grid-cols-[minmax(0,1fr)_auto] gap-2 p-2 sm:p-3 sm:grid-cols-[minmax(0,1fr)_auto] items-center">
+      {simple && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-slate-500" data-list-count>
+          <span>{filtered.length ? `${Math.min(rows.length, filtered.length)} of ${filtered.length}` : ''}{searching ? ' found' : ''}</span>
+          {(step || searching || status !== 'all' || brokerId) && filtered.length > 0 && (
+            filtered.every(p => picked.has(p.id))
+              ? <button type="button" className="font-semibold hover:underline" onClick={() => { setPicked(new Map()); setLacking({}) }}>☐ Untick all</button>
+              : <button type="button" className="font-semibold text-teal-700 hover:underline dark:text-teal-300" onClick={() => setPicked(m => { const n = new Map(m); filtered.forEach(p => n.set(p.id, p)); return n })}>☑ Select all {filtered.length}</button>
+          )}
+        </div>
+      )}
+
+      {!simple && <div className="panel mb-4 sm:mb-5 grid grid-cols-[minmax(0,1fr)_auto] gap-2 p-2 sm:p-3 sm:grid-cols-[minmax(0,1fr)_auto] items-center">
         <Input
           placeholder="በስም፣ በስልክ ወይም በመታወቂያ ይፈልጉ..."
           value={query}
@@ -366,7 +423,7 @@ export default function ProfilesPage() {
           </span>
           {sortBar}
         </div>
-      </div>
+      </div>}
 
       <ReadingBar onDone={() => load(true)} />
 
@@ -396,7 +453,7 @@ export default function ProfilesPage() {
         />
       ) : (
         <>
-        <Pager page={Math.min(page, pages)} pages={pages} total={filtered.length} per={PAGE} onPage={setPage} />
+        {!simple && <Pager page={Math.min(page, pages)} pages={pages} total={filtered.length} per={PAGE} onPage={setPage} />}
         <div key={step || 'all'} className={`grid grid-cols-2 gap-x-2 gap-y-4 pt-3 sm:gap-x-3 sm:gap-y-5 xl:grid-cols-3 ${picked.size ? 'lg:pr-[20rem]' : ''}`}>
           {rows.map((p, i) => (
             <article
@@ -449,7 +506,8 @@ export default function ProfilesPage() {
             </article>
           ))}
         </div>
-        <Pager page={Math.min(page, pages)} pages={pages} total={filtered.length} per={PAGE} onPage={(n) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }} bottom />
+        {!simple && <Pager page={Math.min(page, pages)} pages={pages} total={filtered.length} per={PAGE} onPage={(n) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }) }} bottom />}
+        {simple && shown < filtered.length && <MoreOnScroll onMore={() => setShown(n => n + PAGE)} shown={shown} total={filtered.length} />}
         </>
       )}
       {picked.size > 0 && (
@@ -461,6 +519,22 @@ export default function ProfilesPage() {
     </div>
   )
 }
+/** The next 100 as the end of the list comes into sight; a quiet "100 of 108 · more" to press too. */
+function MoreOnScroll({ onMore, shown, total }) {
+  const [el, setEl] = useState(null)
+  useEffect(() => {
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const o = new IntersectionObserver((e) => { if (e.some(x => x.isIntersecting)) onMore() }, { rootMargin: '400px' })
+    o.observe(el)
+    return () => o.disconnect()
+  }, [el, shown]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={setEl} className="py-4 text-center text-xs text-slate-500" data-more-on-scroll>
+      1–{shown} of {total} · <button type="button" onClick={onMore} className="font-semibold text-teal-700 hover:underline dark:text-teal-300">more</button>
+    </div>
+  )
+}
+
 // Short names for the steps when the bar is narrow (the full name on hover).
 const SHORT = { musaned: 'Mus.', waiting: 'Wait', selected: 'Sel.', wafid: 'Waf.', tasheer: 'Tas.', insurance: 'Ins.', police: 'Pol.', choices: 'Rdy' }
 

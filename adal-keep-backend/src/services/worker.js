@@ -199,6 +199,9 @@ async function noteFailure(db, job, errText) {
  * Run one claimed job in the tab it owns. Returns true when the run paused
  * for a person (sign-in, OTP, Submit, SAVE): its tab then stays open for them.
  */
+/** What a log line moves on its run (writeLog): updated_at, when running, at most once a minute. Off: ADAL_LOG_TOUCHES=0. */
+export const logTouch = (row, ts = Date.now()) => process.env.ADAL_LOG_TOUCHES !== '0' && row?.status === 'running' && ts - new Date(row.updated_at || 0).getTime() >= 60e3 ? { updated_at: new Date(ts).toISOString() } : {}
+
 async function executeRun(db, page, job) {
   const runId = job.id
 
@@ -212,7 +215,11 @@ async function executeRun(db, page, job) {
     try { log = JSON.parse(row?.log || '[]') } catch {}
     log.push({ ts, level, msg })
     if (log.length > 200) log = log.slice(-200)
-    await db('automation_queue').where('id', runId).update({ log: JSON.stringify(log) })
+    // A working run's last sign of life is its last log line (review 2026-12-02): updated_at moves with it, only while
+    // it is running (a waiting run's own times — a retry's, a sign-in's — stay). Off: ADAL_LOG_TOUCHES=0.
+    // (At most once a minute: updated_at also tells the online copy what changed — Main's Wi-Fi is thin.)
+    const touch = logTouch(row, ts)
+    await db('automation_queue').where('id', runId).update({ log: JSON.stringify(log), ...touch })
   }
 
   const handleCancelled = async () => {

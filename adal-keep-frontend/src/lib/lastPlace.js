@@ -1,6 +1,6 @@
 // Where the person was: the dashboard's "Continue" button opens it again,
 // also after Adal Keep was closed (kept in this browser).
-import { keepOnPC, arrived, watchScroll } from './placeKeeper'
+import { keepOnPC, arrived, watchScroll, continuePcOn } from './placeKeeper.js'
 
 const KEY = 'adal-last-place'
 const PAGES = [
@@ -10,7 +10,7 @@ const PAGES = [
   [/^\/notifications/, 'ማሳወቂያዎች'], [/^\/trash/, 'መጣያ'],
 ]
 
-let stopScroll = null, post = null
+let stopScroll = null, post = null, saveNow = null, savePage = '', view = {}, viewOf = ''
 /** api.post, given once by the layout (this file stays free of the API module). */
 export function placePoster(p) { post = p }
 
@@ -18,13 +18,16 @@ export function rememberPlace(path) {
   if (!path || path === '/' || path.startsWith('/login')) return
   const kind = PAGES.find(([re]) => re.test(path))?.[1] || 'ገጽ'
   let scroll = 0, named = ''
+  const page = path.split('?')[0]
+  if (viewOf !== page) { view = {}; viewOf = page }   // (the same page with another search keeps its view)
   const save = (name) => {
     if (name !== undefined) named = name
-    const place = { path, kind, name: named || '', scroll, at: Date.now() }
+    const place = { path, kind, name: named || '', scroll, at: Date.now(), ...(continuePcOn() && Object.keys(view).length ? { view: { ...view } } : {}) }
     try { localStorage.setItem(KEY, JSON.stringify(place)) } catch {}
     keepOnPC(place, post)   // on the PC too (lib/placeKeeper.js): Continue after a restart
   }
   save('')
+  saveNow = save; savePage = page
   arrived(path)
   stopScroll?.()
   stopScroll = watchScroll((y) => { if (window.location.pathname + window.location.search === path) { scroll = y; save() } })
@@ -38,6 +41,22 @@ export function rememberPlace(path) {
     }, 1500)
     look(6)
   }
+}
+
+/**
+ * A page's own view kept with the place (2026-12-03): the keys it reads from this window's storage when it opens
+ * (e.g. ProfilesPage: { 'adal-list-phase': 'cv', 'adal-list-step': 'medical' }); Continue puts them back first.
+ */
+export function keepView(v) {
+  if (!continuePcOn() || !v) return
+  // (A page's first view comes before the layout has its new place: kept for it, sent with it.)
+  const here = typeof window !== 'undefined' ? window.location.pathname : ''
+  if (viewOf !== here) { view = {}; viewOf = here }
+  const next = { ...view }
+  for (const [k, x] of Object.entries(v)) { if (x === null || x === undefined || x === '') delete next[k]; else next[k] = String(x) }
+  if (JSON.stringify(next) === JSON.stringify(view)) return
+  view = next
+  if (savePage === here) saveNow?.()
 }
 
 export function lastPlace() {

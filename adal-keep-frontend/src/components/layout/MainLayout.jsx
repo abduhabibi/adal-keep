@@ -8,6 +8,7 @@ import IdleSignOut from '../IdleSignOut'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { rememberPlace, placePoster } from '../../lib/lastPlace'
+import { continuePcOn } from '../../lib/placeKeeper'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar'
 import ProfileSearchPad from '../ProfileSearchPad'
@@ -54,7 +55,7 @@ export default function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   // The chat needs the room: the sidebar folds the moment it opens.
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   // Pages open from what this device kept (services/api.js); the PC's fresh
   // answer, when it differs and comes within a few seconds, shows the page
   // again with it — once per visit, never while something is being typed, and never
@@ -69,7 +70,9 @@ export default function MainLayout() {
     for (const e of all) window.addEventListener(e, used, { passive: true, capture: true })
     return () => { for (const e of all) window.removeEventListener(e, used, { capture: true }) }
   }, [])
-  useEffect(() => { api.adalVisit?.(); visit.current = { path: pathname, at: Date.now(), redone: false, used: false }; setNewer(false); placePoster(api.post); rememberPlace(pathname + window.location.search) }, [pathname])
+  useEffect(() => { api.adalVisit?.(); visit.current = { path: pathname, at: Date.now(), redone: false, used: false }; setNewer(false); placePoster(api.post); if (!continuePcOn()) rememberPlace(pathname + window.location.search) }, [pathname])
+  // Every move kept (2026-12-03): a new search or step in the address too, not only another page. Off: adal-off continuepc.
+  useEffect(() => { if (continuePcOn()) rememberPlace(pathname + search) }, [pathname, search])
   useEffect(() => {
     let timer = null
     const on = () => {

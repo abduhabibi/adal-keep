@@ -37,6 +37,7 @@ import ExcelImport from '../components/ExcelImport'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
 import { shows } from '../lib/stageActions'
 import { useDestination, goesTo } from '../lib/destination'
+import { keepView } from '../lib/lastPlace'
 
 const STATUS_OPTIONS_AM = [
   { value: 'pending', label: 'በመጠባበቅ ላይ' },
@@ -164,6 +165,9 @@ export default function ProfilesPage() {
   const pickTab = (k) => { setTab(k); setStep(null); setStageF(''); try { localStorage.setItem('adal-list-five', k) } catch {} }
   const tabCounts = five ? fiveCounts(allRows.map(phaseOfP)) : {}
   const inTab = (p) => !five || fiveOf(phaseOfP(p)) === tab
+  // Continue (2026-12-03): the phase, tab and step kept with the place; the step Continue put back is taken once.
+  useEffect(() => { keepView({ 'adal-list-phase': phase, 'adal-list-five': tab, 'adal-list-step': step || '' }) }, [phase, tab, step])
+  useEffect(() => { let s = ''; try { s = localStorage.getItem('adal-list-step') || ''; localStorage.removeItem('adal-list-step') } catch {} if (s && s !== step) setStep(s) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const filtered = searching ? allRows.filter(found) : flat ? allRows.filter(p => inTab(p) && (!stageF || phaseOfP(p) === stageF)) : allRows.filter(p => phaseOfP(p) === phase)
   // 100 a page: quick to draw on any phone.
   const PAGE = 100

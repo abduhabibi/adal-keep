@@ -689,6 +689,19 @@ async function stepClickAddNewCandidate$raw(page, ctx) {
   return { ok: true }
 }
 
+export const PRECHECK_BANNER = 'Upload her passport picture here, then press CONTINUE — the robot goes on by itself'
+/** A big plain line on top of the page (clicks go through it to the page below; put back if the page drew it away). */
+export async function showPrecheckBanner(page) {
+  await page.evaluate((text) => {
+    if (document.getElementById('adal-precheck-banner')) return
+    const d = document.createElement('div')
+    d.id = 'adal-precheck-banner'
+    d.textContent = text
+    d.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483647;pointer-events:none;background:#b45309;color:#fff;font:700 22px/1.35 system-ui,sans-serif;padding:14px 18px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.35)')
+    document.documentElement.appendChild(d)
+  }, PRECHECK_BANNER).catch(() => {})
+}
+
 async function stepFillCandidatePreCheck$raw(page, ctx) {
   log(ctx, 'pre-check starting')
   try {
@@ -2561,7 +2574,7 @@ async function logOutInNewTab(page, ctx) {
   // In the same browser space as the run (another space is another account).
   const tab = await page.browserContext().newPage().catch(() => newRunTab(page.browser()))
   try {
-    if (!(await import('./browser.js').then(B => B.fitScreenOn()).catch(() => false))) await tab.setViewport({ width: 1366, height: 900 }).catch(() => {})
+    if (!(await import('./browser.js').then(B => B.visiblePage(tab)).catch(() => true))) await tab.setViewport({ width: 1366, height: 900 }).catch(() => {})   // (never in a window a person sees)
     await tab.goto(DASHBOARD_URL, { waitUntil: 'domcontentloaded', timeout: 45000 })
     left = await pressLogout(tab)
   } catch (e) { log(ctx, `the new tab could not log out: ${e.message}`, 'warn') }
@@ -2781,12 +2794,17 @@ async function musanedRun(page, ctx) {
       const why = /file/i.test(pre.error) ? 'her passport picture is not in Adal Keep' : pre.error
       log(ctx, `🖐 pre-check left for a person (${why}) — waiting for the Add Candidate form`, 'warn')
       await ctx.notify(`🖐 ${ctx.profileName}: Musaned pre-check`, `Adal Keep could not upload the passport (${why}). Put the passport photo in the pre-check window and press Continue — Adal Keep fills the rest.`, 'info')
+      // Never a silent empty pre-check: the tab in front, a big plain line in it (off: ADAL_PRECHECK_BANNER=0).
+      const banner = process.env.ADAL_PRECHECK_BANNER !== '0'
+      if (banner) await import('./browser.js').then(B => B.raiseForPerson(page)).catch(() => {})
       let open = false
       for (let i = 0; i < 1200 && !open; i++) {
+        if (banner && i % 5 === 0) await showPrecheckBanner(page)
         if (await readAlreadyRegistered(page, 0)) break
         open = await addFormOpen(page)
         if (!open) await sleep(1000)
       }
+      if (banner) await page.evaluate(() => document.getElementById('adal-precheck-banner')?.remove()).catch(() => {})
       const seen = await readAlreadyRegistered(page, 1500)
       if (seen) return await stopAlreadyRegistered(page, ctx, seen, Math.round((Date.now() - t0) / 1000))
       if (!open) return { ok: true, pauseReason: 'awaiting-musaned-precheck', seconds: Math.round((Date.now() - t0) / 1000) }

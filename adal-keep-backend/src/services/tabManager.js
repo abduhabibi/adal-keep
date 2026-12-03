@@ -129,8 +129,10 @@ export async function setupTab(page, { runId, mute = true } = {}) {
   // their menus away and the run cannot find them. It ends with the run.
   // (The visible robot window: the page takes the window's own size, fitted to the screen — browser.fitScreenOn; a page
   // pinned at 1366×900 in a shorter window could not be scrolled to its bottom.)
-  const fit = await import('./browser.js').then(B => B.fitScreenOn()).catch(() => false)
-  const desktopPage = () => fit ? page.__adalCdp?.send('Emulation.clearDeviceMetricsOverride').catch(() => {}) : page.__adalCdp?.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }).catch(() => {})
+  // (A Companion's visible window driven from here too: never a size of this PC's — freeViewport, browser.js.)
+  const B = await import('./browser.js').catch(() => null)
+  const fit = B ? await B.visiblePage(page).catch(() => false) : false
+  const desktopPage = () => fit ? (B.freeViewportOn() ? B.freeViewport(page) : page.__adalCdp?.send('Emulation.clearDeviceMetricsOverride').catch(() => {})) : page.__adalCdp?.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }).catch(() => {})
   try { await page.__adalWake?.() } catch {}   // slowed by robotGuard: a run works at full speed
   if (runId !== undefined && page.__adalRunId !== runId) page.__adalSent = ''   // what this run sends is its own (lostBrowser.js)
   if (page.__adalSetup) {

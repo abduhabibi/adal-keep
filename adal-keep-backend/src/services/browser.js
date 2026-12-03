@@ -173,6 +173,9 @@ function freshStart() {
       const p = JSON.parse(fs.readFileSync(prefs, 'utf8'))
       p.profile = { ...(p.profile || {}), exit_type: 'Normal', exited_cleanly: true }
       p.session = { ...(p.session || {}), restore_on_startup: 5 }
+      // A site zoomed out or in once (Ctrl −, Ctrl +) stays so for good: every site at 100 % again (a page at 67 % reads
+      // 1920×878 in a 1280×585 window). Off: ADAL_FREE_VIEWPORT=0.
+      if (process.env.ADAL_FREE_VIEWPORT !== '0' && p.partition?.per_host_zoom_levels) delete p.partition.per_host_zoom_levels
       fs.writeFileSync(prefs, JSON.stringify(p))
     }
     const sessions = path.join(PROFILE_DIR, 'Default', 'Sessions')
@@ -399,6 +402,8 @@ export async function getBrowser(fresh = false) {
     _browser = await onlyOurs(open, { closeOld: true })
     if (_browser) {
       watchGone(_browser, cdpUrl)
+      // An open window found at the start: its tabs take the window's size (an earlier program's override gone).
+      if (robotWindow()) freeViewports(_browser).catch(() => {})
       console.log('[browser] connected to the open browser at', cdpUrl)
       // Started by an older Adal Robots out of sight (-32000,-32000): its windows come onto the screen, minimized — no
       // restart, no tab lost (2026-12-02, DESKTOP-1ACAO6S: the robots took the browser from before the update and no
@@ -567,6 +572,35 @@ export const ON_SCREEN = { left: 40, top: 20, width: 1366, height: 860 }
  * window's own size (no device-metrics override — tabManager.setupTab). Off: ADAL_FIT_SCREEN=0 (as before).
  */
 export const fitScreenOn = () => robotWindow() && process.env.ADAL_FIT_SCREEN !== '0'
+
+/**
+ * A page takes its window's own size again: any device-metrics override on it is taken away — also one another
+ * connection set and still holds (2026-12-03, Yusra's PC: the Musaned tab at 1920×878 in her 1280×672 window, the
+ * pre-check's CONTINUE below her screen; a plain clear from another connection leaves the other's in place, a zero
+ * override then a clear takes it away). A session of its own, let go after. Off: ADAL_FREE_VIEWPORT=0. Never throws.
+ */
+export const freeViewportOn = () => process.env.ADAL_FREE_VIEWPORT !== '0'
+export async function freeViewport(page) {
+  if (!freeViewportOn() || !page) return
+  let c = null
+  try {
+    c = await page.createCDPSession()
+    await c.send('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 0, mobile: false })
+    await c.send('Emulation.clearDeviceMetricsOverride')
+  } catch {} finally { c?.detach().catch(() => {}) }
+}
+/** Every tab of a visible robot window (this PC's, or a Companion's driven from here): its window's own size. */
+export async function freeViewports(browser) {
+  if (!freeViewportOn() || !browser) return 0
+  let n = 0
+  try { for (const p of await browser.pages()) { await Promise.race([freeViewport(p), new Promise(r => setTimeout(r, 3000))]); n++ } } catch {}
+  return n
+}
+/** The page is in a window a person sees: this PC's robot window, or a Companion's robot browser driven from here. */
+export async function visiblePage(page) {
+  if (fitScreenOn()) return true
+  try { return !!(await import('./remoteBrowsers.js')).deviceOf(page?.browser?.()) } catch { return false }
+}
 export const onScreen = () => fitScreenOn() ? { left: 40, top: 20, width: 1024, height: 640 } : ON_SCREEN
 /** That window maximized — the screen's work area (fitScreenOn). */
 export async function fitWindow(cdp, windowId) {

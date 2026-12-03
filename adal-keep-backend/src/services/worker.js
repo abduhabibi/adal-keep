@@ -723,6 +723,32 @@ export async function busyHandOff(db, job, reason = 'cpu', { me = process.env.AD
   return line
 }
 
+export const PASSPORT_FIRST_LINE = 'Add her passport picture in Adal Keep first, then press Musaned again.'
+/** No passport picture for a Musaned Add candidate: the run fails before any tab, said on the card and as a notice. */
+export async function noPassportFirst(db, job) {
+  if (process.env.ADAL_PASSPORT_FIRST === '0' || job?.workflow_id !== 'musaned_add_candidate' || !(job.profile_id > 0)) return false
+  let files
+  try { files = await resolveFilePaths(db, job.profile_id) } catch { return false }   // (not known: as before)
+  if (files.passportImagePath || files.passportPath) return false
+  // On record but not on this PC yet (its copy still coming): said so.
+  const onRecord = await db('files').join('profile_fields', 'files.profile_field_id', 'profile_fields.id')
+    .where({ 'profile_fields.profile_id': job.profile_id, 'profile_fields.name': 'Passport' }).first('files.id').catch(() => null)
+  const pc = process.env.ADAL_PC_NAME || os.hostname()
+  const line = onRecord ? `Her passport picture is not on ${pc} yet (still copying) — press Musaned again in a few minutes.` : PASSPORT_FIRST_LINE
+  const now = new Date().toISOString()
+  await db('automation_queue').where('id', job.id).update({ status: 'failed', pause_reason: `No passport picture: ${line}`.slice(0, 250), finished_at: now, updated_at: now })
+  await appendLog(db, job.id, `⛔ No passport picture — ${line}`, 'warn')
+  try {
+    const name = (await db('profiles').where('id', job.profile_id).first('full_name').catch(() => null))?.full_name || 'A girl'
+    const title = `⛔ ${name}: ${line}`.slice(0, 250)
+    const [taskId] = await db('tasks').insert({ type: 'automation', title, description: `chosen|${job.profile_id}|NO PASSPORT #${job.id}`, status: 'pending', profile_id: job.profile_id, assigned_to: 1, is_ai_created: true, created_at: now, payload: JSON.stringify({ run: job.id, precheck: true, line }) })
+    import('./liveChannel.js').then(L => L.broadcast({ t: 'chosen', id: Number(taskId?.id ?? taskId) || 0, profile_id: job.profile_id, name, stage: 'not started', title })).catch(() => {})
+    import('./fcmPush.js').then(F => F.pushToPhones(db, { type: 'chosen', profile_id: job.profile_id, name, stage: 'not started', title })).catch(() => {})
+  } catch {}
+  console.warn(`[worker] run #${job.id}: no passport picture — not started`)
+  return true
+}
+
 async function notNow(db, job, line, { moved = false } = {}) {
   try {
     const name = (await db('profiles').where('id', job.profile_id).first('full_name').catch(() => null))?.full_name || 'A girl'
@@ -849,6 +875,10 @@ async function runJob(db, job) {
       }
       if (c.note) await appendLog(db, job.id, `ℹ️ ${c.note}`)
     }
+    // Musaned's Add candidate needs her passport picture for its pre-check: without it the run does not start — no tab
+    // touched, said plainly (2026-12-03, Yusra's PC: an empty "Candidate pre-check" with greyed fields looked stuck).
+    // Off: ADAL_PASSPORT_FIRST=0 (the pre-check is left to a person, as before).
+    if (await noPassportFirst(db, job)) return
     // Where it works, written on the run: its card says "… on <PC>" (off: ADAL_RUN_PC_LINE=0).
     if (process.env.ADAL_RUN_PC_LINE !== '0') await appendLog(db, job.id, `ℹ️ Working on ${process.env.ADAL_PC_NAME || (await import('os')).default.hostname()}`).catch(() => {})
     // The robot history (services/runHistory.js): who started it, where, and (in finally) how it ended.

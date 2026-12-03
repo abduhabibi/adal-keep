@@ -50,7 +50,8 @@ test('busy main PC → the run goes at once to the idle PC with its robots up; s
   delete process.env.ADAL_BUSY_HANDOFF
 })
 
-test('the Companion\'s view of a busy main PC: answering health is not away; back only after 30 s of answers', () => {
+test('the Companion\'s view of a busy main PC: answering health is not away; back only after 30 s of answers', (t) => {
+  process.env.ADAL_MAIN_SLOW = '0'; t.after(() => delete process.env.ADAL_MAIN_SLOW)   // (the 15 s answer window)
   E._resetForTest()
   const holder = 'main', state = { ok: false }
   const node = { roles: { isMain: () => false, holder: () => holder }, peerState: { get: () => state } }
@@ -67,5 +68,23 @@ test('the Companion\'s view of a busy main PC: answering health is not away; bac
   assert.equal(d(back + 1000).may, true, 'not back at once (no flapping)')
   for (let s = 5; s <= 31; s += 5) E.heardMainHealth(true, back + s * 1000)   // (asked every 5 s)
   assert.equal(d(back + 31e3).may, false, 'back after 30 s of answers')
+  E._resetForTest()
+})
+
+test('a truly slow main PC (2 threads at 100 %, its health answered only every 70-80 s): never "away" — no flapping', () => {
+  E._resetForTest()
+  const node = { roles: { isMain: () => false, holder: () => 'main' }, peerState: { get: () => ({ ok: false }) } }
+  const d = (now) => E.decide({ main: false, full: true, node, env: {}, now })
+  const t0 = Date.now()
+  let flips = 0, last = null
+  // 10 minutes, a decision every 5 s; its health answers only now and then (70, 80, 70, 80 … s apart), late.
+  for (let s = 0, next = 0, i = 0; s <= 600; s += 5) {
+    if (s >= next) { E.heardMainHealth(true, t0 + s * 1000); next = s + (i++ % 2 ? 80 : 70) }
+    const may = d(t0 + s * 1000).may
+    if (last !== null && may !== last) flips++
+    last = may
+  }
+  assert.equal(flips, 0, 'the queue stays the main PC\'s')
+  assert.equal(last, false)
   E._resetForTest()
 })

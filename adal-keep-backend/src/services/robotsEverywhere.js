@@ -25,9 +25,14 @@ const startedAt = Date.now()
 // for 45 s" every few minutes). Back from away only after 30 s of answers (no flapping). Off: ADAL_MAIN_HEALTH=0.
 let mainAnsweredAt = 0, answeringSince = 0, away = false
 export const BACK_MS = 30000
+// How long one answer counts, and how long a probe may take: a 2-thread main PC at 100 % on a Wi-Fi stick answers
+// late (2026-12-03 11:39–11:40, still flapping with 15 s / 3 s). Off: ADAL_MAIN_SLOW=0 (15 s / 3 s).
+const slowOn = () => process.env.ADAL_MAIN_SLOW !== '0'
+export const ANSWER_MS = () => slowOn() ? 90000 : 15000
+const PROBE_MS = () => slowOn() ? 12000 : 3000
 export function heardMainHealth(ok, now = Date.now()) {
   // (A gap of 15 s without an answer starts the count again.)
-  if (ok) { if (!answeringSince || now - mainAnsweredAt > 15000) answeringSince = now; mainAnsweredAt = now } else answeringSince = 0
+  if (ok) { if (!answeringSince || now - mainAnsweredAt > ANSWER_MS()) answeringSince = now; mainAnsweredAt = now } else if (!slowOn()) answeringSince = 0
 }
 /**
  * Pure but for `downSince`: { may, why }.
@@ -47,7 +52,7 @@ export function decide({ main, full, node, env = process.env, now = Date.now() }
     const st = holder ? node.peerState?.get?.(holder) : null
     const healthOn = env.ADAL_MAIN_HEALTH !== '0'
     if (healthOn && st?.ok) heardMainHealth(true, now)   // (its copying answering counts as an answer too)
-    const answers = healthOn && now - mainAnsweredAt < 15000
+    const answers = healthOn && now - mainAnsweredAt < ANSWER_MS()
     // Away before: back only after 30 s of answers.
     if (healthOn && away && (st?.ok || answers)) {
       if (answeringSince && now - answeringSince >= BACK_MS) { away = false; downSince = 0 }
@@ -73,7 +78,7 @@ export function startRobotsHere({ main, full, node, log = console.log } = {}) {
       if (process.env.ADAL_MAIN_HEALTH !== '0') {
         try {
           const n = node(), holder = n?.roles?.holder?.(), st = holder ? n.peerState?.get?.(holder) : null
-          if (st?.url && !main()) fetch(`${String(st.url).replace(/\/+$/, '')}/api/health`, { signal: AbortSignal.timeout(3000) }).then(r => heardMainHealth(r.ok), () => heardMainHealth(false))
+          if (st?.url && !main()) fetch(`${String(st.url).replace(/\/+$/, '')}/api/health`, { signal: AbortSignal.timeout(PROBE_MS()) }).then(r => heardMainHealth(r.ok), () => heardMainHealth(false))
         } catch {}
       }
       const r = decide({ main: main(), full: full(), node: node() })

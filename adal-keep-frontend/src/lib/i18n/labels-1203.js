@@ -32,4 +32,7 @@ export const LABELS_1203 = [
   ['Agents', 'ወኪሎች', 'الوكلاء'], ['Brokers', 'ደላሎች', 'الوسطاء'], ['Employees', 'ሰራተኞች (ቢሮ)', 'الموظفون'],
   ['Search everything: name, passport, labor ID, agent, broker, employee…', 'ሁሉንም ይፈልጉ፦ ስም፣ ፓስፖርት፣ የሌበር መታወቂያ፣ ወኪል፣ ደላላ፣ ሰራተኛ…', 'ابحث في كل شيء: الاسم، الجواز، رقم العمل، الوكيل، الوسيط، الموظف…'],
   ['Help for this page', 'የዚህ ገጽ እገዛ', 'مساعدة هذه الصفحة'],
+  // Recent on Reports
+  ['Recent: who did what', 'የቅርብ ጊዜ፦ ማን ምን አደረገ', 'الأحدث: من فعل ماذا'], ['Everyone', 'ሁሉም', 'الجميع'], ['Robots by themselves', 'ሮቦቶች ብቻቸውን', 'الروبوتات وحدها'],
+  ['Employee', 'ሰራተኛ', 'الموظف'], ['Day', 'ቀን', 'اليوم'], ['Older', 'የቆዩ', 'الأقدم'],
 ]

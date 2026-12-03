@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 import ExcelButton from '../components/ExcelButton'
+import RecentActivity from '../components/RecentActivity'
 import { fmtMoney } from '../lib/money'
 
 const COLORS = ['#0f766e', '#2563eb', '#d97706', '#9333ea', '#dc2626']
@@ -76,6 +77,8 @@ export default function ReportsPage() {
             <Box title="By broker"><Tally rows={r.per_broker} who="Broker" /></Box>
             <Box title="By agent (the office that chose her)"><Tally rows={r.per_agent} who="Agent" /></Box>
           </div>
+          {/* Who did what, newest first (components/RecentActivity.jsx; only a role with "see reports"; off: ?adal_off=recent). */}
+          <RecentActivity />
           {r.money && (
             <Box title="Money">
               {!Object.keys(r.money).length ? <p className="text-sm text-slate-500">No money written yet.</p> : (

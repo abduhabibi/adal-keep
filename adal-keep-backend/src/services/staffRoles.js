@@ -32,6 +32,8 @@ export const PERMS = {
   change_profiles: 'add and change profiles',
   // Money per girl (services/money.js, 2026-12-03): costs, what the agent paid, profit. Off with ADAL_MONEY=0.
   ...(process.env.ADAL_MONEY !== '0' ? { see_money: 'see money (costs, fees, profit)' } : {}),
+  // "Recent" on the reports page: who did what (services/recentActivity.js, 2026-12-03). Off with ADAL_REPORTS_RECENT=0.
+  ...(process.env.ADAL_REPORTS_RECENT !== '0' ? { see_reports: 'see who did what (Recent on Reports)' } : {}),
 }
 const NEW_ON = ['see_profiles', 'change_profiles']   // missing in a role saved before them: on
 export const seeChangeOn = (env = process.env) => env.ADAL_PERMS_SEE_CHANGE !== '0'

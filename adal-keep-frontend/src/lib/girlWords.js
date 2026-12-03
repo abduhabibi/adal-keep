@@ -20,6 +20,8 @@ const W = {
   country: ['Country', 'አገር', 'الدولة'], pickCountry: ['Pick her country', 'አገሯን ይምረጡ', 'اختر دولتها'],
   family: ['Family', 'ቤተሰብ', 'العائلة'], family_name: ['Name', 'ስም', 'الاسم'], family_relation: ['Relation', 'ዝምድና', 'القرابة'], family_phone: ['Phone', 'ስልክ', 'الهاتف'],
   consent: ['Consent given', 'ፈቃድ ሰጥተዋል', 'تمت الموافقة'], consent_date: ['On', 'ቀን', 'بتاريخ'], consent_note: ['Note', 'ማስታወሻ', 'ملاحظة'], noConsent: ['No family consent yet', 'የቤተሰብ ፈቃድ ገና የለም', 'لا موافقة من العائلة بعد'],
+  arrived: ['Arrived', 'ደርሳለች', 'وصلت'], markArrived: ['✈️ Arrived', '✈️ ደርሳለች', '✈️ وصلت'], notArrived: ['Not arrived', 'አልደረሰችም', 'لم تصل'], undo: ['Undo', 'መልስ', 'تراجع'],
+  arrivedOn: ['Arrived {d}', '{d} ደርሳለች', 'وصلت {d}'], noRobot: ['No robot runs for her', 'ሮቦት አይሰራላትም', 'لا يعمل لها روبوت'],
   save: ['Save', 'አስቀምጥ', 'حفظ'], saved: ['Saved', 'ተቀምጧል', 'تم الحفظ'],
   sameGirl: ['Same name and birth date as', 'ተመሳሳይ ስም እና የትውልድ ቀን፦', 'نفس الاسم وتاريخ الميلاد:'],
   stageDays: ['Days before "stuck"', 'ከስንት ቀን በኋላ "ቆሟል"', 'أيام قبل "متوقفة"'],

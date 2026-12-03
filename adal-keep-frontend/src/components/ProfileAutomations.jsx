@@ -24,6 +24,7 @@ import { plainFailure } from '../lib/plainFailure'
 import { off } from '../lib/offSwitch'
 import { simpleOn, wafidFit, FIT_ACTIONS } from '../lib/simpleActions'
 import { fastStepOn, STAGE_ACTIONS } from '../lib/fastStep'
+import ArrivedBar from './ArrivedBar'
 import { cached, keep, fastPanelOn } from '../lib/panelCache'
 
 // What a paused run is waiting for, in words.
@@ -759,6 +760,7 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
       {/* Each portal's login sits in its own box below (with its cards). */}
       {/* The journey, in order: each portal's actions in one box. */}
       {simple && simpleList()}
+      {simple && <ArrivedBar profileId={profileId} phase={phase} compact />}
       {!simple && stepping && (
         <div className="mb-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3 dark:border-teal-800 dark:bg-teal-900/10">
           <div className="flex items-center gap-1.5" aria-label={`Step ${step.n} of ${step.of}`}>

@@ -694,6 +694,11 @@ async function notNow(db, job, line) {
 async function runJob(db, job) {
   _limited.delete(job.id)
   let page = null, historyId = null
+  // She has arrived (a night check or a run queued before): not worked, ended with why (services/girlTracker.js; off: ADAL_ARRIVED=0).
+  if (job?.profile_id > 0 && await (await import('./girlTracker.js')).isArrived(db, job.profile_id)) {
+    await db('automation_queue').where('id', job.id).update({ status: 'cancelled', pause_reason: 'She has arrived — not worked', finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).catch(() => {})
+    return
+  }
   try {
     // A run the scanner queued (nobody pressed a button now):
     // never opens Brave itself. While Brave is closed it waits, and it goes

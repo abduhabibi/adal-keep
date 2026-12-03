@@ -10,7 +10,7 @@
  * Her steps (phases) are worked out by the window (lib/phase.js); the window tells the server what it saw and the
  * server keeps when it first saw each new one. Everything lives in its own tables (migration 075).
  */
-export const PARTS = { stagetimes: 'ADAL_STAGE_TIMES', afterwafid: 'ADAL_AFTER_WAFID', expiries: 'ADAL_EXPIRIES', countrydocs: 'ADAL_COUNTRY_DOCS', dupnamedob: 'ADAL_DUP_NAME_DOB', family: 'ADAL_FAMILY' }
+export const PARTS = { arrived: 'ADAL_ARRIVED', stagetimes: 'ADAL_STAGE_TIMES', afterwafid: 'ADAL_AFTER_WAFID', expiries: 'ADAL_EXPIRIES', countrydocs: 'ADAL_COUNTRY_DOCS', dupnamedob: 'ADAL_DUP_NAME_DOB', family: 'ADAL_FAMILY' }
 export const partOn = (k) => process.env[PARTS[k]] !== '0'
 // Her page's panels (Steps, After Wafid, Dates, Documents, Family) are hidden (the owner 2026-12-03: "remove all things
 // you added … just show the steps through the curved lines"): back only with ADAL_GIRL_PANEL=1. The data and routes stay.
@@ -73,11 +73,36 @@ export async function stagesNow(db) {
   return out
 }
 
+/**
+ * Arrived (the owner 2026-12-03: "if the girl has arrived in KSA, I don't have to care about her, so put her in another
+ * tab called Arrived"): her arrival date (girl_info arrival_date) set → arrived. She leaves every other tab and list,
+ * no robot runs for her, the WhatsApp ready list leaves her out. Undo clears the date; nothing is deleted.
+ * Off: ADAL_ARRIVED=0 (no girl counts as arrived).
+ */
+export async function arrivedIds(db) {
+  if (!partOn('arrived')) return new Set()
+  try { return new Set((await db('girl_info').where('key', 'arrival_date').whereNot('value', '').whereNotNull('value').select('profile_id')).map(r => Number(r.profile_id))) } catch { return new Set() }
+}
+export async function isArrived(db, id) {
+  if (!partOn('arrived') || !id) return false
+  try { return !!(await db('girl_info').where({ profile_id: Number(id), key: 'arrival_date' }).whereNot('value', '').whereNotNull('value').first('id')) } catch { return false }
+}
+
 export function girlRoutes(express) {
   const r = express.Router()
   const need = (k) => (req, res, next) => (partOn(k) ? next() : res.status(404).json({ off: k }))
   const by = (req) => { try { return decodeURIComponent(req.get('x-adal-who') || '').slice(0, 80) } catch { return '' } }
 
+  r.get('/girls/arrived', need('arrived'), async (req, res) => res.set('Cache-Control', 'no-store').json([...await arrivedIds(req.app.locals.db)]))
+  r.post('/girls/:id/arrived', need('arrived'), async (req, res) => {
+    const db = req.app.locals.db, id = Number(req.params.id)
+    if (!(await db('profiles').where('id', id).first('id'))) return res.status(404).json({ error: 'No such profile' })
+    const value = req.body?.arrived === false ? '' : String(req.body?.date || new Date().toISOString().slice(0, 10)).slice(0, 10)
+    const row = { profile_id: id, key: 'arrival_date', value, updated_at: now(), updated_by: by(req) }
+    if (await db('girl_info').where({ profile_id: id, key: 'arrival_date' }).first('id')) await db('girl_info').where({ profile_id: id, key: 'arrival_date' }).update(row)
+    else await db('girl_info').insert(row)
+    res.json({ ok: true, arrived: !!value, date: value })
+  })
   r.get('/girls/parts', (req, res) => res.set('Cache-Control', 'no-store').json(partsOn()))
 
   // (10)

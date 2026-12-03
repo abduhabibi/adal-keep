@@ -93,3 +93,19 @@ test('the parts answer which are on', async () => {
   try { assert.equal((await call('GET', '/girls/parts')).d.panel, true) } finally { delete process.env.ADAL_GIRL_PANEL }
   await off('ADAL_FAMILY', async () => { assert.equal((await call('GET', '/girls/parts')).d.family, false) })
 })
+
+test('Arrived: marked (today or a date), listed, undone; nothing deleted; off → nobody arrived', async () => {
+  assert.deepEqual((await call('GET', '/girls/arrived')).d, [1], 'girl 1: arrival date set in the tracker earlier')
+  const m = await call('POST', '/girls/2/arrived', {})
+  assert.equal(m.d.arrived, true); assert.match(m.d.date, /^\d{4}-\d\d-\d\d$/)
+  assert.deepEqual((await call('GET', '/girls/arrived')).d.sort(), [1, 2])
+  assert.equal(await G.isArrived(db, 2), true); assert.equal(await G.isArrived(db, 1), true)
+  assert.equal((await call('POST', '/girls/2/arrived', { arrived: false })).d.arrived, false)
+  assert.equal(await G.isArrived(db, 2), false)
+  assert.equal((await db('girl_info').where({ profile_id: 2, key: 'arrival_date' })).length, 1, 'the row kept, emptied')
+  assert.equal((await call('POST', '/girls/99/arrived', {})).s, 404)
+  await off('ADAL_ARRIVED', async () => {
+    assert.equal((await G.arrivedIds(db)).size, 0); assert.equal(await G.isArrived(db, 1), false)
+    assert.equal((await call('GET', '/girls/arrived')).s, 404)
+  })
+})

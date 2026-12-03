@@ -228,6 +228,9 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
     const profileId = Number(req.params.profileId)
     const workflowId = req.params.workflowId
 
+    // She has arrived (services/girlTracker.js; off: ADAL_ARRIVED=0): no robot for her until "Undo".
+    if (await (await import('../services/girlTracker.js')).isArrived(db, profileId)) return res.status(409).json({ error: 'She has arrived — no robot runs for her. Press Undo on her page first.', arrived: true })
+
     // The agency's plan (plans.js): a robot outside it does not start.
     const inPlan = featureForWorkflow(workflowId)
     if (inPlan) needFeature(inPlan.key)
@@ -990,7 +993,9 @@ export async function waitingIds(db, ids) {
       if (!runs.has(r.profile_id)) runs.set(r.profile_id, {})
       runs.get(r.profile_id)[r.workflow_id] = r
     }
+    const arrived = await (await import('../services/girlTracker.js')).arrivedIds(db)   // arrived: never on the ready list
     for (const p of profiles) {
+      if (arrived.has(Number(p.id))) continue
       const steps = Object.fromEntries(journeyOf(p, runs.get(p.id) || {}, true).embassy.map(s => [s.key, s.state]))
       if (inWaitingPhase(steps, p)) out.add(p.id)
     }

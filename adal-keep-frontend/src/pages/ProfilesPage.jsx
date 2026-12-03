@@ -27,6 +27,7 @@ import { simpleOn, fiveOn, FIVE, fiveOf, fiveCounts } from '../lib/simpleActions
 import { checkOn } from '../lib/profileChecksOn'
 import { profileWarnings } from '../lib/profileChecks'
 import { useStageTimes } from '../lib/stageTimes'
+import { useArrived } from '../lib/arrived'
 import { girlOn } from '../lib/girlParts'
 import { gw, stageName } from '../lib/girlWords'
 import { dateWarnings, stageAge, isStuck } from '../lib/girlDates'
@@ -149,9 +150,12 @@ export default function ProfilesPage() {
   const seenSteps = {}
   for (const p of profiles) if (journey.steps[p.id]) seenSteps[p.id] = phaseOfP(p)
   const tracker = useStageTimes(seenSteps)
+  // Arrived girls (lib/arrived.js; off: ADAL_ARRIVED=0): only under the Arrived tab; out of every other tab, count and list.
+  const arrived = useArrived()
+  const notArrived = arrived.on ? allRows.filter(p => !arrived.has(p.id)) : allRows
   // The tabs' counts: every profile (the search does not change them — greyed while searching).
   const phaseCounts = {}
-  for (const p of allRows) { const k = phaseOfP(p); phaseCounts[k] = (phaseCounts[k] || 0) + 1 }
+  for (const p of notArrived) { const k = phaseOfP(p); phaseCounts[k] = (phaseCounts[k] || 0) + 1 }
   const term = q.trim().toLowerCase()
   const searching = !!term
   const found = (p) => ['full_name', 'phone_number', 'national_id', 'passport_number', 'labor_id'].some(k => String(p[k] ?? '').toLowerCase().includes(term))
@@ -162,9 +166,11 @@ export default function ProfilesPage() {
   const five = flat && fiveOn()
   const [tab, setTab] = useState(() => { try { return localStorage.getItem('adal-list-five') || 'cv' } catch { return 'cv' } })
   const pickTab = (k) => { setTab(k); setStep(null); setStageF(''); try { localStorage.setItem('adal-list-five', k) } catch {} }
-  const tabCounts = five ? fiveCounts(allRows.map(phaseOfP)) : {}
-  const inTab = (p) => !five || fiveOf(phaseOfP(p)) === tab
-  const filtered = searching ? allRows.filter(found) : flat ? allRows.filter(p => inTab(p) && (!stageF || phaseOfP(p) === stageF)) : allRows.filter(p => phaseOfP(p) === phase)
+  const TABS = five && arrived.on ? [...FIVE, ['arrived', gw('arrived')]] : FIVE
+  const tabOf = (p) => (arrived.on && arrived.has(p.id) ? 'arrived' : fiveOf(phaseOfP(p)))
+  const tabCounts = five ? (arrived.on ? { ...fiveCounts(notArrived.map(phaseOfP)), arrived: allRows.length - notArrived.length } : fiveCounts(allRows.map(phaseOfP))) : {}
+  const inTab = (p) => !five || tabOf(p) === tab
+  const filtered = searching ? allRows.filter(found) : flat ? (tab === 'arrived' && five ? allRows : notArrived).filter(p => inTab(p) && (!stageF || phaseOfP(p) === stageF)) : notArrived.filter(p => phaseOfP(p) === phase)
   // 100 a page: quick to draw on any phone.
   const PAGE = 100
   const [page, setPage] = useState(1)
@@ -258,7 +264,7 @@ export default function ProfilesPage() {
       <div className="mb-4 space-y-2">
         {!flat && <StageSteps phases={PHASES} unfit={UNFIT} counts={phaseCounts} phase={phase} searching={searching}
           onPick={(k) => { setPhase(k); setStep(null) }} dragging={dragging} setDragging={setDragging} dropOn={dropOn} />}
-        {five && <StageSteps phases={FIVE} unfit={null} counts={tabCounts} phase={tab} searching={searching}
+        {five && <StageSteps phases={TABS} unfit={null} counts={tabCounts} phase={tab} searching={searching}
           onPick={pickTab} dragging={null} setDragging={() => {}} dropOn={() => {}} />}
         {!flat && <MusanedStageCounts />}
         <div className="flex flex-wrap items-center gap-2">

@@ -269,6 +269,7 @@ app.use('/api', backupRouter)
 app.use('/api', officeRouter)    // office health, morning backup line, end-of-day card
 app.use('/api', replicaRouter)   // Companions keep a locked copy; /safety (backup age, licence end)
 app.use('/api', contractsRouter)
+app.use('/api', (await import('./src/routes/robotResults.js')).default)   // the robots' results page (off: ADAL_ROBOT_RESULTS=0)
 app.use('/api', (await import('./src/routes/statusSweep.js')).default)   // "Update all statuses" (off: ADAL_STATUS_SWEEP=0)
 app.use('/api', (await import('./src/routes/codeNotices.js')).default)   // the 🔑 code notices: ✕, newest only (off: ADAL_CODE_NOTICE_ONE=0)
 app.use('/api', embassyRouter)   // the embassy print (3 pages a girl)

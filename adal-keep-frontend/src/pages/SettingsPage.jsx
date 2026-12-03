@@ -20,6 +20,7 @@ import AgencyPCsCard from '../components/AgencyPCsCard'
 import { CompanionSwitchCard } from '../components/CompanionSwitchPC'
 import WafidCard from '../components/WafidCard'
 import PortalsHealthCard from '../components/PortalsHealthCard'
+import NightChecksCard from '../components/NightChecksCard'
 import SharePowerCard from '../components/SharePowerCard'
 import AutomationHealthCard from '../components/AutomationHealthCard'
 import InsuranceCard from '../components/InsuranceCard'
@@ -297,6 +298,7 @@ export default function SettingsPage() {
       {tab === 'portals' && <>
       {portalsOn() && <ErrorBoundary small name="Accounts"><PortalAccountsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Portals now"><PortalsHealthCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Robots at night"><NightChecksCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned authenticator"><MusanedAuthenticatorCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Wafid"><WafidCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Insurance"><InsuranceCard /></ErrorBoundary>}

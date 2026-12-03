@@ -270,6 +270,7 @@ app.use('/api', officeRouter)    // office health, morning backup line, end-of-d
 app.use('/api', replicaRouter)   // Companions keep a locked copy; /safety (backup age, licence end)
 app.use('/api', contractsRouter)
 app.use('/api', (await import('./src/routes/robotResults.js')).default)   // the robots' results page (off: ADAL_ROBOT_RESULTS=0)
+app.use('/api', (await import('./src/routes/nightChecks.js')).default)   // Settings → Robots at night (off: ADAL_NIGHT_CHECKS=0)
 app.use('/api', (await import('./src/routes/statusSweep.js')).default)   // "Update all statuses" (off: ADAL_STATUS_SWEEP=0)
 app.use('/api', (await import('./src/routes/codeNotices.js')).default)   // the 🔑 code notices: ✕, newest only (off: ADAL_CODE_NOTICE_ONE=0)
 app.use('/api', embassyRouter)   // the embassy print (3 pages a girl)
@@ -1338,6 +1339,7 @@ initSystem().then(() => {
     import('./src/services/clipRelay.js').then(c => c.startClipRelay()).catch(e => console.warn('[clip]', e.message))   // a Companion: its crops reach its own window on the main PC's pages
     // New selections on Musaned, every hour, on ONE PC of the agency (the main PC picks the strongest).
     if (ROBOTS_HERE) import('./src/services/selectionCheck.js').then(s => s.startSelectionCheck(app.locals.db)).catch(e => console.warn('[selection-check]', e.message))
+    import('./src/services/nightChecks.js').then(s => s.startNightChecks(app.locals.db)).catch(e => console.warn('[night]', e.message))   // the read-only checks at night (off: ADAL_NIGHT_CHECKS=0)
     import('./src/services/pressedPC.js').then(s => s.startPressedRescue(app.locals.db)).catch(e => console.warn('[pressed]', e.message))   // a run pressed on a PC no robots answer to (off: ADAL_PRESSED_RESCUE=0)
     if (isFollower()) {
       // Another PC is the main PC: all work happens there, nothing here.

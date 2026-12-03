@@ -326,6 +326,8 @@ async function selectionTick(db) {
   }
   if (contractCheck.running || lease.token) return
   if (Date.now() - lastDone < EVERY_MS || Date.now() < notBefore) return
+  // "Night only" (Settings → Robots at night): by day this read waits for the night (nightChecks.js).
+  if (await import('./nightChecks.js').then(N => N.nightBlocks(db)).catch(() => false)) { lastWhy = 'Night only: Musaned is read at night (Settings → Robots at night)'; return }
   // One agent at a time: never while a robot works (it has the internet first).
   const working = await db('automation_queue').where('status', 'running').first('id').catch(() => null)
   if (working) return

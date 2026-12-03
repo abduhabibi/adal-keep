@@ -1358,6 +1358,8 @@ async function image(res, p) {
 // Sign-in: a password Adal chooses the first time the panel opens (kept in
 // .env as a salted hash), then a cookie for 12 hours.
 const ENV_FILE = path.join(HERE, '.env')
+const { twoStep, codePage } = await import('./twoStep.mjs')
+const TWO = twoStep({ envFile: ENV_FILE })
 const hashOf = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex')
 let passHash = process.env.ADMIN_PASSWORD_HASH || ''   // "salt:hash"
 // Sign-ins outlive a restart of the panel: kept in .sessions.json (only a
@@ -1464,6 +1466,15 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/login') {
       const b = await formBody(req)
       if (!passwordRight(b.password)) return loginPage(res, { error: 'That password is not right. (Check Caps Lock.)' })
+      // Two-step (twoStep.mjs; off: ADMIN_TWO_STEP=0): the code from the authenticator app next (the first time: add the app).
+      if (TWO.on()) { const t = TWO.begin(); return codePage(res, { token: t, adding: TWO.pendingOf(t).secret }) }
+      startSession(res)
+      res.writeHead(303, { Location: '/' }).end(); return
+    }
+    if (req.method === 'POST' && u.pathname === '/login/code') {
+      const b = await formBody(req)
+      const r = TWO.finish(b.t, b.code)
+      if (!r.ok) { const p = TWO.pendingOf(b.t); return p ? codePage(res, { token: b.t, adding: p.secret, error: r.error }) : loginPage(res, { error: r.error }) }
       startSession(res)
       res.writeHead(303, { Location: '/' }).end(); return
     }

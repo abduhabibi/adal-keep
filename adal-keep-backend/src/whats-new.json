@@ -1,20 +1,25 @@
 {
   "date": "2026-12-03",
   "items": [
-    { "en": "Money per girl: costs, what the agent paid and the profit, on her page (only for roles allowed to see money).",
-      "am": "ገንዘብ በእያንዳንዷ ሰራተኛ፦ ወጪ፣ ወኪሉ የከፈለው እና ትርፍ፣ በገጿ ላይ (ገንዘብ ማየት ለተፈቀደላቸው ሚናዎች ብቻ)።",
-      "ar": "المال لكل عاملة: التكاليف وما دفعه الوكيل والربح، في صفحتها (فقط للأدوار المسموح لها برؤية المال)." },
-    { "en": "Reports: girls per step each month, per broker and agent, days per step. Print or Excel.",
+    {
+      "en": "Reports: girls per step each month, per broker and agent, days per step. Print or Excel.",
       "am": "ሪፖርቶች፦ በየወሩ በየደረጃው ያሉ ሰራተኞች፣ በደላላ እና በወኪል፣ የእያንዳንዱ ደረጃ ቀናት። ማተም ወይም Excel።",
-      "ar": "التقارير: العاملات في كل مرحلة كل شهر، حسب الوسيط والوكيل، وأيام كل مرحلة. طباعة أو Excel." },
-    { "en": "Excel: save any list, and add many girls from a file — you see every line before anything is saved.",
+      "ar": "التقارير: العاملات في كل مرحلة كل شهر، حسب الوسيط والوكيل، وأيام كل مرحلة. طباعة أو Excel."
+    },
+    {
+      "en": "Excel: save any list, and add many girls from a file — you see every line before anything is saved.",
       "am": "Excel፦ ማንኛውንም ዝርዝር ያስቀምጡ፣ ብዙ ሰራተኞችን ከፋይል ያስገቡ — ከመቀመጡ በፊት እያንዳንዱን መስመር ያያሉ።",
-      "ar": "Excel: احفظ أي قائمة، وأضف عاملات كثيرات من ملف — ترى كل سطر قبل أن يُحفظ شيء." },
-    { "en": "Ctrl+K searches everything: girls, passports, labor IDs, agents, brokers, staff.",
+      "ar": "Excel: احفظ أي قائمة، وأضف عاملات كثيرات من ملف — ترى كل سطر قبل أن يُحفظ شيء."
+    },
+    {
+      "en": "Ctrl+K searches everything: girls, passports, labor IDs, agents, brokers, staff.",
       "am": "Ctrl+K ሁሉንም ይፈልጋል፦ ሰራተኞች፣ ፓስፖርቶች፣ የሌበር መታወቂያዎች፣ ወኪሎች፣ ደላሎች፣ የቢሮ ሰራተኞች።",
-      "ar": "Ctrl+K يبحث في كل شيء: العاملات، الجوازات، أرقام العمل، الوكلاء، الوسطاء، الموظفين." },
-    { "en": "A \"?\" at the top of each page explains it in a few lines.",
+      "ar": "Ctrl+K يبحث في كل شيء: العاملات، الجوازات، أرقام العمل، الوكلاء، الوسطاء، الموظفين."
+    },
+    {
+      "en": "A \"?\" at the top of each page explains it in a few lines.",
       "am": "በእያንዳንዱ ገጽ ላይ ያለው «?» ገጹን በጥቂት መስመሮች ያብራራል።",
-      "ar": "علامة «?» في أعلى كل صفحة تشرحها في أسطر قليلة." }
+      "ar": "علامة «?» في أعلى كل صفحة تشرحها في أسطر قليلة."
+    }
   ]
 }

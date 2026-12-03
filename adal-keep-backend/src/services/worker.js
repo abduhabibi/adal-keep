@@ -641,7 +641,31 @@ export async function stopAtLimit(db, job, page) {
  * One run per girl and site across the agency's PCs (Umar's runClaims.js, through claimBridge.js): asked just before
  * the run starts; another PC doing it → the row waits in line again (a minute), said in its log; released in any case.
  */
+// A run put back in line the moment it was claimed (no step worked) is not claimed again at once: it rests 30 s, and
+// its third bounce in 3 minutes is said once in the log (2026-12-03, Yusra's PC: two Musaned runs "started — 1/8
+// working" over and over, nothing done). Off: ADAL_BOUNCE_GUARD=0.
+const _rest = new Map(), _bounces = new Map()
+const bounceGuardOn = () => process.env.ADAL_BOUNCE_GUARD !== '0'
+function notBefore(id, ms) { if (bounceGuardOn()) _rest.set(Number(id), Date.now() + ms) }
+function resting(id) { const t = _rest.get(Number(id)); if (!t) return false; if (t > Date.now()) return true; _rest.delete(Number(id)); return false }
+/** The run's browser is this PC's own (a Companion's robots, or its own name): never "handed to its own robots". */
+export const selfDevice = (rb, job) => bounceGuardOn() && (_ownSlot !== null || myNames().includes(String(rb.nameOf(onDevice(job))).toLowerCase()))
+export const _bounceForTest = { notBefore, resting, bounced, clear: () => { _rest.clear(); _bounces.clear() } }
+async function bounced(db, job, startedAt) {
+  if (!bounceGuardOn() || Date.now() - startedAt > 5000) return
+  const row = await db('automation_queue').where('id', job.id).first('status').catch(() => null)
+  if (row?.status !== 'pending') return
+  notBefore(job.id, 30000)
+  const now = Date.now(), list = (_bounces.get(Number(job.id)) || []).filter(t => now - t < 3 * 60e3)
+  list.push(now); _bounces.set(Number(job.id), list)
+  if (list.length === 3) console.warn(`[worker] run #${job.id} was put back in line ${list.length} times in 3 min without a step — it rests 30 s each time`)
+}
+
 async function claimedRun(db, job) {
+  const t0 = Date.now()
+  try { return await claimedRun0(db, job) } finally { await bounced(db, job, t0) }
+}
+async function claimedRun0(db, job) {
   const { claimForRun, releaseForRun } = await import('./claimBridge.js')
   const c = await claimForRun(db, job)
   if (c && c.ok === false) {
@@ -730,7 +754,11 @@ async function runJob(db, job) {
     // browser from here (2026-12-03; DESKTOP-10RD4GN's Musaned runs driven from .6 and cut). Off: ADAL_NO_REMOTE_WHEN_ROBOTS=0.
     if (onDevice(job) && process.env.ADAL_NO_REMOTE_WHEN_ROBOTS !== '0' && runWherePressed()) {
       const rb = await import('./remoteBrowsers.js')
-      if (rb.robotsUpOn(onDevice(job))) {
+      // (Never to itself: a Companion's own robots meeting a run marked for its own browser handed it to "their own
+      // robots" — themselves — and took it again at once, "started — 1/8 working" over and over, 2026-12-03 Yusra's PC.
+      // That run is simply worked here, in its own browser. Off with the guard: ADAL_BOUNCE_GUARD=0.)
+      if (selfDevice(rb, job)) await movedTo(db, job, '')
+      else if (rb.robotsUpOn(onDevice(job))) {
         const name = rb.nameOf(onDevice(job))
         await db('automation_queue').where('id', job.id).update({ status: 'pending', pause_reason: `${PRESSED}${name}`, started_at: null, updated_at: new Date().toISOString() })
         await appendLog(db, job.id, `${name}'s own robots do it there (not driven from this PC)`).catch(() => {})
@@ -800,6 +828,7 @@ async function runJob(db, job) {
       if (!c.ok && !chooserOn() && ['cpu', 'memory'].includes(c.reason)) {
         // (Its "Pressed on <this PC>" back — taken off when it was claimed — so no other PC takes it meanwhile.)
         await db('automation_queue').where('id', job.id).update({ status: 'pending', updated_at: new Date().toISOString(), ...(_ownSlot !== null && runWherePressed() ? { pause_reason: pressedHereTag() } : {}) })
+        notBefore(job.id, 30000)   // (looked at again in 30 s — not claimed again the same second)
         if (!busyTold.has(job.id)) {
           busyTold.add(job.id)
           const line = `${c.line.replace(/ — wait or use another PC| — close programs you don't need, or use another PC/, '')} — this one starts when it is free`
@@ -1139,8 +1168,10 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
       // (Its own queue — or, the main PC on, only what was pressed on this PC: its own robots do that.)
       // (Its every name: ADAL_PC_NAME and its computer name — a press is tagged with the computer name, pressedPC.js.)
       const here = runWherePressed() ? pressedHereTags() : null
-      if (_pressedOnly && here) q.whereIn('pause_reason', here)
-      else if (here) q.where(function () { this.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot]).orWhereIn('pause_reason', here) })
+      // (Any case: a press tagged "Desktop-10rd4gn" is this PC's too.)
+      const lower = here?.map(t => t.toLowerCase()), marks = lower?.map(() => '?').join(', ')
+      if (_pressedOnly && here) q.whereRaw(`lower(pause_reason) in (${marks})`, lower)
+      else if (here) q.where(function () { this.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot]).orWhereRaw(`lower(pause_reason) in (${marks})`, lower) })
       else q.whereRaw('id >= ? AND (id % 1000) = ?', [1e15, _ownSlot])
     }
     // The highest priority first (a person moved it up, Robot history → Waiting), then the oldest.
@@ -1148,7 +1179,7 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
     const light = await lightJobColumns(db)
     if (light) q.select(light)
     const rows = await q.orderBy('id', 'asc').limit(lanes.size || profiles.size || runWherePressed() ? 50 : 1)
-    let row = rows.find(r => !lanes.has(laneOf(r)) && !pressedElsewhere(r) && !profiles.has(Number(r.profile_id)))
+    let row = rows.find(r => !lanes.has(laneOf(r)) && !pressedElsewhere(r) && !profiles.has(Number(r.profile_id)) && !resting(r.id))
     if (!row) return null
     // A run only the scanner asked for, the robot browser closed: it waits in line, it is not started and put back
     // (2026-11-25, Main: two such runs "started — 1/1 working" in the same second, again and again).
@@ -1159,7 +1190,7 @@ export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait =
       .andWhere('status', 'pending')
       .update({ status: 'running', started_at: now, updated_at: now, ...(String(row.pause_reason || '').startsWith(PRESSED) ? { pause_reason: null } : {}) })
     if (updated === 1) {
-      const pressedHere = _ownSlot !== null && pressedHereTags().includes(String(row.pause_reason || ''))
+      const pressedHere = _ownSlot !== null && pressedHereTags().map(t => t.toLowerCase()).includes(String(row.pause_reason || '').toLowerCase())
       if (light) row = (await db('automation_queue').where('id', row.id).first()) || row   // the whole run, its log too
       // Pressed on this PC, done by its own robots: in its own browser, here (never driven from afar, never moved).
       if (pressedHere) { let c = {}; try { c = JSON.parse(row.context || '{}') } catch {} delete c.on_device; c.placed = 1; row = { ...row, context: JSON.stringify(c) }; console.log(`[worker] run #${row.id} was pressed on this PC: its own robots do it here`) }

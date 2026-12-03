@@ -2,6 +2,7 @@
  * Settings → Backup to Telegram (main PC only).
  */
 import { backupLine } from '../lib/backupLine'
+import { BackupStatusLine, statusLineOn, showSetup } from '../lib/backupStatus'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -37,6 +38,18 @@ function BackupCardHere() {
     try { setC({ ...c, ...(await api.post('/backup/settings', body)).data }); toast.success(ok); return true } catch (e) { toast.error(err(e)); return false }
   }
   const step = async (name, fn) => { setBusy(name); try { await fn() } catch (e) { toast.error(err(e), { duration: 8000 }) } setBusy('') }
+  // Another office PC makes the backups: its status line and "Back up now" (sent there) — nothing to set up here.
+  if (statusLineOn(c) && !c.status.here) return (
+    <Card>
+      <h2 className="font-display text-lg font-bold mb-2" translate="no">Backup to Telegram</h2>
+      <BackupStatusLine c={c} />
+      {c.progress?.running && <p className="mt-2 text-sm">⏳ Backing up{c.progress.percent != null ? ` ${c.progress.percent}%` : ''} — {c.progress.step}</p>}
+      <div className="mt-3"><Button size="sm" disabled={busy === 'run' || c.progress?.running} onClick={() => step('run', async () => {
+        const { data } = await api.post('/backup/run')
+        toast(data?.message || 'Backing up now', { icon: data?.queued ? '☁️' : '⏳', duration: 7000 }); load()
+      })}>Back up now</Button></div>
+    </Card>
+  )
   const p = c.progress || {}
   const ready = c.has_token && c.has_password && c.chat_id
 
@@ -58,15 +71,16 @@ function BackupCardHere() {
   return (
     <Card>
       <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2" translate="no">Backup to Telegram</h2>
-      {(() => { const l = backupLine(c); return l && <p data-backup-line="" className={`mb-3 text-sm font-semibold ${l.ok === false ? 'text-red-600' : l.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`} translate="no">{l.text}</p> })()}
+      {!statusLineOn(c) && (() => { const l = backupLine(c); return l && <p data-backup-line="" className={`mb-3 text-sm font-semibold ${l.ok === false ? 'text-red-600' : l.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`} translate="no">{l.text}</p> })()}
 
       {c.shared && (
         <p className="mb-4 rounded-lg bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 px-3 py-2 text-sm" translate="no">
           {c.shared_ready ? '✓' : '⏳'} {w(<>Backed up daily to Adal<Info>The backup is locked; only this agency and Adal can open it, so if anything is ever lost, Adal can bring it back for you.</Info></>, <>Backed up every day to Adal's private storage — nothing to set up. The backup is locked; only this agency and Adal can open it, so if anything is ever lost, <b>Adal can bring it back for you</b>.</>)}
         </p>
       )}
+      <BackupStatusLine c={c} className="mb-3" />
       <ol className="space-y-4 text-sm" translate="no">
-        {!c.shared && <>
+        {!c.shared && showSetup(c) && <>
         <li>
           <p className="font-semibold">1. Make a bot {c.has_token && <span className="text-teal-600">✓</span>}</p>
           <Say className="text-slate-500 mb-1" info>In Telegram open <b>@BotFather</b> → send <code>/newbot</code> → give it a name → copy the token it gives you and paste it here.</Say>

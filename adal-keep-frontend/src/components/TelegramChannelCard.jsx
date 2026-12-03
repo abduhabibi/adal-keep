@@ -13,6 +13,7 @@ import Card from './shared/Card'
 import Button from './shared/Button'
 import { phoneCloud } from '../lib/phoneMode'
 import { w } from '../lib/shortWords'
+import { BackupStatusLine, statusLineOn, showSetup } from '../lib/backupStatus'
 
 const err = (e) => e?.response?.data?.error || e.message
 
@@ -27,6 +28,12 @@ function TelegramChannelCardHere() {
   const load = () => api.get('/backup').then(r => setC(r.data)).catch(() => setC(false))
   useEffect(() => { load(); api.get('/backup/bot').then(r => setBot(r.data.username)).catch(() => {}) }, [])
   if (!c) return null // not the main PC
+  if (statusLineOn(c) && !showSetup(c)) return (
+    <Card>
+      <h2 className="font-display text-lg font-bold mb-2" translate="no">{w('Telegram backup', "Telegram — this agency's backup")}</h2>
+      <BackupStatusLine c={c} />
+    </Card>
+  )
 
   const find = async () => {
     setBusy('find')

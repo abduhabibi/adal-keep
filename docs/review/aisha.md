@@ -19,3 +19,74 @@ tests and the related ones, as asked; the full gate runs at integration.
 | 12 | Companions copy only while Adal Keep is open (they don't start with Windows, by the owner's rule) | A PC left closed for days catches up only when it is opened | **Left** (the owner's rule). The new health line (#6) now says it in plain words |
 | 13 | Install, uninstall and crash recovery | — | **Reviewed, not changed**: uninstall keeps the data and the chat sign-in (`ec7a0e89`); the watchdog restarts a frozen server; the restored database is swapped in at start. I found nothing more in my area without trying it on a real Windows PC |
 | 14 | A PC whose clock is hours wrong decides which of two edits counts as newer | A wrong pick between two edits | **Left**, but no longer a loss: since #5 the other edit is kept |
+
+# Supabase under 1 GB, updates straight from Supabase, PCs reachable from anywhere (Aisha, 2026-12-03)
+
+Branch `aisha-supabase-trim` (from `release-1202c` c19b787a). Every change has its own off switch. Nothing was published.
+
+## Supabase size, measured 2026-12-03 (Storage API with the service key; the dashboard was not signed in)
+| Bucket | Files | Size | What |
+|---|---|---|---|
+| `adal-updates` | 170 | 1,139.1 MB | updates. **969.0 MB of it is no longer needed** (below) |
+| `keep` | 4,701 | 795.2 MB | agencies' documents, photos and backups (see B) |
+| `adal-install` | 11 | 359.3 MB | the website's no-USB installer (browser, modules, node, app); step 6 of publish-update uploads it again with each release |
+| `chat` | 14 | 29.9 MB | chat pictures (all from one test agency, 8c74b089) |
+| **Total storage** | | **2,323.5 MB** | |
+
+Database: I could not get sizes in bytes without the SQL editor, so these are row counts. `keep_meta` 34,448 rows: 25,551 are the agencies' profiles and 4,080 are CV "readiness" rows (one per profile). `keep_changes` 330, `members` 55, `keep_devices` 41. Every other table is under 30 rows. The PC beats are one row per PC, overwritten each time, so they don't grow.
+
+**After:** unchanged so far. My permission check refused the deletion (see A); nothing was deleted.
+- If A is removed: 1,354.5 MB.
+- If A and B1–B3 are removed: about 971 MB, under 1 GB, with no agency in use touched.
+
+### A. Allowed by you, refused by my permission check: old update files (135 files, 969.0 MB)
+The full list is in `docs/review/aisha-supabase-delete.txt`. It contains only older programs, online pages, patches and release files under `adal-updates/{release,programs,online}/` that neither the newest release in Supabase (ce98582) nor its way back (af78da3) names:
+- 38 older `adal-companion.exe`: 372.9 MB
+- 46 older online pages: 322.3 MB
+- 21 older `AdalKeep.exe`: 196.2 MB
+- 3 older `adal-agent.exe`: 43.6 MB
+- patches: 34.0 MB
+- one older release file: 0.1 MB
+
+To remove them, run the publish script once with this branch (step 5 now removes them, see C2), or let me run the deletion after you allow it.
+
+### B. Agency data: send me a yes for each before anything goes
+| # | What | Size | Why it looks unneeded |
+|---|---|---|---|
+| B1 | `keep/d09a3758…`: 629 documents, profiles 1–163 | 289.3 MB | Its agency row no longer exists, and nothing was added after 27 Oct. Looks like the first Nuzla account's copy, from before the current one (22d73fd8) |
+| B2 | `keep/e73bcc56…` (old "Nuzla", last seen 29 Oct, 79 files) and `keep/c5f0b31e…` (old "Nuzla", last seen 18 Nov, 19 files), plus their 229 + 992 `keep_meta` rows | 42.3 + 14.1 MB | Earlier accounts of the same agency. The current one is 22d73fd8 "Nuzla · branch PC 806026" |
+| B3 | Test agency 8c74b089 (last seen 23 Nov): `keep` 11 files 7.8 MB, `chat` 14 files 29.9 MB, 11,797 `keep_meta` rows | 37.7 MB | A test agency no longer in use |
+| B4 | Test agency e6bec8d3 (last seen 7 Nov): 10,408 `keep_meta` rows (no files) | rows only | A test agency no longer in use |
+| B5 | Small leftovers: agencies 704dc494 "test", 283236d2 / ac245fa3 "Adal Keep agency", ecc673ce "Nuzla", d69b3c17 "Nuzla"; one `keep_meta` row of 525c5057 (no agency) | rows only | Tests and old accounts |
+| — | **Stays**: 22d73fd8 Nuzla (348 MB, in use), 2518a6e4 Test agency (94 MB, seen today), db6021de UIV Test Agency | | in use |
+
+## What was built
+| Commit | What | Off switch | Test |
+|---|---|---|---|
+| `96269f5d` | `keep_trim_old()`: removes changes the PCs already took in, answered or late Admin calls (their answers can be pictures), decided join requests and typing marks older than 14 days. It never touches profiles, documents, backups, agencies, devices or users. Runs every night by pg_cron when it's there (`keep-trim.sql`) | `cron.unschedule('keep-trim-old')` | `keepTrimSql.test.js` (local Postgres) |
+| `f7e07222` | Adal Keep Admin calls it once a day too (for when there is no pg_cron) | `ADAL_ADMIN_TRIM=0` | — |
+| `177cab38` | **C2. publish-update removes what each release replaces**: everything under release/, programs/ and online/ that neither the new release nor the one before names. One way back is kept; phone/, licenses/ and billing/ are never touched. (Before, only release archives beyond the newest 3 were removed, so programs, pages and patches piled up to 969 MB) | `ADAL_TRIM_OLD=0` | `releaseTrim.test.js` |
+| `69a01061` | **Updates install when nobody works**: at night (01–05) by themselves, or by day once nobody has typed or saved for 10 minutes. The 10-minute rule for robot runs stays | `ADAL_UPDATE_QUIET=0` | `quietInstall.test.js`, update tests |
+| `de8df1a9` | **Yusra's own copy updates without DESKTOP-1ACAO6S**: its server takes its files from the signed release archive the Companion already fetched from Supabase (resumable), each checked against the signed manifest. It follows at once after an update from Supabase; the other PC is used only for what the archive lacks | `ADAL_SERVER_FROM_CLOUD=0` | `cloudserver_test.go` (the other PC gives nothing; a file not as signed is refused) and the existing update tests |
+| `da74af0e` | **Tower for every PC**: each PC's beat (version, disk, health in plain words, update state) goes to Admin, and Adal's signed commands (update now, self check, collect logs…) run, for every agency, not only the test one | `ADAL_TOWER_EVERYONE=0`, `ADAL_TOWER_HEALTH=0` (`ADAL_TOWER=0` still turns it all off) | `tower.test.js` |
+| `1108e606` | **Monthly restore test**: once in 30 days the backup check downloads, unlocks and unpacks 3 document sets from the whole history and checks every document comes back whole. The result goes to Admin | `ADAL_DEEP_RESTORE=0` | `restoreDeep.test.js` |
+| `aa70a6b3` | Admin: Fleet shows each PC's health lines and update state (version, newest, waiting for a quiet moment, error); each agency's Backups shows the read-back check and the monthly restore test | — | `adal-admin/tests/towerHealth.test.mjs` |
+
+## What the PCs on 7d9c15e (DESKTOP-1ACAO6S, Yusra's PC) will do with the next release published to Supabase
+Supabase's `latest.json` still says **ce98582 (24 Nov)**, which is older than 7d9c15e, so today they find nothing new. Once a newer release is published:
+- **DESKTOP-1ACAO6S** (its own install):
+  - Its server looks at Supabase every 15 minutes using its own online account, and accepts only a release signed with update-signing.pem's key and newer than its own.
+  - It downloads the release over its own internet in resumable Range pieces, so a drop continues where it stopped.
+  - It installs as soon as no robot run is working or waiting (it waits at most 10 minutes for runs), then restarts. A new version that misbehaves goes back by itself.
+  - Its old code does not wait for the night or for "nobody typing". That starts with the release that carries `69a01061`.
+- **Yusra's PC** (DESKTOP-10RD4GN):
+  - `adal-companion.exe` reads Supabase itself, signed and resumable, and installs its programs and online pages.
+  - On 7d9c15e, **the server of its own copy comes only from DESKTOP-1ACAO6S over the office network**, after that PC has installed the release. With that PC off or not updated, Yusra's own copy keeps the old server.
+  - From the release that carries `de8df1a9`, it takes the server straight from the archive Supabase gave it.
+
+## Left
+- Run `keep-trim.sql` once in the SQL editor (and `keep-phone-staff.sql`, `keep-branch-share.sql`, `keep-login-tries.sql` if not done yet).
+- A (old update files): waiting for the permission to delete, or for the next publish with this branch.
+- B (agency data): waiting for your yes, item by item.
+- `adal-install` (359 MB) stays: the website download needs it, and publishing uploads it again.
+- The Companion test `TestHeadlessRobotBrowserRestartedAsWindow` fails now and then while cleaning its temporary folder: flaky, unrelated (robot browser).

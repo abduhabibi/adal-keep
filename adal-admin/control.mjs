@@ -79,6 +79,9 @@ export function buildRoom({ agencies, devices = [], meta = [], storage = null, n
         id, name: rep?.pc_name || dev?.name || beat?.name || (own.has(id) ? 'Office PC' : 'PC'), pc_number: rep?.pc_number || beat?.pc || null,
         role: rep?.role || (dev ? 'companion' : 'main'), version: rep?.version || beat?.version || null, last_seen: seen,
         online: !!seen && now - Date.parse(seen) < 10 * 60e3, failed_today: (rep?.runs_failed || []).length,
+        // Errors first seen in the last 24 h (its report's groups) and its last freeze: the alerts (report.mjs).
+        new_errors: (rep?.errors || []).filter(e => Date.parse(e.first) > now - DAY).map(e => ({ source: e.source, line: String(e.line || '').slice(0, 200), first: e.first, today: e.today || 0 })),
+        freeze: rep?.freeze?.at ? rep.freeze : null,
       }
     }).filter(Boolean).sort((x, y) => String(y.last_seen).localeCompare(String(x.last_seen)))
     const backups = accounts.map(id => byId.get(id)?.['/_backup']).filter(Boolean)

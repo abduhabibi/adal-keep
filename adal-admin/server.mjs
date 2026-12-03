@@ -1318,7 +1318,12 @@ if (REG) Object.assign(api, REG.routes)
 // Every day, the agencies past 21 days (day21.mjs): a banner and a list, until marked "paid / OK". Off: ADAL_ADMIN_DAY21=0.
 await import('./day21.mjs').then(m => Object.assign(api, m.day21Api({ dir: HERE, rest, mainAgencies }).routes)).catch(e => console.error('[day21] not working:', e.message))
 // The owner's control room (control.mjs): every agency's PCs, versions, backups, runs and usage on one screen. Off: ADAL_ADMIN_CONTROL_ROOM=0.
-await import('./control.mjs').then(m => Object.assign(api, m.controlApi({ rest, mainAgencies }).routes)).catch(e => console.error('[control room] not working:', e.message))
+await import('./control.mjs').then(async m => {
+  const C = m.controlApi({ rest, mainAgencies })
+  Object.assign(api, C.routes)
+  // The owner's daily Telegram report and the alerts (report.mjs). Off: ADAL_ADMIN_DAILY_REPORT=0 / ADAL_ADMIN_ALERTS=0.
+  await import('./report.mjs').then(r => { const R = r.reportApi({ dir: HERE, room: C.room }); Object.assign(api, R.routes); R.start() }).catch(e => console.error('[report] not working:', e.message))
+}).catch(e => console.error('[control room] not working:', e.message))
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost')

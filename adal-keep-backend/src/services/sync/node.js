@@ -346,6 +346,11 @@ export class SyncNode {
           this.relayOkAt = this.now()
         } catch (e) { res.relay = { error: e.message } }
       }
+      // What every PC already read leaves the online copy (relay.prune: only the main role, every 6 hours).
+      if (this.relay && this.roles?.isMain?.() && this.now() - (this.lastPrune || 0) > 6 * 3600 * 1000) {
+        this.lastPrune = this.now()
+        try { const p = await this.relay.prune({ now: this.now() }); if (p?.pieces || p?.docs) this.log.log?.(`[sync] the online copy: ${p.pieces} piece(s) and ${p.docs} document(s) every PC already has — removed`) } catch (e) { this.log.warn?.(`[sync] online copy tidy: ${e.message}`) }
+      }
       this.status = { last: res, error: null, rounds: this.status.rounds + 1 }
       return this.status
     })()

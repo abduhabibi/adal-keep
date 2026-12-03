@@ -67,6 +67,14 @@ export class DirStore {
     const { default: fs } = await import('fs'), { default: path } = await import('path')
     try { return fs.readdirSync(path.join(this.dir, prefix)) } catch { return [] }
   }
+  async listFull(prefix) {
+    const { default: fs } = await import('fs'), { default: path } = await import('path')
+    return (await this.list(prefix)).map(name => ({ name, created_at: fs.statSync(path.join(this.dir, prefix, name)).mtime.toISOString() }))
+  }
+  async del(paths) {
+    const { default: fs } = await import('fs'), { default: path } = await import('path')
+    for (const p of paths) fs.rmSync(path.join(this.dir, p), { force: true })
+  }
 }
 
 /**
@@ -95,7 +103,14 @@ export class SupabaseStore {
     if (!r.ok) throw new Error(`online copy: ${r.status}`)
     return Buffer.from(await r.arrayBuffer())
   }
-  async list(prefix) {
+  async list(prefix) { return (await this.listFull(prefix)).map(o => o.name) }
+  async del(paths) {
+    for (let i = 0; i < paths.length; i += 100) {
+      const r = await this.f(`${this.url}/storage/v1/object/keep`, { method: 'DELETE', headers: await this.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: paths.slice(i, i + 100).map(p => `${this.agency}/${p}`) }), signal: AbortSignal.timeout(60000) })
+      if (!r.ok) throw new Error(`online copy: ${r.status}`)
+    }
+  }
+  async listFull(prefix) {
     const out = []
     for (let offset = 0; ; offset += 1000) {
       const r = await this.f(`${this.url}/storage/v1/object/list/keep`, {
@@ -105,7 +120,7 @@ export class SupabaseStore {
       })
       if (!r.ok) throw new Error(`online copy: ${r.status}`)
       const page = await r.json()
-      out.push(...page.map(o => o.name))
+      out.push(...page.map(o => ({ name: o.name, created_at: o.created_at })))
       if (page.length < 1000) return out
     }
   }
@@ -154,6 +169,41 @@ export class Relay {
       from = to
     }
     return { sent, docs }
+  }
+
+  /**
+   * What every PC already read goes (2026-12-03: 333 MB of the agency's relay pieces and documents had piled up in
+   * Supabase — nothing ever removed them). Only on the PC holding the main role (a Companion's online account may add
+   * pieces, never remove one), at most every 6 hours:
+   *   - a piece of a PC's log goes once every other PC of the agency (not removed, seen in the last 30 days) has read
+   *     past it (its vector in sync_pcs, which every PC writes itself; a stale one is only lower, so it waits);
+   *   - a document goes once no piece left names it and it is older than a day (one just put up waits for its piece).
+   * A PC with nobody else to read its pieces keeps them. Off: ADAL_RELAY_PRUNE=0.
+   */
+  async prune({ now = Date.now(), docAgeMs = 86400e3, staleMs = 30 * 86400e3 } = {}) {
+    if (process.env.ADAL_RELAY_PRUNE === '0' || !this.store.del || !this.store.listFull) return null
+    const e = this.engine
+    const pcs = (await e.db.raw(`SELECT pc_id, seen_at, vector, revoked_at FROM sync_pcs`))
+      .filter(p => !p.revoked_at && (p.pc_id === e.pcId || now - (Date.parse(p.seen_at || 0) || 0) < staleMs))
+    if (!pcs.some(p => p.pc_id === e.pcId)) pcs.push({ pc_id: e.pcId })   // (this PC reads them too, row or not)
+    const mine = await e.vector()
+    const vecOf = (p) => { if (p.pc_id === e.pcId) return mine; try { return JSON.parse(p.vector || '{}') || {} } catch { return {} } }
+    const gone = [], named = new Set()
+    for (const origin of await this.store.list('sync')) {
+      if (!/^[\w-]+$/.test(origin)) continue
+      const readers = pcs.filter(p => p.pc_id !== origin)
+      const pieces = (await this.store.list(`sync/${origin}`)).map(n => { const m = PIECE.exec(n); return m ? { name: n, to: Number(m[2]) } : null }).filter(Boolean)
+      const seenByAll = readers.length ? Math.min(...readers.map(p => Number(vecOf(p)[origin]) || 0)) : 0
+      for (const p of pieces) {
+        if (readers.length && p.to <= seenByAll) { gone.push(`sync/${origin}/${p.name}`); continue }
+        // Kept: the documents it names stay too.
+        try { const body = JSON.parse(zlib.gunzipSync(unseal(await this.store.get(`sync/${origin}/${p.name}`), this.secret)).toString()); for (const h of Object.values(body.docs || {})) named.add(h) }
+        catch { return { kept: 'a piece could not be read: nothing removed' } }
+      }
+    }
+    const docs = (await this.store.listFull('sync-docs')).filter(d => !named.has(d.name) && now - (Date.parse(d.created_at || 0) || now) > docAgeMs).map(d => `sync-docs/${d.name}`)
+    if (gone.length || docs.length) await this.store.del([...gone, ...docs])
+    return { pieces: gone.length, docs: docs.length }
   }
 
   /** The other PCs' pieces after what this PC has, in order; then their documents. */

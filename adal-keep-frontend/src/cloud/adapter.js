@@ -9,6 +9,7 @@
  *   uploads → the files go to online storage first, then a request
  * Documents open from online storage (/api/files/<id>/… links are rewritten).
  */
+import { off as offPart } from '../lib/offSwitch'
 import { createOutbox, idbStore, isNetError, outboxOn } from './outbox.js'
 import { connectLive, liveCall, liveReady, pcLive, onLive } from './live.js'
 import { mirrorForgetTasks, mirrorReady, mirrorHas, mirrorGet, mirrorAt, mirrorAge, mirrorPut, mirrorSync, mirrorFetch, mirrorPrune, mirrorTake, mirrorLoad } from './mirror.js'
@@ -939,6 +940,17 @@ async function fetchBytes(url) {
 }
 
 /** A document kept in Telegram: download, decrypt here (AES-GCM) — the file itself. */
+/** A document opened on Supabase from Telegram (adal-admin/supabase/functions/tg-file), at full quality; null when not there. */
+async function previewFile(fileId, mimetype) {
+  if (offPart('tgpreview') || !(Number(fileId) > 0)) return null
+  try {
+    const c = cloudCreds()
+    const r = await fetch(`${c.url}/functions/v1/tg-file?id=${Number(fileId)}`, { headers: { apikey: c.anon, Authorization: `Bearer ${await token()}` }, signal: timeUp(60000) })
+    if (!r.ok) return null
+    const b = await r.blob()
+    return mimetype && !b.type ? new Blob([b], { type: mimetype }) : b
+  } catch { return null }
+}
 async function telegramFile(object, mimetype) {
   const s = await cloudSecrets()
   if (!s?.bot) return null
@@ -1017,7 +1029,9 @@ async function signedUrl(fileId) {
         if (blob) keepFile(fileId, blob)
         return blob ? URL.createObjectURL(blob) : null
       }
-      if (rows[0].object.startsWith('tg:')) blob = await telegramFile(rows[0].object, rows[0].mimetype)
+      // From Telegram through Supabase (functions/tg-file: the bot token stays there), then the old direct way while
+      // this agency's phones still get the token, then the PC itself. Off: 'adal-off' holding "tgpreview".
+      if (rows[0].object.startsWith('tg:')) blob = (await previewFile(fileId, rows[0].mimetype)) || (await telegramFile(rows[0].object, rows[0].mimetype).catch(() => null)) || (Number(fileId) > 0 ? await fromPC(fileId) : null)
       else {
         const c = cloudCreds()
         const s = await rest('POST', `/storage/v1/object/sign/keep/${rows[0].object}`, { expiresIn: 6 * 3600 })

@@ -18,8 +18,20 @@ const API = 'https://api.telegram.org'
 const MAGIC = Buffer.from('AK1')
 export const TG_MAX_DOWNLOAD = 20 * 1024 * 1024   // Bot API getFile limit
 const token = () => process.env.TELEGRAM_BOT_TOKEN || ''
-const chat = () => process.env.TELEGRAM_STORAGE_CHAT || ''
+// The files live in the agency's own Telegram channel, the one its backups go to (2026-12-03, the owner: "delete all
+// except the text and number that will be used to navigate through the telegram channel"): set by cloudSync from
+// telegramBackup's config; else Adal's storage chat as before. Off: ADAL_TG_FILES=0 (Adal's storage chat only, and
+// files stay in Supabase storage where there is none).
+export const tgFilesOn = () => process.env.ADAL_TG_FILES !== '0'
+let ownChat = () => ''
+export function useAgencyChat(fn) { ownChat = typeof fn === 'function' ? fn : () => '' }
+const chat = () => (tgFilesOn() && ownChat()) || process.env.TELEGRAM_STORAGE_CHAT || ''
 export const tgReady = () => !!(token() && chat())
+/** "tg:<file_id>:<message_id>[:<chat_id>]" → its parts (older rows have no chat: Adal's storage chat). */
+export function tgParts(object) {
+  const [, fileId, msg, chatId] = String(object || '').split(':')
+  return { fileId, msg: msg ? Number(msg) : null, chat: chatId || process.env.TELEGRAM_STORAGE_CHAT || '' }
+}
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
 export function encrypt(buf, keyB64) {
@@ -55,7 +67,8 @@ export async function tgPut(buf, name, keyB64) {
   form.append('disable_notification', 'true')
   form.append('document', new Blob([encrypt(buf, keyB64)], { type: 'application/octet-stream' }), `${String(name || 'file').replace(/[^\w.\-]+/g, '_').slice(-60)}.ak`)
   const m = await bot('sendDocument', form)
-  return `tg:${m.document.file_id}:${m.message_id}`
+  // (With the channel it went to, when that is the agency's own: phones and the preview find it by these numbers.)
+  return tgFilesOn() && chat() !== (process.env.TELEGRAM_STORAGE_CHAT || '') ? `tg:${m.document.file_id}:${m.message_id}:${chat()}` : `tg:${m.document.file_id}:${m.message_id}`
 }
 
 export async function tgGet(object, keyB64) {
@@ -67,9 +80,25 @@ export async function tgGet(object, keyB64) {
 }
 
 export async function tgDelete(object) {
-  const msg = String(object).split(':')[2]
-  if (msg) await bot('deleteMessage', { chat_id: chat(), message_id: Number(msg) }, 1).catch(() => {})
+  const p = tgParts(object)
+  if (p.msg) await bot('deleteMessage', { chat_id: p.chat || chat(), message_id: p.msg }, 1).catch(() => {})
 }
+
+/**
+ * The bot's token stays off the phones once the preview runs on Supabase (supabase/functions/tg-file): the phones
+ * then open a document through it, never with the token. Until it answers, phones get the token as before (an
+ * older phone app needs it). Off: ADAL_TG_FILES=0.
+ */
+let previewSeen = { at: 0, ok: false }
+export async function previewAnswers(url, { now = Date.now(), get = fetch } = {}) {
+  if (!tgFilesOn() || !url) return false
+  if (now - previewSeen.at < 3600_000) return previewSeen.ok
+  let ok = false
+  try { const anon = process.env.SUPABASE_ANON_KEY || ''; const r = await get(`${String(url).replace(/\/+$/, '')}/functions/v1/tg-file?ping=1`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` }, signal: AbortSignal.timeout(8000) }); ok = r.ok && (await r.json().catch(() => ({})))?.adal_tg_file === 1 } catch {}
+  previewSeen = { at: now, ok }
+  return ok
+}
+export const _resetPreviewSeen = () => { previewSeen = { at: 0, ok: false } }
 
 /**
  * The storage channel: the first channel the bot was made admin of and that

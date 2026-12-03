@@ -4,6 +4,7 @@
  * the fine new ones, and says which were left out and why. Off: ?adal_off=excel / ADAL_EXCEL=0.
  */
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { excelShown } from '../lib/excel'
@@ -38,7 +39,8 @@ export default function ExcelImport({ onDone }) {
       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800">
       <Icon name="upload" size={16} />Import from Excel
     </button>
-    {open && (
+    {/* On the page's body: it stays open even when the menu that holds the button closes. */}
+    {open && createPortal(
       <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-3" role="dialog" aria-modal="true" aria-label="Import from Excel" onClick={close}>
         <div className="flex max-h-[90vh] w-full max-w-3xl flex-col gap-3 rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900" onClick={e => e.stopPropagation()}>
           <div className="flex items-center justify-between gap-2">
@@ -73,7 +75,7 @@ export default function ExcelImport({ onDone }) {
             </div>
           )}
         </div>
-      </div>
+      </div>, document.body
     )}
   </>)
 }

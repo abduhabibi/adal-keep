@@ -258,7 +258,9 @@ export function useProfileFilters(profiles) {
   }, [profiles, stages])
 
   return {
-    rows, filterBar, sortBar, sort, setSort, dir, setDir, active: Object.values(f).some(Boolean), clear: () => setF(EMPTY),
+    rows, filterBar, sortBar, active: Object.values(f).some(Boolean), clear: () => setF(EMPTY),
+    // The Profiles page's small sort menu (components/ProfilesToolbar.jsx): Recent newest first, Name A–Z, passport soonest.
+    sort, setSortOne: (v) => { setSort(v); setDir(v === 'updated_at' ? 'desc' : 'asc') },
     // Filters set below the search line (the journey step is shown above the list).
     activeCount: Object.entries(f).filter(([k, v]) => v && k !== 'step').length,
     step: f.step, setStep: (k) => setF(prev => ({ ...prev, step: prev.step === k ? '' : k })), stepCounts,

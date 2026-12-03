@@ -13,8 +13,11 @@ const tone = (r) => r == null ? 'text-slate-400' : r >= 80 ? 'text-emerald-700 d
 export default function RobotResults() {
   const [data, setData] = useState(null)
   const [open, setOpen] = useState(null)
-  useEffect(() => { if (!off('robot-results')) api.get('/robot-results', { adalNoCache: true }).then(r => setData(r.data)).catch(() => {}) }, [])
-  if (!data?.on || !data.sites?.length) return null
+  // Taken off the Robot history page (the owner, 2026-12-03: "remove how the robots did from robot history"): shown
+  // only with adal-off "robot-results-removed" (the removal switched off). The route stays.
+  const shown = off('robot-results-removed') && !off('robot-results')
+  useEffect(() => { if (shown) api.get('/robot-results', { adalNoCache: true }).then(r => setData(r.data)).catch(() => {}) }, [])
+  if (!shown || !data?.on || !data.sites?.length) return null
   return (
     <section className="panel rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800" data-robot-results>
       <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">How the robots did <span className="text-sm font-normal text-slate-400">· last {data.days} days</span></h2>

@@ -302,8 +302,15 @@ func checkRobotWindow(root string) string {
 		}
 		seen[wid] = true
 		d.call("Browser.setWindowBounds", map[string]any{"windowId": wid, "bounds": map[string]any{"windowState": "normal"}}, "")
-		if _, err := d.call("Browser.setWindowBounds", map[string]any{"windowId": wid, "bounds": map[string]any{"left": 40, "top": 20, "width": 1366, "height": 860}}, ""); err == nil {
+		ww, wh := 1366, 860
+		if os.Getenv("ADAL_FIT_SCREEN") != "0" {
+			ww, wh = 1024, 640
+		}
+		if _, err := d.call("Browser.setWindowBounds", map[string]any{"windowId": wid, "bounds": map[string]any{"left": 40, "top": 20, "width": ww, "height": wh}}, ""); err == nil {
 			moved++
+			if os.Getenv("ADAL_FIT_SCREEN") != "0" { // the screen's work area (the bottom of a page never under the taskbar)
+				d.call("Browser.setWindowBounds", map[string]any{"windowId": wid, "bounds": map[string]any{"windowState": "maximized"}}, "")
+			}
 		}
 	}
 	if moved > 0 {

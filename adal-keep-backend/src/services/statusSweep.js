@@ -29,6 +29,20 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 /** The readers, each → { ok, why, ids (the girls it looked at) }. Replaced in tests. */
 export const readers = {
   async musaned(db, { limitMs = 10.5 * 60e3 } = {}) {
+    // The robots in their own program (Adal Robots): its "Check now", and its progress, asked there.
+    const { robotsInApp } = await import('./robotsInApp.js')
+    if (!robotsInApp() && process.env.ADAL_CONTRACTS_TO_ROBOTS !== '0') {
+      const L = await import('./robotsLink.js')
+      const r = await L.askRobots('POST', '/contracts/scan', {}, 15000).catch(e => ({ error: e.message }))
+      if (r?.error) return { ok: false, why: `Adal Robots did not start the check (${r.error})` }
+      const t0 = Date.now()
+      let st = null
+      await sleep(1500)
+      while (Date.now() - t0 < limitMs) { st = await L.askRobots('GET', '/contracts/check', null, 8000).catch(() => null); if (st && !st.running && !st.checking_on) break; await sleep(2000) }
+      if (st?.signedOut) return { ok: false, why: 'Musaned is not signed in (a person signs in)' }
+      const ids = (await db('profiles').select('id')).map(p => p.id)
+      return { ok: true, why: r?.busy ? 'checked by the check already going' : (st?.why || ''), ids }
+    }
     const S = await import('./selectionCheck.js')
     const { contractCheck } = await import('./musanedContracts.js')
     const r = await S.checkNow(db)   // (one going already — the 5-minute check: its read counts, waited for)

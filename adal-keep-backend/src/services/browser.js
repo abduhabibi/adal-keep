@@ -535,6 +535,20 @@ async function makeAnchor(page) {
 // Keep, never a second one; it comes to the front only for "Open window" or a person's step (raiseForPerson).
 // Off: ADAL_ROBOT_WINDOW_VISIBLE=0 (out of sight, as before).
 export const ON_SCREEN = { left: 40, top: 20, width: 1366, height: 860 }
+/**
+ * The robot window fits the PC's screen (the owner, 2026-12-03: "make the musaned able to scroll to the bottom" — on
+ * Yusra's PC the window was 1366×860 at 40,20, taller than her screen, and every tab's page was pinned at 1366×900:
+ * the bottom of Musaned's page was under the taskbar and could not be scrolled to): the window is maximized (the
+ * screen's work area, the taskbar left out), placed first at a size that fits any screen; the tabs' pages take the
+ * window's own size (no device-metrics override — tabManager.setupTab). Off: ADAL_FIT_SCREEN=0 (as before).
+ */
+export const fitScreenOn = () => robotWindow() && process.env.ADAL_FIT_SCREEN !== '0'
+export const onScreen = () => fitScreenOn() ? { left: 40, top: 20, width: 1024, height: 640 } : ON_SCREEN
+/** That window maximized — the screen's work area (fitScreenOn). */
+export async function fitWindow(cdp, windowId) {
+  if (!fitScreenOn()) return false
+  try { await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } }); return true } catch { return false }
+}
 let companionRestarted = false, companionTucked = false
 /** A browser with no window at all (started --headless). */
 export const isHeadless = async (b) => /headless/i.test(await b.version().catch(() => '')) || /HeadlessChrome/.test(await b.userAgent().catch(() => ''))
@@ -595,7 +609,7 @@ export async function minimizeAll(browser) {
       if (!r || seen.has(r.windowId)) continue
       seen.add(r.windowId)
       if (r.bounds?.windowState === 'minimized') continue
-      if (offScreen(r.bounds)) await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: ON_SCREEN }).catch(() => {})
+      if (offScreen(r.bounds)) await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: onScreen() }).catch(() => {})
       await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: { windowState: 'minimized' } }).catch(() => {})
       n++
     }
@@ -617,9 +631,14 @@ export async function bringOnScreen(browser, { log = (m) => console.log(m) } = {
       const r = await Promise.race([cdp.send('Browser.getWindowForTarget', { targetId: t._targetId }), new Promise(res => setTimeout(() => res(null), 3000))]).catch(() => null)
       if (!r || seen.has(r.windowId)) continue
       seen.add(r.windowId)
-      if (!offScreen(r.bounds)) continue
+      if (!offScreen(r.bounds)) {
+        // On the screen already: made to fit it (a window bigger than the screen hides the page's bottom).
+        if (r.bounds?.windowState === 'normal') await fitWindow(cdp, r.windowId)
+        continue
+      }
       await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: { windowState: 'normal' } }).catch(() => {})
-      await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: ON_SCREEN })
+      await cdp.send('Browser.setWindowBounds', { windowId: r.windowId, bounds: onScreen() })
+      await fitWindow(cdp, r.windowId)
       moved++
     }
   } finally { cdp.detach().catch(() => {}) }
@@ -650,7 +669,7 @@ async function agentsWindow(browser) {
   for (const page of pages) if (await named(page)) return page
   // One window: the browser has a window already (its first tabs brought back) — the anchor is a tab in it.
   if (oneWindowOn() && !ADAL_MODE && pages.length) { const t = await backgroundTab(browser).catch(() => null); if (t) return makeAnchor(t) }
-  return makeAnchor(await newWindow(browser, robotWindow() ? ON_SCREEN : OFF, true))
+  return makeAnchor(await newWindow(browser, robotWindow() ? onScreen() : OFF, true))
 }
 
 async function newWindow(browser, bounds, background) {

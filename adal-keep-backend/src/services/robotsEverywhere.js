@@ -74,10 +74,46 @@ export function robotsMayRunHere({ main = false, env = process.env, now = Date.n
   } catch { return { may: false, why: 'Adal Keep has not said yet' } }
 }
 
+/**
+ * The Companion's robot token now (2026-12-03, DESKTOP-10RD4GN: adal-companion restarted with a new token, its own-copy
+ * server and robots kept the old one from their start — every call 404, "the robot browser did not start" for ever).
+ * adal-companion keeps its token in data/robot-token (robot_token.go); that file is read first, the start's env after.
+ * Off: ADAL_ROBOT_TOKEN_FILE_READ=0 (the env only, as before).
+ */
+export const TOKEN_FILE = () => process.env.ADAL_ROBOT_TOKEN_FILE || path.resolve(process.env.ADAL_ROBOTS_DATA || path.join(process.cwd(), 'data'), 'robot-token')
+export function robotTokenNow() {
+  if (process.env.ADAL_ROBOT_TOKEN_FILE_READ !== '0') {
+    try { const t = fs.readFileSync(TOKEN_FILE(), 'utf8').trim(); if (/^[A-Za-z0-9_-]{16,128}$/.test(t)) return t } catch {}
+  }
+  return process.env.ADAL_ROBOT_TOKEN || ''
+}
+
+let noticeDb = null, saidAt = 0
+/** Adal Robots gives its database: the 🔔 notice when the robot window cannot open (below). */
+export function setNoticeDb(db) { noticeDb = db }
+/** It still cannot: said plainly, once in 10 minutes — the 🔔 list (the PCs and phones) and the error line Admin's PC reports read. */
+async function cannotOpen(status) {
+  const pc = process.env.ADAL_PC_NAME || (await import('os')).default.hostname()
+  const title = `Robot window could not open on ${pc} — restart Adal Keep`
+  console.error(`[robot-window] FAILED: ${title} (the Companion answered ${status} twice, its token re-read)`)   // (pcReport sends it to Admin)
+  if (process.env.ADAL_ROBOT_OPEN_NOTICE === '0' || Date.now() - saidAt < 10 * 60e3 || !noticeDb) return
+  saidAt = Date.now()
+  const now = new Date().toISOString()
+  await noticeDb('notifications').insert({ company_id: 1, type: 'robot_window', title, body: `Adal Companion on ${pc} refused the robots (${status}). Restarting Adal Keep on that PC gives them its key again.`, created_day: now.slice(0, 10), created_at: now, updated_at: now }).catch(() => {})
+}
+
 /** The Companion program starts its robot browser (out of sight) when it is closed: ADAL_ROBOT_BROWSER_URL + token. */
-export async function startCompanionBrowser({ url = process.env.ADAL_ROBOT_BROWSER_URL, token = process.env.ADAL_ROBOT_TOKEN, fetchFn = fetch } = {}) {
+export async function startCompanionBrowser({ url = process.env.ADAL_ROBOT_BROWSER_URL, token = null, fetchFn = fetch } = {}) {
+  token = token || robotTokenNow()
   if (!url || !token) throw new Error('No Companion robot browser to start (ADAL_ROBOT_BROWSER_URL / ADAL_ROBOT_TOKEN)')
-  const r = await fetchFn(`${url.replace(/\/+$/, '')}/json/version?quiet=1`, { headers: { 'x-adal-robot': token }, signal: AbortSignal.timeout(60000) })
+  const ask = (t) => fetchFn(`${url.replace(/\/+$/, '')}/json/version?quiet=1`, { headers: { 'x-adal-robot': t }, signal: AbortSignal.timeout(60000) })
+  let r = await ask(token)
+  // Refused (an old key): the key read again — adal-companion may have started anew — and asked once more.
+  if ((r.status === 401 || r.status === 403 || r.status === 404) && process.env.ADAL_ROBOT_TOKEN_HEAL !== '0') {
+    const again = robotTokenNow()
+    if (again && again !== token) { console.log('[robot-window] the Companion has a new key — asked again with it'); r = await ask(again) }
+    if (!r.ok) await cannotOpen(r.status)
+  }
   if (!r.ok) throw new Error(`the Companion's robot browser did not start (${r.status})`)
   return true
 }

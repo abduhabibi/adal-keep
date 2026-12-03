@@ -31,9 +31,13 @@ test('kept per person on the PC; a window with nothing of its own (a restart) ge
   const back = await keeper.newestPlace(null, hana.get)
   assert.deepEqual([back.path, back.name, back.scroll], ['/profiles/12?tab=docs', 'TEST GIRL 12', 840])
   assert.equal((await keeper.newestPlace(null, sara.get)).path, '/cvs/new')
-  // The window's own newer one wins; an older one is replaced by the PC's.
+  // Since 2026-12-03 the PC's comes first (tests/lastPlaceRestart.test.js); with that off (adal-off continuepc):
+  // the window's own newer one wins; an older one is replaced by the PC's.
+  assert.equal((await keeper.newestPlace({ path: '/tasks', at: 3000 }, hana.get)).path, '/profiles/12?tab=docs')
+  mem.set('adal-off', 'continuepc')
   assert.equal((await keeper.newestPlace({ path: '/tasks', at: 3000 }, hana.get)).path, '/tasks')
   assert.equal((await keeper.newestPlace({ path: '/tasks', at: 1000 }, hana.get)).path, '/profiles/12?tab=docs')
+  mem.delete('adal-off')
   // An older one sent later (another window) never replaces the newer one on the PC.
   await hana.post('/last-place', { place: { path: '/chat', at: 1500 } })
   assert.equal((await keeper.newestPlace(null, hana.get)).path, '/profiles/12?tab=docs')

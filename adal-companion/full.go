@@ -345,6 +345,7 @@ func (s *standbyRunner) startFull() error {
 		fmt.Sprintf("ADAL_ROBOT_CDP=http://127.0.0.1:%d", robotDebugPort),
 		fmt.Sprintf("ADAL_ROBOT_BROWSER_URL=http://127.0.0.1:%d/robot", lanHTTPPort),
 		"ADAL_ROBOT_TOKEN="+robotToken,
+		"ADAL_ROBOT_TOKEN_FILE="+robotTokenFile(s.root), // the key now, if it changes after this start (robot_token.go)
 	)
 	if joinMain != "" {
 		env = append(env, "ADAL_SYNC_JOIN_MAIN="+joinMain, "ADAL_SYNC_JOIN_KEY="+joinKey)

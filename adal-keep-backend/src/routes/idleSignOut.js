@@ -7,7 +7,9 @@
  */
 import { Router } from 'express'
 const router = Router()
-const KEY = 'idle_signout_minutes', DEFAULT = 30
+// Default "never" (the owner, 2026-12-03: signed in "permanent until I click logout"); minutes set in Settings still
+// count. The old default of 30 back: ADAL_IDLE_NEVER_DEFAULT=0.
+const KEY = 'idle_signout_minutes', DEFAULT = process.env.ADAL_IDLE_NEVER_DEFAULT === '0' ? 30 : 0
 export async function idleMinutes(db) {
   if (process.env.ADAL_IDLE_SIGNOUT === '0') return 0
   const r = await db('settings').where({ key: KEY }).first().catch(() => null)

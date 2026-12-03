@@ -3,7 +3,7 @@ import toast from 'react-hot-toast'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 
-// Nobody at the PC for the set minutes (Settings; default 30; backend routes/idleSignOut.js): the signed-in employee is
+// Nobody at the PC for the set minutes (Settings; default never since 2026-12-03; backend routes/idleSignOut.js): the signed-in employee is
 // signed out — the next person signs in with their own password. Off: ADAL_IDLE_SIGNOUT=0 (minutes 0).
 const EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel', 'scroll']
 export default function IdleSignOut() {

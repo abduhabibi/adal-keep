@@ -26,6 +26,10 @@ export const PASSED = [
   ['GET', /^\/automations\/site-tabs$/, false],
   ['POST', /^\/automations\/watch-robots$/, false],
   ['POST', /^\/automations\/robot-window-here$/, false],
+  // The Musaned contracts check ("Check now", its progress, Cancel) lives in Adal Robots, where the robot browser is
+  // (2026-12-03, Yusra's server.log: "[contracts] check now failed: The robots work in Adal Robots now …"). Its
+  // progress is answered here when Adal Robots is off. Off: ADAL_CONTRACTS_TO_ROBOTS=0 (here, as before).
+  ...(process.env.ADAL_CONTRACTS_TO_ROBOTS !== '0' ? [['POST', /^\/contracts\/(scan|check|cancel)$/, false], ['GET', /^\/contracts\/check$/, true]] : []),
 ]
 export const passedTo = (method, p) => PASSED.find(([m, re]) => m === method && re.test(p)) || null
 

@@ -1,43 +1,77 @@
-// The Profiles list's one search box (the owner 2026-12-03): what it understands, and what it finds.
+// The Profiles page's one search box (the owner, 2026-12-03: "simplify … the search is covering everything"): what
+// it understands becomes a chip (age, married, religion, status, stage, dates, broker, agent, country, skill); the
+// rest are words found in any of her fields; a chip taken out takes its words out of the box.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 const S = await import('../../adal-keep-frontend/src/lib/smartSearch.js')
-const now = new Date(Date.UTC(2026, 11, 3))
-const ctx = {
-  now, brokers: [{ id: 7, name: 'Abebe Kebede' }, { id: 8, name: 'Tigist' }], countries: ['Saudi Arabia', 'Jordan'], skills: ['Cooking', 'Baby care'],
-  stages: [['cv', 'CV'], ['musaned', 'Musaned'], ['wafid', 'Wafid'], ['arrived', 'Arrived']],
-  statuses: [{ value: 'pending', label: 'Pending' }, { value: 'medical_fit', label: 'Medical · Fit' }],
-}
-const girls = [
-  { id: 1, full_name: 'Amina Ali', passport_number: 'EP1234567', phone_number: '0911 22 33 44', labor_id: 'EF12345678', broker_id: 7, destination_country: 'Saudi Arabia', skills: '["Cooking"]', religion: 'Muslim', marital_status: 'Married', status: 'pending', date_of_birth: '2000-05-01', created_at: '2026-12-03 09:00:00' },
-  { id: 2, full_name: 'Sara Bekele', passport_number: 'EP7654321', phone_number: '0922000000', broker_id: 8, destination_country: 'Jordan', skills: '["Baby care"]', religion: 'Orthodox Christian', marital_status: 'Single', status: 'medical_fit', date_of_birth: '1990-01-01', created_at: '2026-11-20 09:00:00' },
+
+const NOW = new Date(2026, 11, 3, 12, 0).getTime()   // 3 Dec 2026, noon (local)
+const brokers = [{ id: 1, name: 'Kedir' }, { id: 2, name: 'Aman' }, { id: 3, name: 'Hamza Hay' }]
+const phases = [['cv', 'CV'], ['musaned', 'Musaned'], ['waiting', 'WhatsApp'], ['selected', 'Selected'], ['wafid', 'Wafid'], ['lmis', 'LMIS'], ['epro', 'EPRO'], ['tasheer', 'Tasheer'], ['embassy', 'Visa'], ['choices', 'Ready']]
+const P = [
+  { id: 1, full_name: 'Amina Ali', passport_number: 'EP1234567', phone_number: '0911223344', labor_id: 'LB778899', date_of_birth: '2001-05-01', marital_status: 'Single', religion: 'Muslim', status: 'pending', broker_id: 1, musaned_pro: 'Essam Abdulqader Alahmadi Recruitment Office', destination_country: 'Saudi Arabia', skills: '["Cooking","Cleaning"]', created_at: new Date(2026, 11, 3, 9).toISOString() },
+  { id: 2, full_name: 'Momina Aman Kefe', passport_number: 'EQ1321916', date_of_birth: '1990-01-01', marital_status: 'Married', religion: 'Orthodox Christian', status: 'medical_fit', broker_id: 2, destination_country: 'Jordan', created_at: new Date(2026, 10, 20).toISOString() },
+  { id: 3, full_name: 'Hiwot Tesfaye', passport_number: 'EP5555555', date_of_birth: '1997-12-25', marital_status: 'Divorced', religion: 'Muslim', status: 'in_progress', broker_id: 3, created_at: new Date(2026, 11, 2, 15).toISOString() },
 ]
-const find = (q, phase = { 1: 'cv', 2: 'wafid' }) => { const s = S.parseSearch(q, ctx); return girls.filter(p => S.matchProfile(p, s, { brokerName: ctx.brokers.find(b => b.id === p.broker_id)?.name, phase: phase[p.id] }, now)).map(p => p.id) }
-const kinds = (q) => S.parseSearch(q, ctx).chips.map(c => `${c.kind}:${Array.isArray(c.value) ? c.value.join('-') : c.value}`)
+const STAGE = { 1: 'waiting', 2: 'wafid', 3: 'cv' }
+const ctx = S.searchContext({ brokers, phases, profiles: P, now: NOW })
+const find = (q) => { const parsed = S.parseSearch(q, ctx); return P.filter(p => S.matchProfile(p, parsed, ctx, x => STAGE[x.id])).map(p => p.id) }
+const chips = (q) => S.parseSearch(q, ctx).chips.map(c => c.label)
 
-test('understood: broker (two words), country, skill, stage, status, age, age range, married, religion, days', () => {
-  assert.deepEqual(kinds('abebe kebede saudi arabia cooking'), ['broker:7', 'country:Saudi Arabia', 'skill:Cooking'])
-  assert.deepEqual(kinds('Wafid medical fit'), ['status:medical_fit', 'stage:wafid'])
-  assert.deepEqual(kinds('25 21-30 married muslim'), ['age:25-25', 'age:21-30', 'marital:married', 'religion:muslim'])
-  assert.deepEqual(kinds('today yesterday 2026-12 2026-11-20'), ['added:2026-12-03', 'added:2026-12-02', 'added:2026-12', 'added:2026-11-20'])
-  assert.deepEqual(S.parseSearch('amina EP123', ctx).terms, ['amina', 'ep123'])
-  assert.deepEqual(kinds('ያገባች ሙስሊም'), ['marital:married', 'religion:muslim'], 'Amharic words')
+test('plain words: name, passport, phone (any spacing), labour ID, broker, agent words — all must match', () => {
+  assert.deepEqual(find('amina'), [1])
+  assert.deepEqual(find('ep123'), [1])
+  assert.deepEqual(find('0911 223 344'), [1])
+  assert.deepEqual(find('911223344'), [1])
+  assert.deepEqual(find('lb7788'), [1])
+  assert.deepEqual(find('amina hiwot'), [], 'every word must match')
+  assert.deepEqual(find(''), [1, 2, 3])
 })
 
-test('found: plain words anywhere; every word must match; chips filter', () => {
-  assert.deepEqual(find('amina'), [1]); assert.deepEqual(find('ep7654321'), [2]); assert.deepEqual(find('EF12345678'), [1], 'labour ID')
-  assert.deepEqual(find('0911223344'), [1], 'a phone kept with spaces, typed without'); assert.deepEqual(find('0911 22'), [1], 'typed with spaces: a phone, not age 22'); assert.deepEqual(kinds('0911 22'), [])
-  assert.deepEqual(find('tigist'), [2], 'broker by name'); assert.deepEqual(find('jordan'), [2])
-  assert.deepEqual(find('amina jordan'), [], 'both words must match')
-  assert.deepEqual(find('26'), [1], 'age 26'); assert.deepEqual(find('30-40'), [2]); assert.deepEqual(find('21-30 single'), [])
-  assert.deepEqual(find('married'), [1]); assert.deepEqual(find('christian'), [2]); assert.deepEqual(find('today'), [1])
-  assert.deepEqual(find('2026-11'), [2]); assert.deepEqual(find('wafid'), [2]); assert.deepEqual(find('medical fit'), [2])
-  assert.deepEqual(find('cooking saudi arabia abebe kebede'), [1])
-  assert.deepEqual(find(''), [1, 2])
+test('age: one number, a range, "age 25"', () => {
+  assert.deepEqual(chips('25'), ['Age 25']); assert.deepEqual(find('25'), [1])
+  assert.deepEqual(chips('21-30'), ['Age 21–30']); assert.deepEqual(find('21-30'), [1, 3])
+  assert.deepEqual(find('21 – 30'), [1, 3])
+  assert.deepEqual(find('age 36'), [2])
 })
 
-test('a chip removed takes its words out of the box', () => {
-  const s = S.parseSearch('Abebe Kebede amina 25', ctx)
-  assert.equal(S.dropChip('Abebe Kebede amina 25', s.chips.find(c => c.kind === 'broker')), 'amina 25')
-  assert.equal(S.dropChip('amina 25', s.chips.find(c => c.kind === 'age')), 'amina')
+test('married, religion, status, stage', () => {
+  assert.deepEqual(find('married'), [2]); assert.deepEqual(find('single'), [1]); assert.deepEqual(find('divorced'), [3])
+  assert.deepEqual(find('muslim'), [1, 3]); assert.deepEqual(find('christian'), [2]); assert.deepEqual(find('non-muslim'), [2])
+  assert.deepEqual(find('fit'), [2]); assert.deepEqual(find('in progress'), [3]); assert.deepEqual(chips('in progress'), ['In progress'])
+  assert.deepEqual(find('wafid'), [2]); assert.deepEqual(chips('chosen'), ['Stage: Selected']); assert.deepEqual(find('whatsapp'), [1])
+})
+
+test('dates she was added', () => {
+  assert.deepEqual(find('today'), [1]); assert.deepEqual(find('yesterday'), [3])
+  assert.deepEqual(find('this week'), [1, 3]); assert.deepEqual(find('last month'), [2])
+  assert.deepEqual(find('2026-12'), [1, 3]); assert.deepEqual(find('2026-11-20'), [2])
+  assert.deepEqual(find('november'), [2]); assert.deepEqual(chips('dec 2026'), ['Added December 2026'])
+  assert.deepEqual(find('last 7 days'), [1, 3])
+})
+
+test('broker, agent, country, skill by name; a word in a girl\'s name stays a plain word', () => {
+  assert.deepEqual(chips('kedir'), ['Broker: Kedir']); assert.deepEqual(find('kedir'), [1])
+  assert.deepEqual(chips('hamza hay'), ['Broker: Hamza Hay']); assert.deepEqual(find('hamza hay'), [3])
+  assert.deepEqual(chips('aman'), [], '"aman" is also in a girl\'s name')
+  assert.deepEqual(find('aman'), [2])
+  assert.deepEqual(chips('essam'), ['Agent: Essam Abdulqader Alahmadi Recruitment Office']); assert.deepEqual(find('essam'), [1])
+  assert.deepEqual(chips('saudi arabia'), ['Country: Saudi Arabia']); assert.deepEqual(find('jordan'), [2])
+  assert.deepEqual(chips('cooking'), ['Skill: Cooking']); assert.deepEqual(find('cooking'), [1])
+})
+
+test('several together, and two of a kind mean either', () => {
+  assert.deepEqual(find('muslim 21-30 kedir'), [1])
+  assert.deepEqual(find('muslim divorced'), [3])
+  assert.deepEqual(find('single divorced'), [1, 3])
+  assert.deepEqual(chips('married 25 wafid this week'), ['Added this week', 'Married', 'Age 25', 'Stage: Wafid'].sort((a, b) => chips('married 25 wafid this week').indexOf(a) - chips('married 25 wafid this week').indexOf(b)))
+})
+
+test('a chip taken out takes its words out of the box', () => {
+  const q = 'Amina  21 - 30 married Last 7 days kedir'
+  const parsed = S.parseSearch(q, ctx)
+  let left = q
+  for (const c of parsed.chips) left = S.dropChip(left, c)
+  assert.equal(left, 'Amina')
+  assert.equal(S.dropChip('hamza hay muslim', S.parseSearch('hamza hay muslim', ctx).chips.find(c => c.kind === 'broker')), 'muslim')
 })

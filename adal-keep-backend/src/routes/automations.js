@@ -180,6 +180,8 @@ router.post('/automations/robot-window', async (req, res) => {
   try {
     const runId = req.body?.run_id ?? null
     const W = await import('../services/watchRobots.js')
+    // A person's press on this PC's own window: the rest after a close ends, the window opens at once (personClosed.js).
+    if (!req.pcAccess?.name) (await import('../services/personClosed.js')).personOpens('a person pressed Open window')
     if (req.pcAccess?.name) {
       const { connectedBrowsers } = await import('../services/remoteBrowsers.js')
       const name = String(req.pcAccess.name).toLowerCase()

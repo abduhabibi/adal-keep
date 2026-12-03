@@ -130,6 +130,8 @@ async function cannotOpen(status) {
 
 /** The Companion program starts its robot browser (out of sight) when it is closed: ADAL_ROBOT_BROWSER_URL + token. */
 export async function startCompanionBrowser({ url = process.env.ADAL_ROBOT_BROWSER_URL, token = null, fetchFn = fetch } = {}) {
+  // Closed by the person: never opened again from here (personClosed.js; off: ADAL_CLOSED_REST=0).
+  { const C = await import('./personClosed.js'); if (C.closedByPerson()) throw C.closedError() }
   token = token || robotTokenNow()
   if (!url || !token) throw new Error('No Companion robot browser to start (ADAL_ROBOT_BROWSER_URL / ADAL_ROBOT_TOKEN)')
   const ask = (t) => fetchFn(`${url.replace(/\/+$/, '')}/json/version?quiet=1`, { headers: { 'x-adal-robot': t }, signal: AbortSignal.timeout(60000) })

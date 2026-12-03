@@ -1155,9 +1155,22 @@ async function roomForOneMore(working) {
   } catch { return false }
 }
 
+const _toldClosed = new Set()
+async function closedWait(db) {
+  const C = await import('./personClosed.js')
+  if (!C.closedByPerson()) { _toldClosed.clear(); return false }
+  try {
+    const rows = await readyJobsQuery(db).orderBy('id', 'asc').limit(10).select('id', 'pause_reason', 'updated_at', 'created_at')
+    for (const r of rows) if (!_toldClosed.has(r.id) && !pressedElsewhere(r)) { _toldClosed.add(r.id); await appendLog(db, r.id, `⏸ ${C.OPEN_LINE} — the robot window was closed`) }
+  } catch {}
+  return true
+}
+
 export async function claimNextJob(db, exclude = [], lanes = new Set(), { wait = null, profiles = new Set() } = {}) {
   if (isAppLocked()) return null // trial over and not unlocked: no runs start
   if (towerHeld()) return null   // Adal support held the robots on this PC (Admin → Fleet → Suspend)
+  // Closed by the person (personClosed.js): no run starts — each would open the robot window. They wait, said once.
+  if (await closedWait(db)) return null
   lanes = new Set([...lanes, ...(await signInLanes(db)), ...(await workingLanes(db, exclude))])
   for (let i = 0; i < 5; i++) {
     const q = readyJobsQuery(db)

@@ -46,8 +46,10 @@ const pagesNow = async (browser) => {
 }
 
 // site key → the target id of the standing tab opened here, for each browser (this PC's, a Companion's: never mixed)
-const standingOf = new WeakMap()
-const standingIn = (b) => { let m = standingOf.get(b); if (!m) standingOf.set(b, m = new Map()); return m }
+// (Keyed by the browser itself — its address — not by one connection to it: two connections are one browser.)
+const standingOf = new Map()
+export const browserKey = (b) => { try { return (process.env.ADAL_SITE_TAB_BROWSER_KEY !== '0' && b.wsEndpoint?.()) || b } catch { return b } }
+const standingIn = (b) => { const k = browserKey(b); let m = standingOf.get(k); if (!m) standingOf.set(k, m = new Map()); return m }
 
 /**
  * One tab a site: a site's extra tabs close — the signed-in one stays (else the oldest). Never a run's, a borrowed or
@@ -108,12 +110,20 @@ async function spareBlank(browser) {
 // One round at a time (2026-12-01: on a busy PC a round still opening its tabs — each a few seconds — met the next one,
 // which opened the sites the first had not reached yet: Tasheer twice). A round that finds another still going opens
 // none. Off: ADAL_SITE_TAB_ONE_ROUND=0.
-const roundGoing = new WeakSet()   // (a browser each: a Companion's round never holds this PC's back)
+// (A browser each — by its address, so two connections to one browser are one round: 2026-12-03, the owner: "Sometimes
+// it duplicates tabs" — two rounds over two connections opened 10. The round ends by closing a site's extra tabs no run
+// uses. Off: ADAL_SITE_TAB_BROWSER_KEY=0.)
+const roundGoing = new Set()   // (a browser each: a Companion's round never holds this PC's back)
 export async function ensureSiteTabs(browser, opts = {}) {
   if (process.env.ADAL_SITE_TAB_ONE_ROUND === '0' || !browser) return ensureSiteTabsNow(browser, opts)
-  if (roundGoing.has(browser)) return []
-  roundGoing.add(browser)
-  try { return await ensureSiteTabsNow(browser, opts) } finally { roundGoing.delete(browser) }
+  const key = browserKey(browser)
+  if (roundGoing.has(key)) return []
+  roundGoing.add(key)
+  try {
+    const opened = await ensureSiteTabsNow(browser, opts)
+    if (opened.length && process.env.ADAL_SITE_TAB_BROWSER_KEY !== '0') await oneTabPerSite(browser, opts).catch(() => {})
+    return opened
+  } finally { roundGoing.delete(key) }
 }
 async function ensureSiteTabsNow(browser, { log = (m) => console.log('[site-tabs] ' + m), sites = STANDING } = {}) {
   if (!siteTabsOn() || !browser) return []
@@ -198,12 +208,24 @@ let timer = null
 export function startSiteTabs() {
   if (!siteTabsOn() || timer) return
   const round = async () => {
+    // Closed by the person: nothing opens (personClosed.js) — not even a look that would start the browser.
+    try { if ((await import('./personClosed.js')).closedByPerson()) return } catch {}
     try { if ((await import('./runFocus.js')).held('the standing site tabs')) return } catch {}
     try { const b = await (await import('./browser.js')).getBrowser(); await (await import('./browser.js')).oneWindowOnly(b).catch(() => {}); await oneTabPerSite(b); await ensureSiteTabs(b); await restIdleTabs(b) } catch (e) { console.warn('[site-tabs]', e.message) }
   }
   setTimeout(round, 20000).unref?.()
   timer = setInterval(round, EVERY_MS)
   timer.unref?.()
+  // A person opened Adal Keep (the launcher) or pressed "Open window": the window with its 5 tabs AT ONCE, not at the
+  // next round (the owner, 2026-12-03: "when I open it, it should immediately open the Chrome"). Asked within the last
+  // 2 minutes when this program starts counts too. Off: ADAL_CLOSED_REST=0.
+  import('./personClosed.js').then(C => {
+    if (!C.closedRestOn()) return
+    let seen = Date.now() - C.openAskedAt() < 2 * 60e3 ? 0 : C.openAskedAt()
+    const look = () => { const at = C.openAskedAt(); if (at > seen) { seen = at; console.log('[site-tabs] a person opened Adal Keep: the robot window now'); round() } }
+    look()
+    setInterval(look, 1000).unref?.()
+  }).catch(() => {})
   console.log('[site-tabs] Musaned, Wafid, Enjaz, Tasheer and LMIS: one standing tab each (off: ADAL_SITE_TABS=0)')
 }
 

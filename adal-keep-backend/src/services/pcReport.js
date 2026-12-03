@@ -177,6 +177,9 @@ export async function buildReport(db, { version = () => null, cpuMs = 1000, now 
     errors: Object.values(st().groups).filter(g => g.today || g.yesterday).sort((a, b) => (a.last < b.last ? 1 : -1)).slice(0, 40)
       .map(({ day: d, ...g }) => ({ ...g, today: d === day ? g.today : 0 })),
     runs_failed: await badRuns(db, names, now),
+    // A freeze in the last 7 days (watchdog.js: the server stopped answering and was restarted), for Admin's alerts
+    // before the agency calls (the owner, 2026-12-03). Only its time and how long. Off: ADAL_REPORT_FREEZE=0.
+    ...(process.env.ADAL_REPORT_FREEZE !== '0' ? { freeze: await import('./pcHealth.js').then(p => { const f = p.lastFreeze?.(); return f ? { at: f.at, seconds: f.seconds ?? null } : null }).catch(() => null) } : {}),
     slow_steps: await slowSteps(db, names, now),
   }
 }

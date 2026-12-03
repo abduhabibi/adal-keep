@@ -173,6 +173,7 @@ app.use('/api', staffGuard)
 { const A = await import('./src/services/auditLog.js'); app.use('/api', A.auditMiddleware); app.get('/api/audit', A.auditRoute) }
 // "Open until" (services/openClock.js; off: ADAL_CLOCK=0): after the date and 3 grace days, view-only — no change on the server.
 { const C = await import('./src/services/openClock.js'); app.use('/api', C.viewOnlyGuard); app.use('/api', (await import('./src/routes/openClock.js')).default) }
+app.use('/api', (await import('./src/routes/idleSignOut.js')).default)   // sign out when nobody is at the PC (off: ADAL_IDLE_SIGNOUT=0)
 app.use('/api', (await import('./src/services/audit.js')).auditViews)   // who viewed / downloaded whose data
 app.use('/api', staffRolesRouter)
 // The big lists every page asks for: made once, kept until their tables change.

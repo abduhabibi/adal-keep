@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { IdleSignOutSetting } from '../components/IdleSignOut'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import PageHeader from '../components/shared/PageHeader'
@@ -308,6 +309,7 @@ export default function SettingsPage() {
       {tab === 'integrations' && <>
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned code"><MusanedCodesCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="EPRO signature"><EproSignatureCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Idle sign-out"><IdleSignOutSetting /></ErrorBoundary>}
       {!portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
       {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Photo refining keys"><AiKeysCard /></ErrorBoundary>}
       {!portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Telegram"><TelegramChannelCard /></ErrorBoundary>}

@@ -2,6 +2,7 @@ import CreatingBadge from '../CreatingBadge'
 import ChosenToasts from '../ChosenToasts'
 import AskCards from '../AskCards'
 import ClockLine from '../ClockLine'
+import IdleSignOut from '../IdleSignOut'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { rememberPlace, placePoster } from '../../lib/lastPlace'
@@ -206,6 +207,7 @@ export default function MainLayout() {
               <CreatingBadge />
               <ChosenToasts />
               <AskCards />
+              <IdleSignOut />
             </div>
           </main>
 

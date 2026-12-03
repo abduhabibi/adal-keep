@@ -13,7 +13,7 @@
 const ICON = (id, cls = 'ico') => `<svg class="${cls}"><use href="#${id}"/></svg>`
 const NAV = [
   { g: 'Run the business' },
-  { key: 'overview', label: 'Overview', icon: 'i-home', k: 'o' },
+  { key: 'overview', label: 'Overview', icon: 'i-home', k: 'o', ...(window.controlView ? { subs: [['overview', 'Overview'], ['control', 'Control room']] } : {}) },
   { key: 'work', label: 'Work', icon: 'i-tasks', k: 'w' },
   { key: 'agencies', label: 'Agencies', icon: 'i-building', k: 'a' },
   { key: 'fleet', label: 'PCs / Fleet', icon: 'i-monitor', k: 'p', subs: [['fleet', 'Fleet'], ...(window.problemsView ? [['problems', 'Problems']] : []), ...(window.codesView ? [['codes', 'Sign-in codes']] : []), ['health', 'Health']] },

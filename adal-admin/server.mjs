@@ -1317,6 +1317,8 @@ const REG = await import('./registry.mjs').then(r => r.registryApi({ dir: HERE, 
 if (REG) Object.assign(api, REG.routes)
 // Every day, the agencies past 21 days (day21.mjs): a banner and a list, until marked "paid / OK". Off: ADAL_ADMIN_DAY21=0.
 await import('./day21.mjs').then(m => Object.assign(api, m.day21Api({ dir: HERE, rest, mainAgencies }).routes)).catch(e => console.error('[day21] not working:', e.message))
+// The owner's control room (control.mjs): every agency's PCs, versions, backups, runs and usage on one screen. Off: ADAL_ADMIN_CONTROL_ROOM=0.
+await import('./control.mjs').then(m => Object.assign(api, m.controlApi({ rest, mainAgencies }).routes)).catch(e => console.error('[control room] not working:', e.message))
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost')
@@ -1480,7 +1482,7 @@ http.createServer(async (req, res) => {
     if (u.pathname === '/api/image') return await image(res, u.searchParams.get('path'))
     if (u.pathname === '/api/live') return HOME.live(req, res)
     // The page's own script and styles (public/shell.js, shell.css): nothing else is served from public/.
-    if (/^\/(shell\.(js|css)|problems\.js|day21\.js)$/.test(u.pathname)) {
+    if (/^\/(shell\.(js|css)|problems\.js|day21\.js|control\.js)$/.test(u.pathname)) {
       res.writeHead(200, { 'Content-Type': u.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8', 'Cache-Control': 'no-store' }).end(fs.readFileSync(path.join(HERE, 'public', u.pathname.slice(1))))
       return
     }

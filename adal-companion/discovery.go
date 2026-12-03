@@ -482,6 +482,10 @@ func keepFindingServer() {
 			continue
 		}
 	search:
+		// The saved address dead: searched at once, three ways side by side (findfast.go).
+		if healStep() || (findFastOn() && hostServer != "" && heal.fails > 0) {
+			continue
+		}
 		// The main PC said it from another address (its id, presence.go): there at once.
 		if u := mainFromPresence(); u != "" && u != strings.TrimRight(hostServer, "/") && !pingServer() {
 			switchToMainAt(u)

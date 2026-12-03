@@ -157,6 +157,30 @@ export function setMainURL(url) {
   pointCompanion(url || 'http://localhost:4000')
 }
 
+/**
+ * The main PC's instance and Windows computer name, kept while it answers (services/findMain.js): it is found by
+ * them when the router gives it another address. mainFacts() reads them, mainFacts({instance, host}) keeps them.
+ */
+export function mainFacts(set) {
+  const f = readFile()
+  if (set) {
+    if (set.instance) f.main_instance = String(set.instance).slice(0, 64)
+    if (set.host) f.main_host = String(set.host).slice(0, 64)
+    writeFile(f)
+  }
+  return { instance: f.main_instance || '', host: f.main_host || '' }
+}
+/** The main PC found at a new address (findMain.js): saved at once, its role and its key kept. */
+export function saveFoundMain(url) {
+  const f = readFile(), old = mainURL()
+  f.main_url = url
+  if (f.pc_key && f.pc_key_for === old) f.pc_key_for = url
+  f.changed_at = new Date().toISOString()
+  f.found_at = f.changed_at
+  writeFile(f)
+  if (f.mode !== 'companion') pointCompanion(url)
+}
+
 // The Companion on this PC sends scans to whatever companion.conf names.
 function pointCompanion(url) {
   const exe = path.join(INSTALL, process.platform === 'win32' ? 'adal-companion.exe' : 'adal-companion')

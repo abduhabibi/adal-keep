@@ -36,6 +36,9 @@ type mainIdentity struct {
 	// PCID: the main PC's permanent id (its data/sync-id.json pc_id): found by it
 	// on the office network whatever its address (presence.go).
 	PCID string `json:"pc_id,omitempty"`
+	// Instance and Host: its /api/health instance and Windows computer name (findfast.go).
+	Instance string `json:"instance,omitempty"`
+	Host     string `json:"host,omitempty"`
 }
 
 var (

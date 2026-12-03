@@ -240,8 +240,11 @@ export async function reconcileRole({ restart = false } = {}) {
   } else {
     const pcs = await node.roles.pcs()
     const h = pcs.find(p => p.pc_id === holder)
-    const url = presenceNow()?.urlsOf(holder)[0] || node.peerState.get(holder)?.url || (h?.lan?.[0] ? `http://${h.lan[0]}:${h.port || 4000}` : '') || mp.mainURL()
+    const fresh = presenceNow()?.urlsOf(holder)[0] || node.peerState.get(holder)?.url
+    const url = fresh || (h?.lan?.[0] ? `http://${h.lan[0]}:${h.port || 4000}` : '') || mp.mainURL()
     if (mp.isCompanion() && (mp.mainURL() === url || !url)) return
+    // Only its saved network address (maybe old) while the main PC answers where it was found (findMain.js): kept.
+    if (!fresh && mp.isCompanion() && (await import('../findMain.js').catch(() => null))?.mainWatch?.()?.answeredRecently?.()) return
     mp.setRole({ mode: 'companion', main_url: url, pc_key: readIdentity().key })
     console.log(`[sync] ${h?.name || holder} holds the main PC's role: this PC is a Companion with its own copy`)
   }

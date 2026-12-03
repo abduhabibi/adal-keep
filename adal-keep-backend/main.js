@@ -438,7 +438,7 @@ app.get('/api/system/automation-health', async (req, res) => {
 app.get('/api/health', (req, res) => {
   // role/instance let another PC check it is choosing a real main PC.
   // acting: an Adal Companion (the older Go kind) standing in for the main PC while it is away (services/standby).
-  res.json({ status: 'ok', role: isCompanion() ? 'companion' : isFollower() ? 'follower' : 'main', main_url: mainURL() || undefined, instance: instanceId(), ...(process.env.ADAL_ACTING_MAIN === '1' ? { acting: true, acting_since: process.env.ADAL_ACTING_SINCE || null } : {}) })
+  res.json({ status: 'ok', role: isCompanion() ? 'companion' : isFollower() ? 'follower' : 'main', main_url: mainURL() || undefined, instance: instanceId(), ...(process.env.ADAL_FIND_MAIN_FAST !== '0' ? { host: os.hostname() } : {}), ...(process.env.ADAL_ACTING_MAIN === '1' ? { acting: true, acting_since: process.env.ADAL_ACTING_SINCE || null } : {}) })
 })
 
 app.get('/api/dashboard', async (req, res) => {
@@ -1372,6 +1372,8 @@ initSystem().then(() => {
     // Every PC says who it is (its permanent id) every 5 s; the others find it by that, never by an old IP.
     // Sign-in codes from the one Adal number: every PC with a robot at a code page (codeRouter.js; off: ADAL_CODE_CENTRAL=0).
     import('./src/services/codeRouter.js').then(C => C.startCodeCentral(app.locals.db)).catch(e => console.warn('[codes]', e.message))
+    // The main PC moved to another address: found again within seconds (services/findMain.js; off: ADAL_FIND_MAIN_FAST=0).
+    import('./src/services/findMain.js').then(F => F.startMainWatch()).catch(e => console.warn('[main-pc]', e.message))
     import('./src/services/pcPresence.js').then(P => P.startOnThisPC({ port: () => Number(process.env.ADAL_ADVERTISE_PORT) || Number(PORT), role: () => (!notMainPC() && isMainRole() !== false ? 'main' : 'pc') })).catch(e => console.warn('[presence]', e.message))
     if (notMainPC() || isMainRole() === false) {
       // A Companion with its own copy: everything a person does happens here, at once;

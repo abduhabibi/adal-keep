@@ -258,7 +258,7 @@ export function useProfileFilters(profiles) {
   }, [profiles, stages])
 
   return {
-    rows, filterBar, sortBar, active: Object.values(f).some(Boolean), clear: () => setF(EMPTY),
+    rows, filterBar, sortBar, sort, setSort, dir, setDir, active: Object.values(f).some(Boolean), clear: () => setF(EMPTY),
     // Filters set below the search line (the journey step is shown above the list).
     activeCount: Object.entries(f).filter(([k, v]) => v && k !== 'step').length,
     step: f.step, setStep: (k) => setF(prev => ({ ...prev, step: prev.step === k ? '' : k })), stepCounts,

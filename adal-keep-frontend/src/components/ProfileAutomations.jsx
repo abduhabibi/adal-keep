@@ -86,16 +86,22 @@ const isRetry = (run) => run?.status === 'pending' && String(run.pause_reason ||
 const PHONE_VIEW = () => IN_PHONE_APP || phoneCloud() ||
   (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && innerWidth < 900)
 
+// The PC a run works on (its log's "ℹ️ Working on <PC>", worker.runJob) and the PC a run in line waits for ("Pressed on
+// <PC>"): its card says where (2026-12-03: "Waiting for the Musaned tick on DESKTOP-10RD4GN"). Off: adal-off "run-pc".
+const ranOn = (run) => off('run-pc') ? '' : [...(run?.log || [])].reverse().map(l => /^ℹ️ Working on (.+)$/u.exec(String(l?.msg || ''))?.[1]).find(Boolean) || ''
+const waitsFor = (run) => off('run-pc') ? '' : (/^Pressed on (.+)$/.exec(String(run?.pause_reason || ''))?.[1] || '')
 function describeRun(run) {
   if (!run) return ''
   const n = `Run #${run.id}`
+  const on = ranOn(run) ? ` on ${ranOn(run)}` : ''
   switch (run.status) {
-    case 'running': return `${n} is working in its own browser tab.`
+    case 'running': return `${n} is working in its own browser tab${on}.`
     case 'pending': return isRetry(run)
       ? `${n} is waiting to retry after a failed attempt.`
+      : waitsFor(run) ? `${n} is waiting for ${waitsFor(run)}'s robots — it starts there by itself.`
       : `${n} is waiting in line and starts by itself when a slot frees.`
     case 'paused': return PAUSE_TEXT[reasonKey(run.pause_reason)]
-      ? `${n} is ${PAUSE_TEXT[reasonKey(run.pause_reason)]}.`
+      ? `${n} is ${PAUSE_TEXT[reasonKey(run.pause_reason)]}${on}.`
       : `${n} is paused: ${run.pause_reason || 'no reason given'}`
     case 'done': return `${n} is complete.`
     case 'cancelled': return `${n} was cancelled.`

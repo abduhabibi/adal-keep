@@ -1326,6 +1326,23 @@ const REG = await import('./registry.mjs').then(r => r.registryApi({ dir: HERE, 
 if (REG) Object.assign(api, REG.routes)
 // Every day, the agencies past 21 days (day21.mjs): a banner and a list, until marked "paid / OK". Off: ADAL_ADMIN_DAY21=0.
 await import('./day21.mjs').then(m => Object.assign(api, m.day21Api({ dir: HERE, rest, mainAgencies }).routes)).catch(e => console.error('[day21] not working:', e.message))
+// The months given to each agency (months.mjs): "Add N days" in Plans and the day-21 "Paid / OK" are written to the
+// record too (after they worked; a failed record never undoes them). Off: ADAL_ADMIN_MONTHS_RECORD=0.
+await import('./months.mjs').then(m => {
+  const M = m.monthsApi({ rest })
+  Object.assign(api, M.routes)
+  const after = (key, rec) => { const fn = api[key]; if (fn) api[key] = async (q, b) => { const out = await fn(q, b); try { const r = rec(b || {}, out); if (r) await M.recordQuietly(r) } catch {} return out } }
+  const uuid = (s) => /^[0-9a-f-]{36}$/i.test(String(s || ''))
+  after('POST /api/plans/save', (b) => Number(b.add_paid_days) > 0 && { pc_number: b.pc, agency_id: uuid(b.agency) ? b.agency : null, days: b.add_paid_days, note: `${b.add_paid_days} paid days added`, source: 'admin' })
+  after('POST /api/day21/mark', (b, out) => out?.ok && { pc_number: /^\d{6}$/.test(String(b.pc || '')) ? b.pc : null, agency_id: uuid(b.pc) ? b.pc : null, days: out.mark.days, note: out.mark.note || 'Paid / OK (day 21)', source: 'day21' })
+}).catch(e => console.error('[months] not working:', e.message))
+// The owner's control room (control.mjs): every agency's PCs, versions, backups, runs and usage on one screen. Off: ADAL_ADMIN_CONTROL_ROOM=0.
+await import('./control.mjs').then(async m => {
+  const C = m.controlApi({ rest, mainAgencies })
+  Object.assign(api, C.routes)
+  // The owner's daily Telegram report and the alerts (report.mjs). Off: ADAL_ADMIN_DAILY_REPORT=0 / ADAL_ADMIN_ALERTS=0.
+  await import('./report.mjs').then(r => { const R = r.reportApi({ dir: HERE, room: C.room }); Object.assign(api, R.routes); R.start() }).catch(e => console.error('[report] not working:', e.message))
+}).catch(e => console.error('[control room] not working:', e.message))
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost')
@@ -1489,7 +1506,7 @@ http.createServer(async (req, res) => {
     if (u.pathname === '/api/image') return await image(res, u.searchParams.get('path'))
     if (u.pathname === '/api/live') return HOME.live(req, res)
     // The page's own script and styles (public/shell.js, shell.css): nothing else is served from public/.
-    if (/^\/(shell\.(js|css)|problems\.js|day21\.js)$/.test(u.pathname)) {
+    if (/^\/(shell\.(js|css)|problems\.js|day21\.js|control\.js)$/.test(u.pathname)) {
       res.writeHead(200, { 'Content-Type': u.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8', 'Cache-Control': 'no-store' }).end(fs.readFileSync(path.join(HERE, 'public', u.pathname.slice(1))))
       return
     }

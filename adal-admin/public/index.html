@@ -170,6 +170,7 @@
   <div class="brand"><i>A</i> Adal Keep Admin</div>
   <div class="tabs">
     <button data-tab="work" class="on"><span class="ic"><svg class="ico"><use href="#i-home"/></svg></span>Home</button>
+    <button data-tab="control"><span class="ic"><svg class="ico"><use href="#i-chart"/></svg></span>Control room</button>
     <button data-tab="setup"><span class="ic"><svg class="ico"><use href="#i-star"/></svg></span>Setup</button>
     <button data-tab="agencies"><span class="ic"><svg class="ico"><use href="#i-building"/></svg></span>Agencies</button>
     <button data-tab="inbox"><span class="ic"><svg class="ico"><use href="#i-chat"/></svg></span>Inbox</button>
@@ -208,6 +209,7 @@
 <div id="toast"></div>
 <script src="/problems.js"></script>
 <script src="/codes.js"></script>
+<script src="/control.js"></script>
 <script src="/shell.js"></script>
 <script src="/day21.js"></script>
 <script>
@@ -1406,6 +1408,7 @@ function showTable() {
   // Overview, Robots, Releases: public/shell.js
   if (window.SHELL?.has(tab)) return SHELL.view(tab)
   if (tab === 'work') return workTable()
+  if (tab === 'control') return window.controlView ? controlView() : ($('#table').innerHTML = '<p class="muted">Control room not loaded.</p>')
   if (tab === 'setup') return setupView()
   if (tab === 'agents') return agentsView()
   if (tab === 'ceos') return ceosView()

@@ -23,6 +23,16 @@ router.get('/reports/summary', async (req, res) => {
     res.set('Cache-Control', 'no-store').json(await summary(db, { months: req.query.months, may_money: may }))
   } catch (e) { fail(res, e) }
 })
+// Recent: who did what, newest first (services/recentActivity.js). Only a role with "see reports". Off: ADAL_REPORTS_RECENT=0.
+router.get('/reports/recent', async (req, res) => {
+  try {
+    const R = await import('../services/recentActivity.js'), db = req.app.locals.db
+    await R.mayRecent(db, req)
+    const out = await R.recent(db, req.query)
+    if (req.query.people === '1') out.people = await R.people(db)
+    res.set('Cache-Control', 'no-store').json(out)
+  } catch (e) { fail(res, e) }
+})
 router.get('/excel/on', (req, res) => res.json({ on: excelOn() }))
 router.post('/excel/export', (req, res) => {
   try {

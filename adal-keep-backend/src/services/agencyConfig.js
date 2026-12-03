@@ -41,7 +41,7 @@ export const FEATURE_SWITCHES = [
   // agency since 2026-11-23, whatever the record says (off only by ADAL_COMPANION_FULL=0 / the tower).
   { key: 'companion_full', title: 'Companions keep a full copy (work with Main off)', on: true },
 ]
-const PERMS = ['delete_profiles', 'edit_templates', 'run_robots', 'change_settings', 'manage_staff', 'export_backup', ...(process.env.ADAL_MONEY !== '0' ? ['see_money'] : [])]
+const PERMS = ['delete_profiles', 'edit_templates', 'run_robots', 'change_settings', 'manage_staff', 'export_backup', ...(process.env.ADAL_MONEY !== '0' ? ['see_money'] : []), ...(process.env.ADAL_REPORTS_RECENT !== '0' ? ['see_reports'] : [])]
 const str = (v, max) => (v == null ? null : String(v).trim().slice(0, max) || null)
 
 /** A record from Supabase (or from Admin's form) → only the fields we know, each cleaned. */

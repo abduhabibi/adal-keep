@@ -216,7 +216,13 @@ func (u *updater) fromLan() error {
 }
 
 // waitForRuns: not while a run works (10 minutes at most: a run is never longer). Replaced in tests.
+// Nor while this PC's own Adal Robots has a run working or waiting for a person (its /health "running"): however long —
+// the server's swap ends them (2026-12-03, Yusra's PC: a peer update ended a run waiting at Musaned's pre-check).
+// Off: ADAL_UPDATE_WAITS_ROBOTS=0.
 var waitForRuns = func(quit <-chan struct{}) bool {
+	if !waitOwnRobots(quit) {
+		return false
+	}
 	for end := time.Now().Add(10 * time.Minute); mainRuns.Load() > 0 && time.Now().Before(end); {
 		select {
 		case <-quit:
@@ -311,7 +317,34 @@ func readServerMark(root string) (m serverMark) {
 }
 
 // followServer: server\ becomes release m (the one Main runs).
+// ownRobotsBusy: replaced in tests.
+var ownRobotsBusy = robotsRunHere
+
+// waitOwnRobots: until this PC's own robots have no run working or waiting (false: asked to stop meanwhile).
+func waitOwnRobots(quit <-chan struct{}) bool {
+	if os.Getenv("ADAL_UPDATE_WAITS_ROBOTS") == "0" {
+		return true
+	}
+	said := false
+	for ownRobotsBusy() {
+		if !said {
+			log.Printf("update: a run works or waits for a person in this PC's robots — the update waits until it ends")
+			said = true
+		}
+		select {
+		case <-quit:
+			return false
+		case <-time.After(5 * time.Second):
+		}
+	}
+	return true
+}
+
 func (s *standbyRunner) followServer(u *updater, m *releaseManifest, env *envelope) error {
+	// (Every way the server is replaced: never under a run of this PC's own robots.)
+	if !waitOwnRobots(u.quit) {
+		return errors.New("stopping")
+	}
 	if len(m.AppFiles) == 0 || !fullCopyAllowed(s.root) || standbyActing() {
 		return nil
 	}

@@ -389,11 +389,12 @@ export async function robotsRunning(env = process.env) {
 async function busyNow(db) {
   let running = 0, waiting = 0
   try { const { runsWorking } = await import('../services/busy.js'); running = runsWorking() } catch {}
-  running += await robotsRunning()
+  const robots = await robotsRunning()
+  running += robots
   try { if (db) waiting = Number((await withTimeout(db('automation_queue').where('status', 'pending').count({ c: '*' }).first(), 5000, null))?.c || 0) } catch {}
   // A move from another system (Transitions) is lost by a restart: the update waits for it too.
   try { if ((await import('../services/transition.js')).transitionRunning()) running++ } catch {}
-  return { running, waiting, busy: running > 0 || waiting > 0 }
+  return { running, waiting, robots, busy: running > 0 || waiting > 0 }
 }
 
 /**
@@ -405,8 +406,13 @@ export function holdForRuns(busy, since, now = Date.now(), limit = RUN_LIMIT_MS)
   if (!busy) return { wait: false, since: 0, waited: 0 }
   const from = since || now
   const waited = now - from
+  // A run of Adal Robots working or waiting for a person (a Save, the pre-check, the tick): the update waits for it,
+  // however long — a restart would end it (2026-12-03, Yusra's PC: a peer update ended a run waiting at the pre-check).
+  // Off: ADAL_UPDATE_WAITS_ROBOTS=0 (10 minutes at most, as before).
+  if (busy === 'robots' && process.env.ADAL_UPDATE_WAITS_ROBOTS !== '0') return { wait: true, since: from, waited }
   return { wait: waited < limit, since: from, waited }
 }
+const busyOf = (b) => b.robots > 0 ? 'robots' : b.busy
 
 /**
  * What the last automatic install did, kept in data/update-state.json: an install that the server's
@@ -456,7 +462,7 @@ async function autoUpdate(db, result) {
   // A release that failed waits 2 hours (a cut download: 15 minutes, it goes on from where it stopped).
   if (sha && sha === autoState.failedSha && Date.now() - autoState.failedAt < (autoState.failedDownload ? 15 * 60 * 1000 : 2 * 3600 * 1000)) return
   const b = await busyNow(db)
-  const hold = holdForRuns(b.busy, autoState.waitingSince)
+  const hold = holdForRuns(busyOf(b), autoState.waitingSince)
   autoState.waitingSince = hold.since
   const waited = hold.waited
   if (hold.wait) {
@@ -506,7 +512,7 @@ export async function autoRollback(reason) {
   try {
     for (let since = 0; ;) {
       const b = await busyNow(dbOf())
-      const h = holdForRuns(b.busy, since)
+      const h = holdForRuns(busyOf(b), since)
       if (!h.wait) break
       since = h.since
       await new Promise(r => setTimeout(r, 30_000))
@@ -589,7 +595,7 @@ async function peerTick(db) {
   await P.peerStep({
     peers: async () => (await import('../services/remoteBrowsers.js')).deviceDoors(),
     mine: async () => installedRelease(await getInstalled(), L.current()?.manifest),
-    busy: async () => { const h = holdForRuns((await busyNow(db)).running > 0, peerSince); peerSince = h.since; return h.wait },
+    busy: async () => { const b = await busyNow(db), h = holdForRuns(b.robots > 0 ? busyOf(b) : b.running > 0, peerSince); peerSince = h.since; return h.wait },
     apply: async (dir) => {
       updateNotice.applying = true; updateNotice.applyingSince = new Date().toISOString()
       try { return await applyLocalRelease(dir) } finally { updateNotice.applying = false }
@@ -1036,7 +1042,7 @@ async function handleApplyLocal(req, res) {
     const force = ['1', 'true', 'yes'].includes(String(req.body?.force ?? req.query?.force ?? '').toLowerCase())
     // Not while a run works (10 minutes at most, as every update); force: at once.
     for (let since = 0; !force && !['1', 'true'].includes(String(req.body?.now ?? ''));) {
-      const h = holdForRuns((await busyNow(dbOf())).running > 0, since)
+      const b0 = await busyNow(dbOf()), h = holdForRuns(b0.robots > 0 ? busyOf(b0) : b0.running > 0, since)
       if (!h.wait) break
       since = h.since
       await new Promise(r => setTimeout(r, 5000))

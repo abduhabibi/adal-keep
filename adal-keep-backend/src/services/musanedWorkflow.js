@@ -2561,7 +2561,7 @@ async function logOutInNewTab(page, ctx) {
   // In the same browser space as the run (another space is another account).
   const tab = await page.browserContext().newPage().catch(() => newRunTab(page.browser()))
   try {
-    await tab.setViewport({ width: 1366, height: 900 }).catch(() => {})
+    if (!(await import('./browser.js').then(B => B.fitScreenOn()).catch(() => false))) await tab.setViewport({ width: 1366, height: 900 }).catch(() => {})
     await tab.goto(DASHBOARD_URL, { waitUntil: 'domcontentloaded', timeout: 45000 })
     left = await pressLogout(tab)
   } catch (e) { log(ctx, `the new tab could not log out: ${e.message}`, 'warn') }

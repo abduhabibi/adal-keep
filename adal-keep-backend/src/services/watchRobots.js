@@ -119,7 +119,7 @@ export async function openRobotWindow(browser, runId = null) {
     const { windowId } = await c.send('Browser.getWindowForTarget')
     await c.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } }).catch(() => {})
     const { bounds } = await c.send('Browser.getWindowBounds', { windowId }).catch(() => ({}))
-    if (bounds && (bounds.left < -10000 || bounds.top < -10000)) await c.send('Browser.setWindowBounds', { windowId, bounds: { left: 40, top: 20, width: 1366, height: 860 } }).catch(() => {})
+    if (bounds && (bounds.left < -10000 || bounds.top < -10000)) { const B = await import('./browser.js'); await c.send('Browser.setWindowBounds', { windowId, bounds: B.onScreen() }).catch(() => {}); await B.fitWindow(c, windowId) }
     await c.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } }).catch(() => {})
     await page.bringToFront().catch(() => {})
     return { ok: true, tab: own ? 'run' : 'site', url: page.url().slice(0, 80) }

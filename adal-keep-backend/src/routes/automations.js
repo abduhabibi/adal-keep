@@ -552,6 +552,18 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
       if (pressedOn) accountContext.pressed_pc = req.pcAccess.id   // (its id: pressedPC.js finds its computer name by it)
     }
 
+    // Ordered from a phone: the strongest idle PC with robots up and its window open does it (phoneRuns.js; off:
+    // ADAL_PHONE_TO_STRONGEST=0). Nobody open: the phone is told so, and the run waits.
+    let phoneLine = ''
+    try {
+      const P = await import('../services/phoneRuns.js')
+      if (!pressedOn && P.phoneRunsOn() && P.fromPhone(req) && (await import('../services/worker.js')).runWherePressed()) {
+        const pc = await P.choosePC()
+        if (pc) { pressedOn = pc.name; accountContext.pressed_by = 'phone'; phoneLine = `Running on ${pc.name}` }
+        else phoneLine = P.NOBODY_LINE
+      }
+    } catch (e) { console.warn('[phone-run] no PC chosen:', e.message) }
+
     // "Run it on this PC" (pinned: true): no other PC is chosen for it (selfAssign) — the PC whose window started it.
     if (req.body?.pinned === true) { accountContext.placed = 1; if (!accountContext.on_device) accountContext.on_main = true }
 
@@ -581,8 +593,9 @@ router.post('/profiles/:profileId/automations/:workflowId/start', async (req, re
 
     // Start it now if a slot is free; otherwise it waits in line and starts by
     // itself. Either way the answer says which, before the browser does anything.
+    if (phoneLine) await db('automation_queue').where('id', mainId).update({ log: JSON.stringify([{ ts: Date.now(), level: 'info', msg: `📱 ${phoneLine}` }]) }).catch(() => {})
     const s = await dispatchRun(db, runId)
-    res.json({ ok: true, runId, resumed: false, ...s, members: 1 + group.length, skipped, message: runMessage(runId, s, s.state === 'running' ? 'started' : 'queued') + (group.length ? (workflowId === 'tasheer_schedule' ? ` One Tasheer group appointment for ${1 + group.length}.` : ` One certificate for ${1 + group.length}.`) : '') + (accountContext.on_device ? ' It works in Adal Browser on this PC.' : ''), on_device: !!accountContext.on_device })
+    res.json({ ok: true, runId, resumed: false, ...s, members: 1 + group.length, skipped, ...(phoneLine ? { pc: pressedOn || null, phone_line: phoneLine } : {}), message: (phoneLine ? `${phoneLine}. ` : '') + runMessage(runId, s, s.state === 'running' ? 'started' : 'queued') + (group.length ? (workflowId === 'tasheer_schedule' ? ` One Tasheer group appointment for ${1 + group.length}.` : ` One certificate for ${1 + group.length}.`) : '') + (accountContext.on_device ? ' It works in Adal Browser on this PC.' : ''), on_device: !!accountContext.on_device })
   } catch (e) { res.status(e.status || 500).json({ error: e.message, ...(e.feature ? { feature: e.feature, plan: e.plan } : {}) }) }
 })
 

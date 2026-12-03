@@ -1262,7 +1262,7 @@ func startSelfUpdate(root string) *updater {
 		addRobotRoutes(mux, root) // the main PC's robots in this PC's Adal Browser (robot.go)
 		addPeerRoutes(mux, root)  // its copy and server for the other Companions (peers.go)
 		go http.Serve(ln, mux)
-		go announceRobot()
+		go announceRobot(root)
 		watchRobotWindow(root) // headless or out of sight → the one open window (robot_window.go)
 		go probeNetwork()
 	} else {

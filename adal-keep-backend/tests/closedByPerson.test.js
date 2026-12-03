@@ -44,7 +44,7 @@ test('closed by the person: no browser starts, no run starts — until a person 
   assert.equal(await W.claimNextJob(db), null, 'no run starts while closed')
   assert.equal(await W.claimNextJob(db), null)
   const log = JSON.parse((await db('automation_queue').first()).log)
-  assert.equal(log.filter(l => /Open Adal Keep to continue/.test(l.msg)).length, 1, 'said once')
+  assert.equal(log.filter(l => /Open Adal Keep (on a PC )?to continue/.test(l.msg)).length, 1, 'said once')
   assert.equal((await db('automation_queue').first()).status, 'pending')
   // Adal Keep's own close (a restart, the self-test) is not the person's.
   C.personOpens(); C.closingByUs(); assert.ok(C.closedByUsLately())

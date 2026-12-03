@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import PageHelp from '../PageHelp'
 import FileTray from '../FileTray'
 import { useLocation, useNavigate } from 'react-router-dom'
 import api from '../../services/api'
@@ -170,6 +171,8 @@ export default function Navbar({ onMenuClick, capturedFiles, setCapturedFiles })
 
           <LanguageSwitch />
 
+          {/* The page's help (components/PageHelp.jsx; off: ?adal_off=pagehelp). */}
+          <PageHelp />
           <InboxButton />
 
           {/* Notification Bell with Duplicate Warning */}

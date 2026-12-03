@@ -86,7 +86,7 @@ test('the three ready roles; employees from before are Admins and can do everyth
   assert.deepEqual(data.roles.map(r => r.name), ['Admin', 'Office', 'Data entry'])
   const [admin, off, entry] = data.roles
   assert.ok(Object.values(admin.perms).every(Boolean))
-  assert.deepEqual(off.perms, { delete_profiles: false, edit_templates: false, run_robots: true, change_settings: false, manage_staff: false, export_backup: true })
+  assert.deepEqual(off.perms, { delete_profiles: false, edit_templates: false, run_robots: true, change_settings: false, manage_staff: false, export_backup: true, ...(process.env.ADAL_MONEY !== '0' ? { see_money: false } : {}) })
   assert.ok(Object.values(entry.perms).every(v => v === false))
   assert.equal(admin.members, 2)
   const emps = (await o.call('GET', '/employees')).data

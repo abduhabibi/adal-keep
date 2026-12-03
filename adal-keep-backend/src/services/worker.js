@@ -13,6 +13,7 @@
  *      Permanent errors (LMIS "not in pool" and the like) are not retried.
  */
 
+import { viewOnlyNow } from './openClock.js'
 import { robotsInApp, IN_LINE } from './robotsInApp.js'
 import fs from 'fs'
 import os from 'os'
@@ -887,6 +888,8 @@ export const WAIT_REASONS = ['Retry %', 'Waiting for %']
  */
 export function readyJobsQuery(db) {
   const now = new Date().toISOString()
+  // View-only ("Open until" passed, services/openClock.js): no new run starts; one already working finishes.
+  if (viewOnlyNow(db)) return db('automation_queue').whereRaw('1 = 0')
   return db('automation_queue')
     .where('status', 'pending')
     .where(function () {

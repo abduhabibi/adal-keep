@@ -994,8 +994,14 @@ export async function chatMessages(key, id, limit = 40) {
   const list = await chat.fetchMessages({ limit: Math.min(Math.max(Number(limit) || 40, 1), 200) })
   return { id: chatId(id), name: chat.name || '', messages: list.map(msgView) }
 }
+/** View-only ("Open until" passed, services/openClock.js): nothing is sent, by a person or by itself. */
+async function notViewOnly(db = null) {
+  const C = await import('./openClock.js')
+  if (C.viewOnlyNow(db)) throw Object.assign(new Error(C.VIEW_ONLY_ERROR), { status: 403, view_only: true })
+}
 /** A text message to a chat. */
 export async function sendText(key, id, text) {
+  await notViewOnly()
   needMessages()
   const t = String(text ?? '').trim()
   if (!t) throw Object.assign(new Error('Type a message first'), { status: 400 })
@@ -1128,6 +1134,7 @@ export function prerender(keys, make) {
 }
 
 export async function sendCV(db, key, profileId, agentIds, by = '', from = '') {
+  await notViewOnly(db)
   const c = ready(key)
   await shim(c) // also after WhatsApp reloaded its page
   const { default: wweb } = await import('whatsapp-web.js')

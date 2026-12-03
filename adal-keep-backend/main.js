@@ -171,6 +171,8 @@ app.use(attachAuth)
 app.use('/api', staffGuard)
 // Who changed or deleted what (services/auditLog.js; off: ADAL_AUDIT_LOG=0): names of the fields only, never values.
 { const A = await import('./src/services/auditLog.js'); app.use('/api', A.auditMiddleware); app.get('/api/audit', A.auditRoute) }
+// "Open until" (services/openClock.js; off: ADAL_CLOCK=0): after the date and 3 grace days, view-only — no change on the server.
+{ const C = await import('./src/services/openClock.js'); app.use('/api', C.viewOnlyGuard); app.use('/api', (await import('./src/routes/openClock.js')).default) }
 app.use('/api', (await import('./src/services/audit.js')).auditViews)   // who viewed / downloaded whose data
 app.use('/api', staffRolesRouter)
 // The big lists every page asks for: made once, kept until their tables change.
@@ -1384,7 +1386,8 @@ initSystem().then(() => {
     import('./src/services/agencyConfig.js').then(async C => { const cl = await import('./src/services/chatCloud.js'); C.startAgencyConfigWatch(app.locals.db, (m, p, o) => m === 'POST' ? cl.cloudCall(app.locals.db, m, p, o) : cl.cloudCall(app.locals.db, m, p, undefined, o), () => cl.cloudAgencyId(app.locals.db)) }).catch(e => console.warn('[config]', e.message)) // the agency's config record from Adal (flag)
     startAppointmentWatcher(app.locals.db) // Tasheer / Wafid appointments: a reminder the day before
     startCloudSync(app.locals.db)      // the online copy phones use when this PC is off
-    import('./src/services/userLogin.js').then(m => m.startUserLogin(app.locals.db)).catch(() => {})   // the sign-ins online, this PC's addresses
+    import('./src/services/userLogin.js').then(m => m.startUserLogin(app.locals.db)).catch(() => {})
+    Promise.all([import('./src/services/openClock.js'), import('./src/routes/openClock.js')]).then(([C, R]) => { let list = []; const look = () => R.pcs().then(p => { list = p }); look(); setInterval(look, 60000).unref?.(); C.startClock(app.locals.db, () => list) }).catch(() => {})   // Adal's open-until date   // the sign-ins online, this PC's addresses
     startLiveChannel(app.locals.db)    // phones ↔ this PC, instant (Supabase Realtime)
     startWorker(db)               // runs queued jobs, each in its own tab
     if (ROBOTS_HERE) import("./src/services/transition.js").then(m => m.resumeTransitions(db)).catch(() => {})            // a move cut off by a restart goes on

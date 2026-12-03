@@ -36,11 +36,14 @@ function askMainLater() {
 }
 
 router.get('/backup', async (req, res) => {
+  const S = await import('../services/backupStatus.js')
   if (isFollower()) {
-    try { const j = await onMain('GET', '/backup'); return res.json({ progress: j.progress || {}, on_main: true, queued: !!forMain }) }
-    catch { return res.json({ progress: {}, on_main: true, queued: !!forMain }) }
+    // The backups are another office PC's: its status line (kept for when it is off), never the connect steps.
+    try { const j = await onMain('GET', '/backup'); return res.json({ progress: j.progress || {}, on_main: true, queued: !!forMain, ...(S.statusLineOn() ? { status: S.keepMainStatus(j.status) || S.lastMainStatus() } : {}) }) }
+    catch { return res.json({ progress: {}, on_main: true, queued: !!forMain, ...(S.statusLineOn() ? { status: S.lastMainStatus() } : {}) }) }
   }
-  res.json(onThisPC(req) || fromCompanion(req) ? { ...getConfig(), progress } : { progress })
+  const status = S.statusLineOn() ? { status: S.statusOf(getConfig(), { here: onThisPC(req) }) } : {}
+  res.json(onThisPC(req) || fromCompanion(req) ? { ...getConfig(), progress, ...status } : { progress, ...status })
 })
 router.post('/backup/settings', here, (req, res) => { try { res.json(saveConfig(req.body || {})) } catch (e) { fail(res, e) } })
 router.get('/backup/bot', here, async (req, res) => { try { res.json(await botInfo()) } catch (e) { fail(res, e) } })

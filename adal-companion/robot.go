@@ -372,7 +372,15 @@ func robotPipe(w http.ResponseWriter, r *http.Request, path string) {
 		return
 	}
 	done := make(chan struct{}, 2)
-	go func() { io.Copy(back, io.MultiReader(bufReader(buf), front)); done <- struct{}{} }()
+	go func() {
+		in := io.MultiReader(bufReader(buf), front)
+		if noResizeOn() { // no size set on this PC's window from another PC (nosize.go)
+			copyNoSize(back, in)
+		} else {
+			io.Copy(back, in)
+		}
+		done <- struct{}{}
+	}()
 	go func() { io.Copy(front, back); done <- struct{}{} }()
 	<-done
 	front.Close()

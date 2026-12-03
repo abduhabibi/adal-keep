@@ -43,6 +43,7 @@ import { useCan } from '../lib/staffPerms'
 import { ProfileWarnings, SameGirl } from '../components/ProfileChecks'
 import GirlPanel from '../components/GirlPanel'
 import ArrivedBar from '../components/ArrivedBar'
+import { isArrivedHere } from '../lib/arrived'
 import { gw } from '../lib/girlWords'
 import { off } from '../lib/offSwitch'
 import ErrorBoundary from '../components/shared/ErrorBoundary'
@@ -225,8 +226,9 @@ export default function ProfileDetailPage() {
 
   // Photo and Full Body Photo first; a missing one sits outside the fold, always in view.
   const orderedFields = photosFirst(fields)
-  const gapNames = missingPhotos(fields)
-  const miss = missingNow(profile, fields, step?.key, id)
+  const gapNames = isArrivedHere(id) ? [] : missingPhotos(fields)
+  // Arrived (lib/arrived.js): nothing is asked of her any more.
+  const miss = isArrivedHere(id) ? { files: [], texts: [] } : missingNow(profile, fields, step?.key, id)
   const missFields = orderedFields.filter(f => miss.files.includes(f.name) || gapNames.includes(f.name))
   const restFiles = orderedFields.filter(f => !miss.files.includes(f.name) && !gapNames.includes(f.name) && (!needFiles || needFiles.includes(f.name)))
   const fieldCard = (field) => (

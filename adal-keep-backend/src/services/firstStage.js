@@ -102,6 +102,9 @@ export async function pushFirstStage(db, { log = console.log } = {}) {
     .where(q => q.whereNull('musaned_stage').orWhere('musaned_stage', ''))
     .select('id', 'full_name', 'broker_id', 'religion', 'marital_status', 'musaned_stage', 'chosen_at', 'photo_path',
       'passport_number', 'phone_number', 'date_of_birth', 'nationality', 'gender', 'contract_number', 'visa_number', 'employer_id')
+  // An arrived girl (services/girlTracker.js; off: ADAL_ARRIVED=0): nothing more to do for her.
+  const arrived = await (await import('./girlTracker.js')).arrivedIds(db)
+  if (arrived.size) for (let i = profiles.length - 1; i >= 0; i--) if (arrived.has(Number(profiles[i].id))) profiles.splice(i, 1)
   if (!profiles.length) return done
   const ids = profiles.map(p => p.id)
   const hasCv = await withCvIds(db, ids)

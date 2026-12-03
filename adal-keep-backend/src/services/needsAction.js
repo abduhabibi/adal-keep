@@ -93,7 +93,9 @@ export async function needsActionToday(db, now = new Date()) {
     runs.get(r.profile_id)[r.workflow_id] = r
   }
   const list = []
+  const arrived = await (await import('./girlTracker.js')).arrivedIds(db)   // arrived: nothing needed of her (off: ADAL_ARRIVED=0)
   for (const p of profiles) {
+    if (arrived.has(Number(p.id))) continue
     const items = itemsFor(p, byId.get(p.id) || {}, runs.get(p.id) || {}, now)
     // country: her destination, for the top bar's country filter (empty: Saudi Arabia there).
     if (items.length) list.push({ profile_id: p.id, name: p.full_name || `#${p.id}`, country: p.destination_country || '', items, overdue: items.some(i => i.overdue) })

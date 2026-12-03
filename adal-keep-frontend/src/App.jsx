@@ -26,6 +26,7 @@ const OfficePage = lazyPage(() => import('./pages/OfficePage'))
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'))
 const WhatsAppSentPage = lazyPage(() => import('./pages/WhatsAppSentPage'))
 const WhatsAppSendPage = lazyPage(() => import('./pages/WhatsAppSendPage'))
+const ReportsPage = lazyPage(() => import('./pages/ReportsPage'))   // the reports page (off: ADAL_REPORTS=0 / ?adal_off=reports)
 const WhatsAppLinkPage = lazyPage(() => import('./pages/WhatsAppLinkPage'))
 const WhatsAppChatsPage = lazyPage(() => import('./pages/WhatsAppChatsPage'))
 const NotificationsPage = lazyPage(() => import('./pages/NotificationsPage'))
@@ -209,6 +210,7 @@ function Inside() {
             <Route path="settings" element={page(SettingsPage)} />
             <Route path="whatsapp-sent" element={page(WhatsAppSentPage)} />
             <Route path="whatsapp-send" element={page(WhatsAppSendPage)} />
+            <Route path="reports" element={page(ReportsPage)} />
             <Route path="whatsapp" element={page(WhatsAppLinkPage)} />
             <Route path="whatsapp/chats" element={page(WhatsAppChatsPage)} />
             <Route path="whatsapp/chats/:id" element={page(WhatsAppChatsPage)} />

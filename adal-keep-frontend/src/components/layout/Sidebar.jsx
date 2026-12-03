@@ -5,6 +5,7 @@ import BrowsersSection from '../BrowsersSection'
 import { onPhone, onCompanionOnline } from '../../lib/phoneMode'
 import { inCompanion } from '../../lib/companionOnline'
 import Icon from '../shared/Icon'
+import { off } from '../../lib/offSwitch'
 
 export const links = [
   {
@@ -77,6 +78,13 @@ export const whatsappLink = {
   get to() { return waPageOn() ? '/whatsapp-send' : '/whatsapp-sent' },
   label: 'WhatsApp',
   icon: <Icon name="whatsapp" />,
+}
+
+/** Reports (pages/ReportsPage.jsx). Off: ?adal_off=reports (no entry). */
+export const reportsLink = {
+  to: '/reports',
+  label: 'Reports',
+  icon: <Icon name="chart" />,
 }
 
 export const settingsLink = {
@@ -166,7 +174,7 @@ export default function Sidebar({ isOpen, onToggle, collapsed: narrowWanted, onT
           ))}
 
           <div className={`pt-3 mt-3 border-t ak-side-sep space-y-1 ${collapsed ? 'px-0' : ''}`}>
-            {!onPhone() && [whatsappLink, historyLink].map(link => (
+            {!onPhone() && [whatsappLink, historyLink, ...(off('reports') ? [] : [reportsLink])].map(link => (
               <NavLink key={link.to} to={link.to}
                 onClick={() => { if (window.innerWidth < 768) onToggle() }}
                 className={({ isActive }) => { const base = getLinkClass({ isActive }); return collapsed ? `${base} justify-center px-0` : base }}

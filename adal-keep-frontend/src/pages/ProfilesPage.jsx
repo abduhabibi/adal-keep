@@ -28,6 +28,8 @@ import { checkOn } from '../lib/profileChecksOn'
 import { profileWarnings } from '../lib/profileChecks'
 import { StatusSweepButton, CheckedAt } from '../components/StatusSweep'
 import { waPageOn } from '../lib/waPage'
+import ExcelButton from '../components/ExcelButton'
+import ExcelImport from '../components/ExcelImport'
 import { FIRST, AFTER, READY, afterInOrder, phaseOf as phaseFrom, inWaitingPhase, stepMarks, needsCvFirst } from '../lib/phase'
 import { shows } from '../lib/stageActions'
 import { useDestination, goesTo } from '../lib/destination'
@@ -253,6 +255,10 @@ export default function ProfilesPage() {
         {!flat && <MusanedStageCounts />}
         <div className="flex flex-wrap items-center gap-2">
         {/* The same profiles by status, drag a card to change it (pages/StatusBoardPage.jsx; off: ADAL_STATUS_BOARD=0). */}
+        {/* Excel (2026-12-03): this list as it is shown now, and girls in bulk from a file (off: ?adal_off=excel / ADAL_EXCEL=0). */}
+        {!onPhone() && <ExcelButton name="Profiles" rows={() => [['Name', 'Passport', 'Phone', 'Labor ID', 'Broker', 'Status', 'Musaned', 'Chosen', 'Added'],
+          ...filtered.map(p => [p.full_name || '', p.passport_number || '', p.phone_number || '', p.labor_id || '', brokers.find(b => b.id === p.broker_id)?.name || '', p.status || '', p.musaned_stage || '', p.chosen_at ? String(p.chosen_at).slice(0, 10) : '', p.created_at ? String(p.created_at).slice(0, 10) : ''])]} />}
+        {!onPhone() && <ExcelImport onDone={() => load(true)} />}
         {boardOn() && <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" data-board-link onClick={() => navigate('/profiles/board')} title="The profiles in one column per status: drag a card to change her status">Board</Button>}
         {shows('musaned_scan', listPhase, after) && !searching && !onPhone() && (<>
           <Button variant="secondary" className="whitespace-nowrap !px-3 text-sm" onClick={scanMusaned} disabled={scanning || (checkInfo?.running && !checkInfo?.quiet)}

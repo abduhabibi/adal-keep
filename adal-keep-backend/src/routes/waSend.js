@@ -23,6 +23,8 @@ router.use('/whatsapp/cv', async (req, res, next) => {
 /** Which WhatsApp this request sends through: this PC's own (switched on), else the agency's one. */
 async function transportFor(req) {
   const db = req.app.locals.db
+  // The official WhatsApp Business, only when the agency switched it on in Settings (services/waBusiness.js; off by default).
+  { const b = await import('../services/waBusiness.js'); if (b.businessAllowed() && (await b.publicConfig(db)).enabled) return b.businessTransport(db) }
   if (await ownOn(db)) return own.transportFor(req, db)
   return agencyTransport(keyOf())
 }

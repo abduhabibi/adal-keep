@@ -1,4 +1,6 @@
 import CreatingBadge from '../CreatingBadge'
+import { useGirlSmsLoop } from '../GirlSmsSender'
+import OutboxBadge from '../OutboxBadge'
 import ChosenToasts from '../ChosenToasts'
 import AskCards from '../AskCards'
 import ClockLine from '../ClockLine'
@@ -46,6 +48,7 @@ function readPad() {
 }
 
 export default function MainLayout() {
+  useGirlSmsLoop()   // the phone sends the girls' SMS the PC queued (only when this phone's switch is on)
   useReadyChime()
   const newVersion = useNewVersion()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -212,6 +215,7 @@ export default function MainLayout() {
               <Outlet key={pageKey} />
               <CreatingBadge />
               <ChosenToasts />
+              <OutboxBadge />
               <AskCards />
               <IdleSignOut />
             </div>

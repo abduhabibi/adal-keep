@@ -388,6 +388,33 @@ public class AdalDiscoveryPlugin extends Plugin {
      * permission once; the phone's online account is kept for the receiver.
      * smsForward({}) only says whether it is on: { on, allowed }.
      */
+    /**
+     * Send one SMS (a girl's status text, Amharic: Unicode, split into parts by Android) with this phone's SIM. Asks for the permission the first time.
+     * { to, text } → { ok: true } or rejects with the reason ("permission", "no SIM", Android's own). Never called by itself: the page asks for the next
+     * message of the agency's queue and passes it here.
+     */
+    @PluginMethod
+    public void sendSms(PluginCall call) {
+        String to = call.getString("to", ""), text = call.getString("text", "");
+        if (to.isEmpty() || text.isEmpty()) { call.reject("empty"); return; }
+        if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[] { android.Manifest.permission.SEND_SMS }, 7005);
+            call.reject("permission");
+            return;
+        }
+        try {
+            android.telephony.SmsManager sm = Build.VERSION.SDK_INT >= 31 ? getContext().getSystemService(android.telephony.SmsManager.class) : android.telephony.SmsManager.getDefault();
+            java.util.ArrayList<String> parts = sm.divideMessage(text);
+            sm.sendMultipartTextMessage(to, null, parts, null, null);
+            JSObject r = new JSObject();
+            r.put("ok", true);
+            r.put("parts", parts.size());
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject(e.getMessage() == null ? "could not send" : e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void smsForward(PluginCall call) {
         android.content.SharedPreferences p = getContext().getSharedPreferences(SmsCodeReceiver.PREFS, Context.MODE_PRIVATE);

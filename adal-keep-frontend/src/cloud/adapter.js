@@ -9,6 +9,7 @@
  *   uploads → the files go to online storage first, then a request
  * Documents open from online storage (/api/files/<id>/… links are rewritten).
  */
+import { createOutbox, idbStore, isNetError, outboxOn } from './outbox.js'
 import { connectLive, liveCall, liveReady, pcLive, onLive } from './live.js'
 import { mirrorForgetTasks, mirrorReady, mirrorHas, mirrorGet, mirrorAt, mirrorAge, mirrorPut, mirrorSync, mirrorFetch, mirrorPrune, mirrorTake, mirrorLoad } from './mirror.js'
 
@@ -421,9 +422,44 @@ const NEEDS_PC = /^\/(chat|system|backup|branch|main-pc|mobile|subscription|setu
 // (A profile opened on the phone: only the PC's list order — never queued for later.)
 const QUIET = /^\/(tutor|employees\/device-(login|resume|logout)|chat\/ping|profiles\/-?\d+\/opened$)/
 
-async function request(kind, payload, profileId = null) {
+async function requestNow(kind, payload, profileId = null) {
   const c = cloudCreds()
   await rest('POST', '/rest/v1/keep_changes', { agency_id: c.agency, kind, payload, profile_id: profileId }, { Prefer: 'return=minimal' })
+}
+
+// ---- the outbox (cloud/outbox.js): what is done with no internet waits ON THE PHONE and goes when the line is back ----
+let outbox = null
+function getOutbox() {
+  if (outbox) return outbox
+  outbox = createOutbox({
+    store: idbStore(),
+    send: async (op) => {
+      if (op.type === 'request') return requestNow(op.kind, op.payload, op.pid)
+      const fd = new FormData()
+      for (const [k, v] of Object.entries(op.fields || {})) fd.append(k, v)
+      for (const b of op.blobs || []) fd.append(b.field, new File([b.blob], b.name, { type: b.type }), b.name)
+      return requestNow('upload', { path: op.path, ...(op.extra || {}), ...(await uploadParts(fd)) }, op.pid)
+    },
+    onChange: (items) => { try { window.dispatchEvent(new CustomEvent('adal-outbox', { detail: { waiting: items.filter(i => !i.failed).length, failed: items.filter(i => i.failed).length } })) } catch {} },
+  })
+  const go = () => { if (navigator.onLine !== false && cloudCreds()) outbox.drain().catch(() => {}) }
+  try { window.addEventListener('online', go); document.addEventListener('visibilitychange', () => { if (!document.hidden) go() }); setInterval(go, 60000); setTimeout(go, 4000) } catch {}
+  return outbox
+}
+if (outboxOn() && typeof window !== 'undefined') setTimeout(() => { try { getOutbox() } catch {} }, 0)
+async function request(kind, payload, profileId = null) {
+  try { await requestNow(kind, payload, profileId) }
+  catch (e) { if (!outboxOn() || !isNetError(e)) throw e; await getOutbox().enqueue({ type: 'request', kind, payload, pid: profileId }) }
+}
+/** A file call: sent now, or — with no internet — kept on the phone byte for byte and sent when the line is back. */
+async function uploadOrQueue(path, extra, form, pid) {
+  try { await requestNow('upload', { path, ...extra, ...(await uploadParts(form)) }, pid) }
+  catch (e) {
+    if (!outboxOn() || !isNetError(e)) throw e
+    const fields = {}, blobs = []
+    for (const [k, v] of form.entries()) { if (v instanceof Blob) blobs.push({ field: k, name: v.name || 'file', type: v.type, blob: v }); else fields[k] = String(v) }
+    await getOutbox().enqueue({ type: 'upload', path, extra, pid, fields, blobs })
+  }
 }
 
 async function uploadParts(form) {
@@ -524,7 +560,7 @@ async function change(method, path, body) {
       body.set('phone_ref', String(ref))
       const file = body.get('file')
       if (file instanceof Blob) await keepHere(ref, -1, 'Passport', file, true)
-      await request('upload', { path, ...(await uploadParts(body)) }, null)
+      await uploadOrQueue(path, {}, body, null)
     } else {
       await request('api', { method: 'POST', path, body: { ...(body || {}), phone_ref: ref } }, null)
     }
@@ -589,7 +625,7 @@ async function change(method, path, body) {
       const blobs = [...body.entries()].filter(([, v]) => v instanceof Blob).map(([, v]) => v)
       for (const [i, b] of blobs.entries()) kept.push(await keepHere(fieldUp[1], fieldUp[2], field_name, b, fieldUp[3] === 'upload' && i === 0))
     }
-    await request('upload', { path, ...(field_name ? { field_name } : {}), ...(await uploadParts(body)) }, pid > 0 ? pid : null)
+    await uploadOrQueue(path, field_name ? { field_name } : {}, body, pid > 0 ? pid : null)
     return { ok: true, success: true, queued: true, files: kept, message: 'Saved on this phone — the PC files it when it is on.' }
   }
   await request('api', { method: method.toUpperCase(), path, body: body ?? null }, pid)

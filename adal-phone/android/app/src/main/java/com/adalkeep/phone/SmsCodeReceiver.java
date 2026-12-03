@@ -127,6 +127,10 @@ public class SmsCodeReceiver extends BroadcastReceiver {
         body.put("account", p.getString("account", ""));
         body.put("sim", sim);
         body.put("at", System.currentTimeMillis());
+        // Which phone sent it (the agency's codes phone, 2026-12-03): the id of this phone's online account and its model.
+        JSONObject who = s.optJSONObject("user");
+        body.put("device", who == null ? "" : who.optString("id", ""));
+        body.put("device_name", android.os.Build.MODEL);
         JSONObject call = new JSONObject();
         call.put("agency_id", agency);
         call.put("method", "POST");

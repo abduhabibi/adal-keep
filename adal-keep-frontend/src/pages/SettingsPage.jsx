@@ -45,6 +45,9 @@ import EproSignatureCard from '../components/EproSignatureCard'
 import Segmented from '../components/shared/Segmented'
 import { w, Say } from '../lib/shortWords'
 import PortalAccountsCard from '../components/PortalAccountsCard'
+import WhatsAppBusinessCard from '../components/WhatsAppBusinessCard'
+import CodesPhoneCard from '../components/CodesPhoneCard'
+import GirlSmsCard from '../components/GirlSmsCard'
 import SetupChecklistCard from '../components/SetupChecklistCard'
 import AgencyDetailsCard from '../components/AgencyDetailsCard'
 import { portalsOn } from '../lib/portalAccounts'
@@ -305,6 +308,7 @@ export default function SettingsPage() {
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned authenticator"><MusanedAuthenticatorCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Wafid"><WafidCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Insurance"><InsuranceCard /></ErrorBoundary>}
+      {portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="WhatsApp Business"><WhatsAppBusinessCard /></ErrorBoundary>}
       {portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}
       {portalsOn() && import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Telegram"><TelegramChannelCard /></ErrorBoundary>}
       </>}
@@ -313,6 +317,8 @@ export default function SettingsPage() {
       {tab === 'thispc' && import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="This PC"><RobotCapacity /><ThisPcCard /></ErrorBoundary>}
       {tab === 'integrations' && <>
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Musaned code"><MusanedCodesCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="Codes phone"><CodesPhoneCard /></ErrorBoundary>}
+      {import.meta.env.VITE_DEMO !== '1' && !isPhoneView() && <ErrorBoundary small name="SMS to the girls"><GirlSmsCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="EPRO signature"><EproSignatureCard /></ErrorBoundary>}
       {import.meta.env.VITE_DEMO !== '1' && <ErrorBoundary small name="Idle sign-out"><IdleSignOutSetting /></ErrorBoundary>}
       {!portalsOn() && import.meta.env.VITE_DEMO !== '1' && <div id="whatsapp" className="scroll-mt-20"><ErrorBoundary small name="WhatsApp"><WhatsAppCard /></ErrorBoundary></div>}

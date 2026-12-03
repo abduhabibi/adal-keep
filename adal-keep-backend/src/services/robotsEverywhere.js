@@ -20,6 +20,15 @@ const FILE = () => path.resolve(process.env.ADAL_ROBOTS_DATA || path.join(proces
 
 let downSince = 0
 const startedAt = Date.now()
+// The main PC's /api/health (asked every 5 s by the server, startRobotsHere): it answers though its copying is slow — a
+// 100 %-busy main PC is not "away" (2026-12-03: Yusra's robots flapped "the queue is the main PC's" ⇄ "has not answered
+// for 45 s" every few minutes). Back from away only after 30 s of answers (no flapping). Off: ADAL_MAIN_HEALTH=0.
+let mainAnsweredAt = 0, answeringSince = 0, away = false
+export const BACK_MS = 30000
+export function heardMainHealth(ok, now = Date.now()) {
+  // (A gap of 15 s without an answer starts the count again.)
+  if (ok) { if (!answeringSince || now - mainAnsweredAt > 15000) answeringSince = now; mainAnsweredAt = now } else answeringSince = 0
+}
 /**
  * Pure but for `downSince`: { may, why }.
  * main: this PC is the agency's main PC (mainPC.notMainPC() false). full: a Companion with its full copy on.
@@ -36,11 +45,21 @@ export function decide({ main, full, node, env = process.env, now = Date.now() }
     if (node?.roles?.isMain?.()) { downSince = 0; return { may: true, why: 'this PC holds the main role' } }
     const holder = node?.roles?.holder?.()
     const st = holder ? node.peerState?.get?.(holder) : null
+    const healthOn = env.ADAL_MAIN_HEALTH !== '0'
+    if (healthOn && st?.ok) heardMainHealth(true, now)   // (its copying answering counts as an answer too)
+    const answers = healthOn && now - mainAnsweredAt < 15000
+    // Away before: back only after 30 s of answers.
+    if (healthOn && away && (st?.ok || answers)) {
+      if (answeringSince && now - answeringSince >= BACK_MS) { away = false; downSince = 0 }
+      else return { may: true, why: 'the main PC answers again — this PC keeps its runs for 30 s more' }
+    }
     if (st?.ok) { downSince = 0; return { may: false, why: 'the main PC is on: it runs the robots and drives this PC\'s browser' } }
+    if (answers) { downSince = 0; return { may: false, why: 'the main PC is on (it answers; its copying is slow)' } }
     if (!st) return now - startedAt >= NEVER_MS ? { may: true, why: `the main PC not reached since the start (${Math.round((now - startedAt) / 1000)} s)` } : { may: false, why: 'waiting to hear from the main PC' }
     downSince = downSince || now
     const s = Math.round((now - downSince) / 1000)
-    return now - downSince >= DOWN_MS ? { may: true, why: `the main PC has not answered for ${s} s` } : { may: false, why: `the main PC did not answer (${s} s) — waiting ${Math.round(DOWN_MS / 1000)} s` }
+    if (now - downSince >= DOWN_MS) { if (healthOn) away = true; return { may: true, why: `the main PC has not answered for ${s} s` } }
+    return { may: false, why: `the main PC did not answer (${s} s) — waiting ${Math.round(DOWN_MS / 1000)} s` }
   } catch { return { may: false, why: 'not known' } }
 }
 
@@ -50,6 +69,13 @@ export function startRobotsHere({ main, full, node, log = console.log } = {}) {
   if (timer) return
   const write = () => {
     try {
+      // The main PC's health, asked (its answer used at the next write).
+      if (process.env.ADAL_MAIN_HEALTH !== '0') {
+        try {
+          const n = node(), holder = n?.roles?.holder?.(), st = holder ? n.peerState?.get?.(holder) : null
+          if (st?.url && !main()) fetch(`${String(st.url).replace(/\/+$/, '')}/api/health`, { signal: AbortSignal.timeout(3000) }).then(r => heardMainHealth(r.ok), () => heardMainHealth(false))
+        } catch {}
+      }
       const r = decide({ main: main(), full: full(), node: node() })
       fs.mkdirSync(path.dirname(FILE()), { recursive: true })
       fs.writeFileSync(FILE() + '.new', JSON.stringify({ ...r, at: Date.now() })); fs.renameSync(FILE() + '.new', FILE())
@@ -118,4 +144,4 @@ export async function startCompanionBrowser({ url = process.env.ADAL_ROBOT_BROWS
   return true
 }
 
-export const _resetForTest = () => { downSince = 0; if (timer) clearInterval(timer); timer = null; last = '' }
+export const _resetForTest = () => { downSince = 0; mainAnsweredAt = 0; answeringSince = 0; away = false; if (timer) clearInterval(timer); timer = null; last = '' }

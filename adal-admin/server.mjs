@@ -1317,6 +1317,10 @@ const REG = await import('./registry.mjs').then(r => r.registryApi({ dir: HERE, 
 if (REG) Object.assign(api, REG.routes)
 // Every day, the agencies past 21 days (day21.mjs): a banner and a list, until marked "paid / OK". Off: ADAL_ADMIN_DAY21=0.
 await import('./day21.mjs').then(m => Object.assign(api, m.day21Api({ dir: HERE, rest, mainAgencies }).routes)).catch(e => console.error('[day21] not working:', e.message))
+// "Open until" per agency and its 5-digit codes (clock.mjs; the PCs: adal-keep-backend services/openClock.js).
+await Promise.all([import('./clock.mjs'), import('../adal-keep-backend/src/services/openClock.js'), import('../adal-keep-backend/src/services/updateChannel.js')])
+  .then(([m, C, U]) => Object.assign(api, m.clockApi({ sb, SIGNING, mainAgencies, nudgePc, C, signManifest: U.signManifest, canonical: U.canonical }).routes))
+  .catch(e => console.error('[clock] not working:', e.message))
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost')

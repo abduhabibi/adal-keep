@@ -184,7 +184,9 @@ async function main() {
     worker.setPressedOnly(!h.may)
     if (h.may) return true
     if (!worker.runWherePressed()) return false
-    return !!(await db('automation_queue').where({ status: 'pending', pause_reason: worker.pressedHereTag() }).first('id').catch(() => null))
+    // (Its pressed runs are its own whatever the main PC answers: any case of its name.)
+    const tags = worker.pressedHereTags().map(t => t.toLowerCase())
+    return !!(await db('automation_queue').where('status', 'pending').whereRaw(`lower(pause_reason) in (${tags.map(() => '?').join(', ')})`, tags).first('id').catch(() => null))
   }
   worker.setClaimGate(async () => (await hereGate()) && await cpuGate())
   worker.startWorker(db, { queueOnly: !mainHere, slot: mainHere ? null : (await import('../src/services/sync/ids.js')).currentSlot() })

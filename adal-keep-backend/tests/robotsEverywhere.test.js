@@ -15,7 +15,8 @@ const E = await import('../src/services/robotsEverywhere.js')
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const nodeWith = (st, { main = false } = {}) => ({ roles: { isMain: () => main, holder: () => 'MAIN' }, peerState: new Map(st ? [['MAIN', st]] : []) })
 
-test('the main PC always; a Companion while the main PC is off or it holds the role', () => {
+test('the main PC always; a Companion while the main PC is off or it holds the role', (t) => {
+  process.env.ADAL_MAIN_SLOW = '0'; t.after(() => delete process.env.ADAL_MAIN_SLOW)   // (the 15 s answer window)
   E._resetForTest()
   const env = {}
   assert.equal(E.decide({ main: true, env }).may, true)

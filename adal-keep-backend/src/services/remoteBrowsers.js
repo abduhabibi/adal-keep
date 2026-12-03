@@ -110,7 +110,9 @@ export function registerDevice(pc, ip, body = {}) {
   if (!old || old.typed !== typed || old.name !== name) console.log(`[remote-browser] ${name} announces itself: access id ${pc.id}, let in as "${typed}"`)
   // Its own Adal Robots up (adal-companion says it since 2026-12-03; null: an older one, not said).
   const robots = body.robots === true ? true : body.robots === false ? false : null
-  devices.set(pc.id, { id: pc.id, name, typed, ip: at, port, token, cores, ...power, net, ...health, lan, robots, at: Date.now() })
+  // Its robot window closed by the person (adal-companion closed.go): no run is sent there.
+  const closed = body.closed === true
+  devices.set(pc.id, { id: pc.id, name, typed, ip: at, port, token, cores, ...power, net, ...health, lan, robots, closed, at: Date.now() })
   keepAnnounced(() => [...devices.values()])
   return { ok: true }
 }
@@ -183,12 +185,16 @@ export const robotsUpOn = (id, now = Date.now()) => { hear(); const d = devices.
  * busy. → its record, or null.
  */
 export function idleRobotsPC({ now = Date.now(), not = [] } = {}) {
+  return openRobotsPCs({ now, not }).sort(strongestFirst)[0] || null
+}
+/** The PCs whose own robots are up, idle (under 60 %), not updating, their window not closed by the person. */
+export function openRobotsPCs({ now = Date.now(), not = [] } = {}) {
   hear()
   const skip = new Set(not.map(n => String(n).toLowerCase()))
   return [...devices.values()]
-    .filter(d => d.robots === true && now - d.at < 3 * 60e3 && !d.updating && !skip.has(String(d.name).toLowerCase()) && (d.load == null || d.load < 60))
-    .sort((a, b) => (b.cores || 0) - (a.cores || 0) || (b.free_gb || 0) - (a.free_gb || 0) || (a.load ?? 50) - (b.load ?? 50))[0] || null
+    .filter(d => d.robots === true && now - d.at < 3 * 60e3 && !d.updating && !d.closed && !skip.has(String(d.name).toLowerCase()) && (d.load == null || d.load < 60))
 }
+export const strongestFirst = (a, b) => (b.cores || 0) - (a.cores || 0) || (b.free_gb || 0) - (a.free_gb || 0) || (a.load ?? 50) - (b.load ?? 50)
 export function deviceOf(browser) { return browser ? remote.get(browser) || null : null }
 export const isRemote = (browser) => !!deviceOf(browser)
 

@@ -1161,7 +1161,23 @@ async function closedWait(db) {
   if (!C.closedByPerson()) { _toldClosed.clear(); return false }
   try {
     const rows = await readyJobsQuery(db).orderBy('id', 'asc').limit(10).select('id', 'pause_reason', 'updated_at', 'created_at')
-    for (const r of rows) if (!_toldClosed.has(r.id) && !pressedElsewhere(r)) { _toldClosed.add(r.id); await appendLog(db, r.id, `⏸ ${C.OPEN_LINE} — the robot window was closed`) }
+    for (const r of rows) {
+      if (_toldClosed.has(r.id) || pressedElsewhere(r)) continue
+      _toldClosed.add(r.id)
+      // Not pressed on a PC (a phone's, the scanner's): the strongest open PC takes it (phoneRuns.js).
+      const P = await import('./phoneRuns.js')
+      if (!String(r.pause_reason || '').startsWith(PRESSED) && P.phoneRunsOn() && runWherePressed()) {
+        const pc = await P.choosePC({ closed: true })
+        if (pc) {
+          await db('automation_queue').where({ id: r.id, status: 'pending' }).update({ pause_reason: `${PRESSED}${pc.name}`, updated_at: new Date().toISOString() })
+          await appendLog(db, r.id, `➡️ Running on ${pc.name} — the robot window here was closed`)
+          continue
+        }
+        await appendLog(db, r.id, `⏸ ${P.NOBODY_LINE} — every PC's robot window is closed`)
+        continue
+      }
+      await appendLog(db, r.id, `⏸ ${C.OPEN_LINE} — the robot window was closed`)
+    }
   } catch {}
   return true
 }

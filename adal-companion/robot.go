@@ -404,7 +404,7 @@ func announceOnce(body map[string]any, key string, answer any) error {
 }
 
 // announceRobot: every 20 seconds, while joined to a main PC on the network.
-func announceRobot() {
+func announceRobot(root string) {
 	for {
 		keys := loadKeys()
 		if keys.AccessKey != "" && hostServer != "" {
@@ -413,6 +413,11 @@ func announceRobot() {
 			// a run while they are — they take it (2026-12-03). Off: ADAL_ANNOUNCE_ROBOTS=0 (not said, as before).
 			if os.Getenv("ADAL_ANNOUNCE_ROBOTS") != "0" {
 				body["robots"] = robotsUp()
+			}
+			// Its robot window closed by the person (closed.go): no run is sent here (a phone's run goes to a PC whose window
+			// is open). Off: ADAL_CLOSED_REST=0.
+			if closedRestOn() {
+				body["closed"] = closedByPerson(root)
 			}
 			// How strong it is right now: the main PC gives the heavy work to the strongest.
 			for k, v := range powerLately() {

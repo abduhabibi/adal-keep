@@ -18,6 +18,8 @@
  * hidden by mistake).
  */
 import { AFTER } from './phase.js'
+import { musanedReach } from './musanedReach.js'
+const reachOff = () => { try { return (localStorage.getItem('adal-off') || '').split(',').map(x => x.trim()).includes('musanedreach') } catch { return false } }
 
 export const BEFORE_EPRO = ['cv', 'musaned', 'waiting', 'selected', 'wafid', 'lmis', 'epro']
 
@@ -93,6 +95,8 @@ export function stagesOf(key, after = AFTER) {
 /** Does this action show for a girl at this phase? An unknown phase or action: yes. */
 export function shows(key, phase, after = AFTER) {
   if (!phase || !ACTIONS[key] || ACTIONS[key].all) return true
+  // "Musaned: Add candidate" within reach at CV and Waiting too (lib/musanedReach.js; off: ?adal_off=musanedreach).
+  if (key === 'musaned_add_candidate' && musanedReach(phase) && !reachOff()) return true
   return stagesOf(key, after).includes(phase)
 }
 

@@ -43,6 +43,8 @@ import { useCan } from '../lib/staffPerms'
 import { ProfileWarnings, SameGirl } from '../components/ProfileChecks'
 import GirlPanel from '../components/GirlPanel'
 import ArrivedBar from '../components/ArrivedBar'
+import { gw } from '../lib/girlWords'
+import { off } from '../lib/offSwitch'
 import ErrorBoundary from '../components/shared/ErrorBoundary'
 import DataRights from '../components/DataRights'
 import { ShareToBranchButton, SentToBranches } from '../components/BranchShare'
@@ -870,6 +872,13 @@ function NextSteps({ profileId, fields, cvs, onFileUpdate, onClose, onDone, onCv
           </div>
         </>
       )}
+          {/* Musaned within reach though her CV is not marked complete, with why (lib/musanedReach.js; off: ?adal_off=musanedreach). */}
+          {!off('musanedreach') && !(photosOk && cvOk) && (
+            <p className="mt-4 text-sm text-slate-500" data-musaned-anyway>
+              <button type="button" disabled={sending} onClick={musaned} className="font-semibold text-indigo-700 underline disabled:opacity-50 dark:text-indigo-300">{sending ? '🇸🇦 Starting Musaned…' : '🇸🇦 Make Musaned'}</button>
+              <span className="ml-2 text-amber-700 dark:text-amber-400">· {gw('whyCv')}</span>
+            </p>
+          )}
     </GlassPopup>
   )
 }

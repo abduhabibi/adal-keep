@@ -25,6 +25,9 @@ import { off } from '../lib/offSwitch'
 import { simpleOn, wafidFit, FIT_ACTIONS } from '../lib/simpleActions'
 import { fastStepOn, STAGE_ACTIONS } from '../lib/fastStep'
 import ArrivedBar from './ArrivedBar'
+import { musanedReach, withMusaned } from '../lib/musanedReach'
+import { isArrivedHere } from '../lib/arrived'
+import { gw } from '../lib/girlWords'
 import { cached, keep, fastPanelOn } from '../lib/panelCache'
 
 // What a paused run is waiting for, in words.
@@ -680,11 +683,13 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
   const simple = simpleOn()
   const simpleList = () => {
     // Before Wafid FIT with the fast step on (lib/fastStep.js): that stage's robots, so the Musaned stage has its actions too.
-    const list = !wafidFit(phase) && fastStepOn() ? (STAGE_ACTIONS[phase] || []) : FIT_ACTIONS
-    const rows = list.map(([id, name]) => [workflows.find(w => w.id === id), name]).filter(([w]) => w)
+    const base = !wafidFit(phase) && fastStepOn() ? (STAGE_ACTIONS[phase] || []) : FIT_ACTIONS
+    // "Musaned: Add candidate" within reach for any girl not yet Selected / Wafid / Arrived, with why (lib/musanedReach.js).
+    const list = off('musanedreach') ? base : withMusaned(base, musanedReach(phase, { arrived: isArrivedHere(profileId), past: wafidFit(phase) }))
+    const rows = list.map(([id, name, why]) => [workflows.find(w => w.id === id), name, why]).filter(([w]) => w)
     return (
       <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700/60 dark:border-slate-700" data-simple-actions>
-        {rows.map(([w, name]) => {
+        {rows.map(([w, name, why]) => {
           const latest = w.latest, st = latest?.status
           const live = ['running', 'paused', 'pending'].includes(st)
           const word = sending[w.id] ? ['…', 'text-slate-500']
@@ -696,7 +701,8 @@ export default function ProfileAutomations({ profileId, phase = null, after }) {
             : null
           return (
             <li key={w.id} className="flex items-center gap-3 px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white" title={w.description || w.name}>{name}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white" title={w.description || w.name}>{name}
+                {why && <span className="block truncate text-[11px] font-normal text-amber-700 dark:text-amber-400" data-musaned-why>{gw(why)}</span>}</span>
               {word && <span className={`shrink-0 text-[11px] font-semibold ${word[1]}`} title={word[2] || undefined}>{word[0]}</span>}
               <button type="button" data-run={w.id} disabled={!!sending[w.id]}
                 onClick={() => live ? openRun(latest.id) : start(w.id)}

@@ -150,10 +150,18 @@ export function matchCard(card, profiles) {
   }
   const c = nameWords(card.candidate)
   if (c.length < 2) return null
+  // By name only (2026-12-03, the owner: "some profiles don't show me the make Musaned button anywhere"): a girl whose
+  // passport is known and is not the card's is not her (a look-alike name got another girl's request: Selected or
+  // Waiting, no "Add candidate"), and a cancelled or rejected request changes nobody by name alone.
+  // Off: ADAL_STRICT_CARD_MATCH=0 (as before).
+  const strict = process.env.ADAL_STRICT_CARD_MATCH !== '0'
+  if (strict && /CANCEL|REJECT/i.test(card.stage || '')) return null
+  const pass = (v) => String(v || '').toUpperCase().replace(/\s+/g, '')
   let best = null, bestScore = 0
   for (const p of profiles) {
     const w = nameWords(p.full_name)
     if (w.length < 2) continue
+    if (strict && card.passport && pass(p.passport_number) && pass(p.passport_number) !== pass(card.passport)) continue
     const same = c.filter(x => w.includes(x)).length
     const need = Math.min(3, c.length, w.length)
     // Musaned puts the names in another order (KEMAL TESHULA AHMED = TESHULA

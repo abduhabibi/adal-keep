@@ -7,10 +7,18 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
 import { moneyMay, CURRENCIES, fmtMoney } from '../lib/money'
+import { off } from '../lib/offSwitch'
 
 const err = (e) => e?.response?.data?.error || e.message
 
-export default function GirlMoney({ profileId }) {
+// Taken off her page (the owner, 2026-12-03: "remove the money stuff in the profiles"): nothing is shown, the data and
+// the routes stay. Back on this window with ?adal_off=moneyhide (the hiding switched off).
+export default function GirlMoney(props) {
+  if (!off('moneyhide')) return null
+  return <GirlMoneyShown {...props} />
+}
+
+function GirlMoneyShown({ profileId }) {
   const [may, setMay] = useState(false)
   const [data, setData] = useState(null)
   const [types, setTypes] = useState([])

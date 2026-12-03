@@ -20,9 +20,9 @@ const H = {
     ar: ['ابدأ بالجواز: التقط صورة أو اختر الملف، ويُعبَّأ النموذج تلقائيًا.', 'طابق كل خانة مع جوازها قبل الحفظ.', 'لا يضيع شيء إذا خرجت: يعود ملفك غير المكتمل.'],
   },
   '/profiles/:id': {
-    en: ['Her page: her steps, her documents and what happened day by day.', 'A red or yellow note says what is missing.', 'Money (costs, what the agent paid, profit) shows only for a role that may see money.'],
-    am: ['የሷ ገጽ፦ ደረጃዎቿ፣ ሰነዶቿ እና በየቀኑ የሆነው።', 'ቀይ ወይም ቢጫ ማስታወሻ የጎደለውን ይናገራል።', 'ገንዘብ (ወጪ፣ ወኪሉ የከፈለው፣ ትርፍ) የሚታየው ገንዘብ ማየት ለተፈቀደለት ሚና ብቻ ነው።'],
-    ar: ['صفحتها: مراحلها ومستنداتها وما حدث يومًا بيوم.', 'الملاحظة الحمراء أو الصفراء تقول ما الناقص.', 'المال (التكاليف، ما دفعه الوكيل، الربح) يظهر فقط لدور مسموح له برؤية المال.'],
+    en: ['Her page: her steps, her documents and what happened day by day.', 'A red or yellow note says what is missing.', 'Press a document box to add or change a file.'],
+    am: ['የሷ ገጽ፦ ደረጃዎቿ፣ ሰነዶቿ እና በየቀኑ የሆነው።', 'ቀይ ወይም ቢጫ ማስታወሻ የጎደለውን ይናገራል።', 'ፋይል ለማከል ወይም ለመቀየር የሰነድ ሳጥኑን ይጫኑ።'],
+    ar: ['صفحتها: مراحلها ومستنداتها وما حدث يومًا بيوم.', 'الملاحظة الحمراء أو الصفراء تقول ما الناقص.', 'اضغط على خانة المستند لإضافة ملف أو تغييره.'],
   },
   '/brokers': {
     en: ['The brokers who bring girls, and how many each brought.', 'Press a broker to see their girls.', 'Add a broker with + Add.'],

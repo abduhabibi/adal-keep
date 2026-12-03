@@ -66,7 +66,12 @@ export async function oneTabPerSite(browser, { log = (m) => console.log('[site-t
         name: window.name, touched: Number(sessionStorage.getItem('adal-touched')) || 0,
         typed: [...document.querySelectorAll('input, textarea')].some(e => !['hidden', 'password', 'checkbox', 'radio', 'file', 'submit', 'button'].includes(e.type) && e.value && e.value !== e.defaultValue),
       })).catch(() => null), new Promise(r => setTimeout(() => r(null), 3000))])))
-      const keep = mine.find(p => signedInOn(s, p.url())) || mine[0]
+      // The site's one tab kept: never a run's own (it goes when its run ends; the browser's tab order changes under
+      // load — 2026-12-03, the release test: the run's tab came first, and the standing tab was closed with the spare).
+      // Off: ADAL_RUN_TAB_GUARD=0 (as before).
+      const runs = (i) => runTabGuardOn() && /^adal-run-\d+$/.test(look[i]?.name || '')
+      const free = mine.filter((p, i) => !runs(i))
+      const keep = (runTabGuardOn() && free.length ? free : mine).find(p => signedInOn(s, p.url())) || (runTabGuardOn() && free.length ? free[0] : mine[0])
       let here = 0
       for (const [i, p] of mine.entries()) {
         const l = look[i]

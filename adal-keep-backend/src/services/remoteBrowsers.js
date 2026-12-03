@@ -177,6 +177,18 @@ export function liveDevices(now = Date.now()) {
 export const nameOf = (id) => devices.get(String(id))?.name || ''
 /** That PC's own Adal Robots are up (its last announcement said so, within the last 3 minutes). */
 export const robotsUpOn = (id, now = Date.now()) => { hear(); const d = devices.get(String(id)); return !!d && d.robots === true && now - d.at < 3 * 60e3 }
+/**
+ * The strongest idle PC whose own Adal Robots are up (its minute announcement: robots, cores, free memory, load) —
+ * for a run this PC is too busy to start (worker: busy hand-off). Not one installing an update, not one over 60 %
+ * busy. → its record, or null.
+ */
+export function idleRobotsPC({ now = Date.now(), not = [] } = {}) {
+  hear()
+  const skip = new Set(not.map(n => String(n).toLowerCase()))
+  return [...devices.values()]
+    .filter(d => d.robots === true && now - d.at < 3 * 60e3 && !d.updating && !skip.has(String(d.name).toLowerCase()) && (d.load == null || d.load < 60))
+    .sort((a, b) => (b.cores || 0) - (a.cores || 0) || (b.free_gb || 0) - (a.free_gb || 0) || (a.load ?? 50) - (b.load ?? 50))[0] || null
+}
 export function deviceOf(browser) { return browser ? remote.get(browser) || null : null }
 export const isRemote = (browser) => !!deviceOf(browser)
 

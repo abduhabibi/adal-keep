@@ -678,10 +678,31 @@ async function testRun(db, job) {
 
 // A run that did not start (runPrecheck.js): a notice (the 🔔 list) and the live ring (the 3-s toast on every window).
 const busyTold = new Set()   // runs told once that this PC is busy
-async function notNow(db, job, line) {
+/**
+ * Too busy here and another PC's own robots are up and idle: the run goes there AT ONCE, said in plain words on the
+ * run, its card and every window (2026-12-03: .6 at 100 % — Defender, Firefox, Word — held a Musaned run 91 s while
+ * Yusra's PC sat at 3 %). → the line said, or '' (nobody idle: it waits here as before). Off: ADAL_BUSY_HANDOFF=0.
+ */
+export async function busyHandOff(db, job, reason = 'cpu', { me = process.env.ADAL_PC_NAME || os.hostname() } = {}) {
+  if (process.env.ADAL_BUSY_HANDOFF === '0' || !runWherePressed()) return ''
+  const to = (await import('./remoteBrowsers.js')).idleRobotsPC({ not: [me] })
+  if (!to) return ''
+  let ctx = {}
+  try { ctx = JSON.parse(job.context || '{}') } catch {}
+  delete ctx.on_device; delete ctx.helped_by; delete ctx.placed
+  const { seal } = await import('./accountVault.js')
+  await db('automation_queue').where('id', job.id).update({ status: 'pending', started_at: null, pause_reason: `${PRESSED}${to.name}`, context: seal(JSON.stringify(ctx)), updated_at: new Date().toISOString() })
+  const line = `Running on ${to.name}, ${me} is too busy (${reason === 'cpu' ? 'processor' : 'memory'})`
+  await appendLog(db, job.id, `➡️ ${line}`, 'warn')
+  await notNow(db, job, line, { moved: true })
+  console.warn(`[precheck] run #${job.id}: ${line}`)
+  return line
+}
+
+async function notNow(db, job, line, { moved = false } = {}) {
   try {
     const name = (await db('profiles').where('id', job.profile_id).first('full_name').catch(() => null))?.full_name || 'A girl'
-    const title = `⛔ ${name}: not started — ${line}`.slice(0, 250)
+    const title = (moved ? `➡️ ${name}: ${line}` : `⛔ ${name}: not started — ${line}`).slice(0, 250)
     // (2026-12-01, the owner did not see it: a ring alone shows on no window.) The notice feed every window and phone
     // reads (chosenNotify.js: 'chosen|…' rows → the 3-s toast on every PC's window, the 🔔 list, a phone push).
     const key = `chosen|${job.profile_id}|NOT STARTED #${job.id}`
@@ -772,6 +793,10 @@ async function runJob(db, job) {
       const c = await P.precheck(db, job, { pc: process.env.ADAL_PC_NAME || (await import('os')).default.hostname() })
       // Too busy now (processor, memory): it waits in line on this PC, said once on this PC and the phones — never
       // moved, never "press Start again" (2026-12-01). (The old choosing: ADAL_RUN_CHOOSER=1.)
+      // Too busy here and another PC's own robots are up and idle: it goes there AT ONCE, said in plain words
+      // (2026-12-03: .6 at 100 % — Defender, Firefox, Word — held a Musaned run 91 s while Yusra's PC sat at 3 %).
+      // Off: ADAL_BUSY_HANDOFF=0 (it waits in line here, as before).
+      if (!c.ok && ['cpu', 'memory'].includes(c.reason) && await busyHandOff(db, job, c.reason)) return
       if (!c.ok && !chooserOn() && ['cpu', 'memory'].includes(c.reason)) {
         // (Its "Pressed on <this PC>" back — taken off when it was claimed — so no other PC takes it meanwhile.)
         await db('automation_queue').where('id', job.id).update({ status: 'pending', updated_at: new Date().toISOString(), ...(_ownSlot !== null && runWherePressed() ? { pause_reason: pressedHereTag() } : {}) })
@@ -795,6 +820,8 @@ async function runJob(db, job) {
       }
       if (c.note) await appendLog(db, job.id, `ℹ️ ${c.note}`)
     }
+    // Where it works, written on the run: its card says "… on <PC>" (off: ADAL_RUN_PC_LINE=0).
+    if (process.env.ADAL_RUN_PC_LINE !== '0') await appendLog(db, job.id, `ℹ️ Working on ${process.env.ADAL_PC_NAME || (await import('os')).default.hostname()}`).catch(() => {})
     // The robot history (services/runHistory.js): who started it, where, and (in finally) how it ended.
     historyId = await beginHistory(db, {
       run_id: job.id, workflow_id: job.workflow_id, profile_id: job.profile_id,

@@ -12,7 +12,9 @@
  */
 export const PARTS = { stagetimes: 'ADAL_STAGE_TIMES', afterwafid: 'ADAL_AFTER_WAFID', expiries: 'ADAL_EXPIRIES', countrydocs: 'ADAL_COUNTRY_DOCS', dupnamedob: 'ADAL_DUP_NAME_DOB', family: 'ADAL_FAMILY' }
 export const partOn = (k) => process.env[PARTS[k]] !== '0'
-export const partsOn = () => Object.fromEntries(Object.keys(PARTS).map(k => [k, partOn(k)]))
+// Her page's panels (Steps, After Wafid, Dates, Documents, Family) are hidden (the owner 2026-12-03: "remove all things
+// you added … just show the steps through the curved lines"): back only with ADAL_GIRL_PANEL=1. The data and routes stay.
+export const partsOn = () => ({ ...Object.fromEntries(Object.keys(PARTS).map(k => [k, partOn(k)])), panel: process.env.ADAL_GIRL_PANEL === '1' })
 
 export const STAGE_DAYS = { cv: 3, musaned: 5, waiting: 14, selected: 5, wafid: 7, lmis: 7, epro: 7, visa: 10, contract: 7, ticket: 10 }
 const C = ['Passport', 'Photo', 'Full Body Photo', 'CV', 'Medical (Wafid)', 'Police certificate', 'Certificate of competence (COC)', 'Training certificate']

@@ -88,5 +88,8 @@ test('(19) family contact and consent', async () => {
 
 test('the parts answer which are on', async () => {
   assert.equal((await call('GET', '/girls/parts')).d.family, true)
+  assert.equal((await call('GET', '/girls/parts')).d.panel, false, 'her page\'s panels hidden unless ADAL_GIRL_PANEL=1 (the owner 2026-12-03)')
+  process.env.ADAL_GIRL_PANEL = '1'
+  try { assert.equal((await call('GET', '/girls/parts')).d.panel, true) } finally { delete process.env.ADAL_GIRL_PANEL }
   await off('ADAL_FAMILY', async () => { assert.equal((await call('GET', '/girls/parts')).d.family, false) })
 })

@@ -38,7 +38,8 @@ export default function GirlPanel({ profile, fields = [] }) {
   const [calls, setCalls] = useState([])
   const [note, setNote] = useState('')
   const [docs, setDocs] = useState(null)
-  const any = ['stagetimes', 'afterwafid', 'expiries', 'countrydocs', 'family'].some(on)
+  // Hidden unless the PC has ADAL_GIRL_PANEL=1 (the owner 2026-12-03: her steps only through the curved-line journey).
+  const any = on('panel') && ['stagetimes', 'afterwafid', 'expiries', 'countrydocs', 'family'].some(on)
   useEffect(() => {
     if (!id || !any) return
     let live = true

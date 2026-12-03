@@ -251,6 +251,7 @@ app.use('/api', (await import('./src/routes/scan.js')).default)   // the Scan bu
 app.use('/api', (await import('./src/routes/refineCompare.js')).default)   // faithful Refine with before / after
 app.use('/tess', tessFilesRouter)   // the passport reader's files for another PC's window
 app.use('/api', runHistoryRouter)   // what each robot did, 30 days
+app.use('/api', (await import('./src/routes/money.js')).default)   // money per girl, only for a role that may see money (services/money.js; off: ADAL_MONEY=0)
 app.use('/api', runPriorityRouter)  // runs waiting to start: move up/down, run next
 app.use('/api', (await import('./src/routes/tower.js')).default)   // crash reports from the pages and Go programs (Admin → Fleet)
 app.use('/api', cropReviewsRouter)   // crops a person checks before they go into her boxes

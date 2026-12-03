@@ -26,6 +26,8 @@ export const PERMS = {
   change_settings: 'change settings',
   manage_staff: 'manage staff',
   export_backup: 'export and back up',
+  // Money per girl (services/money.js, 2026-12-03): costs, what the agent paid, profit. Off with ADAL_MONEY=0.
+  ...(process.env.ADAL_MONEY !== '0' ? { see_money: 'see money (costs, fees, profit)' } : {}),
 }
 const ALL = Object.fromEntries(Object.keys(PERMS).map(k => [k, true]))
 const NONE = Object.fromEntries(Object.keys(PERMS).map(k => [k, false]))

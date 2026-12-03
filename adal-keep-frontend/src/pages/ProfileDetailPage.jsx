@@ -42,6 +42,7 @@ import { useCan } from '../lib/staffPerms'
 import { ProfileWarnings } from '../components/ProfileChecks'
 import DataRights from '../components/DataRights'
 import { ShareToBranchButton, SentToBranches } from '../components/BranchShare'
+import GirlMoney from '../components/GirlMoney'
 
 // Her father's name as the emergency contact: his name and his father's (her surname),
 // e.g. "ABAGOLE KEDIR". A saved name that was only his first name gets the surname too.
@@ -386,6 +387,8 @@ export default function ProfileDetailPage() {
       {import.meta.env.VITE_DEMO !== '1' && <WhatsAppSend profile={profile} />}
 
       {(profile.chosen_at || profile.contract_number) && <ContractCard profile={profile} />}
+
+      {import.meta.env.VITE_DEMO !== '1' && <GirlMoney profileId={id} />}
 
       {can('print_embassy') && <div className="flex flex-wrap items-center gap-2"><EmbassyPrintButton profile={profile} /></div>}
 
